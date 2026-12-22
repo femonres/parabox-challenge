@@ -2,7 +2,7 @@
 
 Este documento define el protocolo obligatorio de coordinación, propiedad de archivos, política de modelos y calidad para todos los agentes que operan en **Parabox Challenge**.
 
-Parabox Challenge es un juego web de puzzles inspirado en mecánicas generales de cajas recursivas, multiplataforma en navegadores (Windows, macOS, Linux), con modos competitivos **asíncrono** (menor número de movimientos) y **tiempo real** (resolución simultánea).
+Parabox Challenge es un juego web de puzzles inspirado en mecánicas generales de cajas recursivas, con interfaz responsive multiplataforma en navegadores modernos (Windows, macOS, Linux) y dos modos competitivos: **asíncrono** (menor número de movimientos) y **tiempo real** (resolución simultánea).
 
 ---
 
@@ -36,27 +36,30 @@ Ningún agente puede modificar archivos fuera de su ámbito autorizado sin deleg
 
 | Agente | Directorios / Archivos autorizados (escritura) | Prohibido (solo lectura o propuesta al Tech Lead) |
 | :--- | :--- | :--- |
-| `tech-lead` | `AGENTS.md`, `README.md`, `PROJECT_STATUS.md`, `docs/**`, `.agents/**`, configuración raíz (`package.json`, `pnpm-workspace.yaml`, `tsconfig.base.json`), `packages/shared/**` | Implementación interna de `apps/**`, `packages/game-engine/**`, `supabase/**`, `tests/**` (salvo revisión/integración) |
-| `game-engine-developer` | `packages/game-engine/**` (y borradores en `docs/GAME_ENGINE_DESIGN.md` solo si se delega) | `apps/**`, `supabase/**`, `packages/shared/**` |
-| `frontend-developer` | `apps/web/**` | `packages/**`, `apps/api/**`, `apps/multiplayer/**`, `supabase/**` |
-| `backend-developer` | `apps/api/**` | `packages/**`, `apps/web/**`, `apps/multiplayer/**`, `supabase/**` |
-| `multiplayer-engineer` | `apps/multiplayer/**` | `packages/**`, `apps/web/**`, `apps/api/**`, `supabase/**` |
-| `database-engineer` | `supabase/**` | `packages/**`, `apps/**`, mutaciones remotas sin autorización |
-| `qa-engineer` | `tests/**` | Código de producción en `packages/**`, `apps/**`, `supabase/**` |
+| `tech-lead` | `AGENTS.md`, `README.md`, `PROJECT_STATUS.md`, `.env.example`, `docs/**`, `.agents/**`, configuración raíz (`package.json`, `pnpm-workspace.yaml`, `tsconfig.base.json`), `packages/shared/**`, gobernanza de `packages/level-editor/**` | Implementación interna de `apps/**`, `packages/game-engine/**`, `supabase/**`, `tests/**` (salvo revisión/integración) |
+| `game-engine-developer` | `packages/game-engine/**` (y borradores en `docs/GAME_ENGINE_DESIGN.md` solo si se delega) | `apps/**`, `supabase/**`, `packages/shared/**`, `packages/level-editor/**`, `tests/**` |
+| `frontend-developer` | `apps/web/**` | `packages/**`, `apps/api/**`, `apps/multiplayer/**`, `supabase/**`, `tests/**` |
+| `backend-developer` | `apps/api/**` | `packages/**`, `apps/web/**`, `apps/multiplayer/**`, `supabase/**`, `tests/**` |
+| `multiplayer-engineer` | `apps/multiplayer/**` | `packages/**`, `apps/web/**`, `apps/api/**`, `supabase/**`, `tests/**` |
+| `database-engineer` | `supabase/**` | `packages/**`, `apps/**`, `tests/**`, mutaciones remotas sin autorización |
+| `qa-engineer` | `tests/**` (`tests/unit/**`, `tests/integration/**`, `tests/e2e/**`) | Código de producción en `packages/**`, `apps/**`, `supabase/**` |
 
-**Autoridad sobre contratos compartidos:** `packages/shared/**` y `docs/API_CONTRACTS.md` son propiedad exclusiva del `tech-lead`. Si un especialista necesita cambiar un DTO, esquema Zod o evento WebSocket, debe solicitarlo al `tech-lead` antes de implementarlo.
+Ver también [.agents/rules/agent-file-ownership.md](./.agents/rules/agent-file-ownership.md). **Autoridad sobre contratos compartidos:** `packages/shared/**` y `docs/API_CONTRACTS.md` son propiedad exclusiva del `tech-lead`. Si un especialista necesita cambiar un DTO, esquema Zod o evento WebSocket, debe solicitarlo al `tech-lead` antes de implementarlo.
 
 ---
 
-## 4. Contrato Obligatorio de Delegación (5 Puntos)
+## 4. Protocolo Obligatorio de Colaboración (8 Puntos)
 
 Toda tarea delegada por el `tech-lead` a un especialista debe incluir explícitamente:
 
 1. **Objetivo:** Qué problema o requisito concreto resuelve la tarea.
-2. **Archivos autorizados:** Lista exacta de rutas o globs donde el agente puede escribir.
-3. **Dependencias:** Contratos, documentos, ramas o entregables previos requeridos.
-4. **Entregables:** Archivos, pruebas y documentación esperada al finalizar.
-5. **Criterios de aceptación:** Condiciones verificables y comandos de prueba que deben pasar.
+2. **Agente responsable:** Especialista asignado a la ejecución.
+3. **Archivos autorizados:** Lista exacta de rutas o globs donde el agente puede escribir.
+4. **Dependencias:** Contratos, documentos, hitos o entregables previos requeridos.
+5. **Interfaces involucradas:** Módulos, DTOs, eventos o tablas afectadas.
+6. **Criterios de aceptación:** Condiciones verificables para aprobar la entrega.
+7. **Pruebas requeridas:** Comandos y suites concretas que deben pasar.
+8. **Entregables:** Archivos, pruebas y reporte estructurado esperado al finalizar.
 
 ---
 
@@ -72,12 +75,13 @@ Toda tarea delegada por el `tech-lead` a un especialista debe incluir explícita
 
 ---
 
-## 6. Skills y Workflows Nativos (`.agents/skills/`)
+## 6. Agent Skills y Workflows en Antigravity
 
-En Antigravity, los workflows heredados (`.agents/workflows/*.md`) están deprecados; las Skills en `.agents/skills/<nombre>/SKILL.md` habilitan tanto la invocación directa como slash command (`/<nombre>`) como el descubrimiento semántico:
+Las **Skills** (`.agents/skills/<nombre>/SKILL.md`) son el mecanismo principal de automatización del proyecto:
 
-- **Skills de dominio (5):** `game-engine-development`, `recursive-puzzles`, `multiplayer-development`, `database-management`, `quality-assurance`.
-- **Workflows invocables (5):** `/bootstrap-project`, `/feature-development`, `/parallel-development`, `/code-review`, `/release-check`.
+- **Operational Skills (5, invocables mediante slash commands):** `/bootstrap-project`, `/feature-development`, `/parallel-development`, `/code-review`, `/release-check`.
+- **Specialized Skills (5, descubrimiento semántico):** `game-engine-development`, `recursive-puzzles`, `multiplayer-development`, `database-management`, `quality-assurance`.
+- **Carpeta `.agents/workflows/`:** Reservada exclusivamente para workflows nativos que aporten una funcionalidad realmente diferente y complementaria; no se duplican Skills como workflows.
 
 ---
 

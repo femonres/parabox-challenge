@@ -7,7 +7,7 @@
 ## 1. Hechos Confirmados del Proyecto
 
 1. Parabox Challenge es un juego web de puzzles inspirado en las mecánicas generales de los juegos de cajas recursivas.
-2. Funcionará en navegadores de escritorio multiplataforma (Windows, macOS y Linux).
+2. Funcionará en navegadores modernos multiplataforma (Windows, macOS y Linux) con interfaz responsive.
 3. Incluirá un motor de puzzles recursivos, un editor de niveles y reproducción paso a paso de soluciones (replays).
 4. Tendrá dos modos competitivos:
    - **Asíncrono:** competir por resolver puzzles con el menor número de movimientos.

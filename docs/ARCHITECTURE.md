@@ -12,7 +12,10 @@ El proyecto se estructura como un **monorepo `pnpm`** en TypeScript estricto con
 ```mermaid
 flowchart TD
     WEB["apps/web (React + Vite + Phaser 3)"] --> ENGINE["packages/game-engine (Motor puro TS)"]
+    WEB --> EDITOR["packages/level-editor (Lógica/validación editor)"]
     WEB --> SHARED["packages/shared (Contratos Zod + Tipos)"]
+    EDITOR --> ENGINE
+    EDITOR --> SHARED
     API["apps/api (Node.js HTTP API)"] --> ENGINE
     API --> SHARED
     MP["apps/multiplayer (Colyseus Server)"] --> ENGINE
@@ -33,11 +36,12 @@ flowchart TD
 | :--- | :--- | :--- |
 | `packages/shared` | Esquemas Zod, DTOs HTTP/WS, tipos de replay y errores estándar | `tech-lead` |
 | `packages/game-engine` | Estado inmutable, `step(state, action)`, detección de ciclos/victoria, verificador de replays | `game-engine-developer` |
-| `apps/web` | UI React + Vite (menús, perfiles, amigos, rankings, editor, replays) + viewport Phaser 3 | `frontend-developer` |
+| `packages/level-editor` | Validación estructural, utilidades de edición y serialización de niveles (sin UI ni DOM) | `tech-lead` (gobernanza hasta asignación) |
+| `apps/web` | UI React + Vite responsive (menús, perfiles, amigos, rankings, editor, replays) + viewport Phaser 3 | `frontend-developer` |
 | `apps/api` | API REST/JSON Node.js, validación Zod, verificación autoritativa de replays, retos y rankings | `backend-developer` |
 | `apps/multiplayer` | Servidor Colyseus autoritativo en tiempo real usando instancias aisladas de `game-engine` | `multiplayer-engineer` |
 | `supabase` | Migraciones SQL forward-only, políticas RLS, índices y seeds locales | `database-engineer` |
-| `tests` | Suites E2E multiplataforma (Playwright) y pruebas de contrato/regresión (Vitest) | `qa-engineer` |
+| `tests` | Suites `tests/unit/`, `tests/integration/` (Vitest) y `tests/e2e/` (Playwright) | `qa-engineer` |
 
 ---
 
@@ -72,3 +76,4 @@ flowchart TD
 - **[AR-02]** Orquestador de tareas del monorepo (`pnpm -r` nativo vs. Turborepo).
 - **[AR-03]** Política de empaquetado/compresión de replays largos en BD y transporte.
 - **[AR-04]** Estrategia de hosting y despliegue (diferida fuera de Fase 0).
+- **[AR-05]** Asignación formal de propiedad de `packages/level-editor` antes de iniciar la Fase 3 (`frontend-developer` vs. `game-engine-developer`).

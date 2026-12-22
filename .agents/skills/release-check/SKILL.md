@@ -1,27 +1,41 @@
 ---
 name: release-check
 description: >-
-  Workflow de verificación previa a release coordinado por QA Engineer y Tech
-  Lead. Ejecuta suites completas, valida estado Git, migraciones y ausencia de
-  secretos. Nunca publica ni despliega automáticamente.
+  Skill operacional de verificación previa a release (/release-check) coordinada
+  por QA Engineer y Tech Lead. Valida estado Git, seguridad, migraciones y suites
+  completas sin publicar ni desplegar automáticamente.
 ---
 
-# Workflow: Release Check
+# Operational Skill: Release Check (`/release-check`)
 
-Ejecutar antes de promover cambios de `develop` a `main` o preparar una entrega.
+Verificación integral previa a promover `develop` hacia `main` o preparar una entrega.
+
+## Entradas
+- Rama `develop` candidata a release.
+- `PROJECT_STATUS.md` y suites en `tests/` (`unit`, `integration`, `e2e`).
 
 ## Pasos
-
 1. **Verificar estado Git y documentación:**
-   - Confirmar working tree limpio, sin worktrees huérfanos y `PROJECT_STATUS.md` actualizado.
+   - Confirmar `working tree clean`, cero worktrees huérfanos y `PROJECT_STATUS.md` actualizado.
 2. **Auditar seguridad e higiene:**
-   - Comprobar que no hay credenciales, `.env` reales ni archivos temporales rastreados.
-   - Comprobar que todas las migraciones SQL en `supabase/migrations/` son *forward-only* y tienen RLS.
-3. **Ejecutar batería completa de verificación:**
+   - Confirmar ausencia de secretos o `.env` reales y vigencia de `.env.example`.
+   - Confirmar que toda migración SQL en `supabase/migrations/` es *forward-only* y aplica RLS.
+3. **Ejecutar batería completa de pruebas:**
    - Typecheck y lint en todo el monorepo.
-   - Suites Vitest (motor, contratos, API, multijugador).
-   - Suites Playwright E2E en Chromium, Firefox y WebKit.
+   - Suites Vitest (`tests/unit`, `tests/integration` y paquetes).
+   - Suites Playwright E2E (`tests/e2e`) en Chromium, Firefox y WebKit validando diseño responsive.
 4. **Emitir veredicto Go / No-Go:**
-   - Documentar exactamente qué comandos corrieron, conteos reales y cualquier fallo o limitación.
+   - Documentar comandos ejecutados, conteos reales de pruebas y riesgos residuales.
 5. **Restricción estricta:**
-   - **No publicar paquetes, no hacer `git push` ni desplegar a producción** sin autorización explícita del usuario.
+   - **Nunca** ejecutar `git push`, `npm/pnpm publish` ni despliegues remotos sin autorización explícita del usuario.
+
+## Resultados esperados
+- Informe Go / No-Go con evidencias reales de ejecución.
+
+## Criterios de finalización
+- Todas las suites requeridas ejecutadas tras la última edición sin fallos críticos ni secretos expuestos.
+
+## Referencias
+- [PROJECT_STATUS.md](../../../PROJECT_STATUS.md)
+- [.agents/rules/testing-requirements.md](../../rules/testing-requirements.md)
+- [.agents/rules/security-requirements.md](../../rules/security-requirements.md)

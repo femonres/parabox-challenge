@@ -1,6 +1,6 @@
 # Parabox Challenge
 
-**Parabox Challenge** es un juego web de puzzles inspirado en las mecánicas generales de los juegos de cajas recursivas, diseñado para navegadores en **Windows, macOS y Linux**, con dos modos competitivos:
+**Parabox Challenge** es un juego web de puzzles inspirado en las mecánicas generales de los juegos de cajas recursivas, con interfaz responsive para navegadores modernos en **Windows, macOS y Linux**, y dos modos competitivos:
 
 - **Asíncrono:** competición por resolver puzzles con el menor número de movimientos y reproducción verificable de soluciones.
 - **Tiempo real:** varios jugadores resuelven simultáneamente el mismo puzzle en salas multijugador autoritativas.
@@ -36,10 +36,11 @@ Consulta [PROJECT_STATUS.md](./PROJECT_STATUS.md) para ver el estado por módulo
 
 ### Estructura actual (Fase 0)
 
-- [AGENTS.md](./AGENTS.md) — Constitución de coordinación, propiedad de archivos y política de modelos.
-- [PROJECT_STATUS.md](./PROJECT_STATUS.md) — Estado de madurez y lista de bloqueos/decisiones abiertas.
-- `docs/` — Visión de producto, arquitectura, reglas del juego, diseños técnicos, contratos API, hoja de ruta y ADRs.
-- `.agents/` — Agentes (`.agents/agents/`), reglas (`.agents/rules/`), skills y workflows (`.agents/skills/`), y guardrails `PreToolUse` (`.agents/hooks.json`, `.agents/hooks/`).
+- [AGENTS.md](./AGENTS.md) — Constitución de coordinación, propiedad de archivos y protocolo de colaboración.
+- [PROJECT_STATUS.md](./PROJECT_STATUS.md) — Estado de madurez, hitos preparados y bloqueos/decisiones abiertas.
+- [.env.example](./.env.example) — Plantilla de variables de entorno locales (sin secretos reales).
+- `docs/` — Visión de producto, arquitectura, reglas del juego, diseños técnicos, contratos API, hoja de ruta, hitos (`docs/milestones/`) y ADRs.
+- `.agents/` — Agentes (`.agents/agents/`), 7 reglas (`.agents/rules/`, incluyendo `agent-file-ownership.md`), 10 skills (`.agents/skills/`) y guardrails `PreToolUse` (`.agents/hooks.json`, `.agents/hooks/`).
 
 ### Estructura planificada del monorepo (a crear desde Fase 1)
 
@@ -51,9 +52,10 @@ parabox-challenge/
 │   └── multiplayer/    # Colyseus real-time server (multiplayer-engineer)
 ├── packages/
 │   ├── shared/         # Contratos Zod, tipos y constantes (tech-lead)
-│   └── game-engine/    # Motor determinista puro (game-engine-developer)
+│   ├── game-engine/    # Motor determinista puro (game-engine-developer)
+│   └── level-editor/   # Esquemas y lógica compartida del editor (gobernado por tech-lead)
 ├── supabase/           # Migraciones SQL, RLS y seeds locales (database-engineer)
-├── tests/              # Suites E2E Playwright y pruebas de contrato (qa-engineer)
+├── tests/              # Suites unit/, integration/ y e2e/ Playwright (qa-engineer)
 ├── docs/               # Visión, arquitectura, reglas, diseños, contratos y ADRs
 ├── AGENTS.md           # Gobernanza multiagente y matriz de propiedad de archivos
 ├── PROJECT_STATUS.md   # Estado vivo del proyecto, fases y cuestiones abiertas
@@ -74,6 +76,7 @@ parabox-challenge/
   - [`docs/DATABASE_DESIGN.md`](./docs/DATABASE_DESIGN.md) — Modelo relacional PostgreSQL, políticas RLS e índices de rankings.
   - [`docs/API_CONTRACTS.md`](./docs/API_CONTRACTS.md) — Contratos Zod entre módulos, eventos del motor, REST/RPC y WebSockets.
   - [`docs/DEVELOPMENT_ROADMAP.md`](./docs/DEVELOPMENT_ROADMAP.md) — Hoja de ruta por fases con entregables y criterios de salida.
+  - [`docs/milestones/M1-recursive-engine-research.md`](./docs/milestones/M1-recursive-engine-research.md) — Hito M1 preparado (Research & Specification of Recursive Puzzle Engine).
   - [`docs/ADR/0001-initial-architecture.md`](./docs/ADR/0001-initial-architecture.md) — ADR fundacional de arquitectura y stack.
 
 ## Entorno multiagente en Antigravity
@@ -82,11 +85,12 @@ parabox-challenge/
   - Planner: Gemini 4 Neon (`High`).
   - Executor: Gemini 4 Hydrogen / Helium (`Medium`).
 - **Agentes configurados (7):** `tech-lead` (`inherit`), `game-engine-developer` (`pro`), `frontend-developer` (`inherit`), `backend-developer` (`pro`), `multiplayer-engineer` (`pro`), `database-engineer` (`inherit`), `qa-engineer` (`flash`).
-- **Skills de dominio (5):** `game-engine-development`, `recursive-puzzles`, `multiplayer-development`, `database-management`, `quality-assurance`.
-- **Workflows invocables como slash commands (5):** `/bootstrap-project`, `/feature-development`, `/parallel-development`, `/code-review`, `/release-check`.
+- **Reglas activas (7):** `general-engineering`, `architecture`, `typescript-conventions`, `testing-requirements`, `git-workflow`, `security-requirements`, `agent-file-ownership`.
+- **Specialized Skills (5):** `game-engine-development`, `recursive-puzzles`, `multiplayer-development`, `database-management`, `quality-assurance`.
+- **Operational Skills invocables como slash commands (5):** `/bootstrap-project`, `/feature-development`, `/parallel-development`, `/code-review`, `/release-check`.
 
-## Cómo comenzar la Fase 1
+## Cómo comenzar el siguiente hito (M1)
 
-1. Revisar y resolver las preguntas abiertas de reglas del juego en [docs/GAME_RULES.md](./docs/GAME_RULES.md).
-2. Confirmar las decisiones técnicas pendientes en [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) y [docs/API_CONTRACTS.md](./docs/API_CONTRACTS.md).
-3. Autorizar explícitamente al `tech-lead` para ejecutar la Fase 1 (scaffolding del monorepo `pnpm` y contratos base en `packages/shared`).
+1. Revisar el hito preparado en [`docs/milestones/M1-recursive-engine-research.md`](./docs/milestones/M1-recursive-engine-research.md).
+2. Revisar y resolver las preguntas abiertas de reglas del juego en [docs/GAME_RULES.md](./docs/GAME_RULES.md).
+3. Autorizar explícitamente al `tech-lead` para ejecutar **M1 (Research & Specification of Recursive Puzzle Engine)** antes de iniciar cualquier implementación de código en Fase 1.

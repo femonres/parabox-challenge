@@ -1,29 +1,41 @@
 ---
 name: multiplayer-development
 description: >-
-  Procedimiento para desarrollar y probar salas autoritativas en tiempo real con
-  Colyseus en apps/multiplayer. Usar al implementar salas, sincronización de
-  estado, autenticación JWT, reconexión o pruebas multi-cliente.
+  Skill especializada para desarrollar y probar salas autoritativas en tiempo
+  real con Colyseus en apps/multiplayer (ciclo de vida, @colyseus/schema,
+  autenticación JWT, reconexión y pruebas multi-cliente).
 ---
 
-# Multiplayer Development
+# Specialized Skill: Multiplayer Development
 
-Procedimiento obligatorio para cualquier trabajo en `apps/multiplayer/`.
+Procedimiento técnico para implementar y verificar salas Colyseus en `apps/multiplayer/`.
+
+## Entradas
+- Contrato de tarea de 8 puntos del `tech-lead`.
+- Especificación en `docs/MULTIPLAYER_DESIGN.md` (`MP-01..MP-07`), `docs/API_CONTRACTS.md` y esquemas en `packages/shared/`.
 
 ## Pasos
-
-1. **Consultar contratos y diseño:**
-   - Leer `docs/MULTIPLAYER_DESIGN.md`, `docs/API_CONTRACTS.md` (sección WebSocket) y revisar los esquemas en `packages/shared`.
-2. **Implementar autenticación y entrada segura:**
-   - Validar el JWT de Supabase en `onAuth` antes de aceptar conexiones en la sala.
+1. **Validar acceso en frontera (`onAuth`):**
+   - Verificar el JWT de Supabase antes de admitir al jugador y asociar `userId` a `client.sessionId`.
    - Rechazar entradas duplicadas o salas en estado `finished`/`aborted`.
-3. **Simulación autoritativa por jugador:**
+2. **Ejecutar simulación autoritativa:**
    - Instanciar un estado independiente de `packages/game-engine` por jugador al iniciar `playing`.
-   - Validar cada mensaje (`move`, `undo`, `reset`, `ready`) con Zod y aplicar *rate limiting*.
-4. **Sincronización con `@colyseus/schema`:**
-   - Exponer únicamente el estado resumido necesario para oponentes y progreso, evitando fugas de datos privados.
-5. **Reconexión y cierre limpio:**
-   - Configurar `allowReconnection` durante `playing` y manejar timeouts/desconexiones determinando ganador/abandono según `GR-11`.
-   - Persistir el resultado oficial en PostgreSQL solo desde el servidor al entrar en `finished`.
-6. **Pruebas:**
-   - Ejecutar pruebas Vitest multi-cliente simulando latencia, acciones inválidas, reconexión y finalización simultánea.
+   - Validar todo mensaje (`move`, `undo`, `reset`, `ready`) con Zod y aplicar *rate limiting*.
+3. **Sincronizar estado con `@colyseus/schema`:**
+   - Exponer únicamente el estado resumido requerido por el contrato evitando fugas de datos privados.
+4. **Gestionar reconexión y persistencia:**
+   - Configurar `allowReconnection` durante `playing` y resolver abandonos/desempates según `GR-11` y `MP-03`.
+   - Persistir resultados oficiales en PostgreSQL solo desde servidor al entrar en `finished`.
+5. **Ejecutar pruebas multi-cliente:**
+   - Simular en Vitest latencia, acciones inválidas, reconexión y resolución simultánea.
+
+## Resultados esperados
+- Salas Colyseus autoritativas en `apps/multiplayer/` con pruebas multi-cliente pasando.
+
+## Criterios de finalización
+- Cero confianza en estado reportado por el cliente, reconexión verificada y suites Vitest en verde.
+
+## Referencias
+- [docs/MULTIPLAYER_DESIGN.md](../../../docs/MULTIPLAYER_DESIGN.md)
+- [docs/API_CONTRACTS.md](../../../docs/API_CONTRACTS.md)
+- [docs/GAME_RULES.md](../../../docs/GAME_RULES.md)

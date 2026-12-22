@@ -2,7 +2,7 @@
 
 ## 1. Propósito y Propuesta de Valor
 
-**Parabox Challenge** es un juego web de puzzles inspirado en las mecánicas generales de los juegos de cajas recursivas. Su objetivo es combinar la profundidad lógica de los puzzles espaciales recursivos con una plataforma competitiva y social accesible directamente desde el navegador en **Windows, macOS y Linux**.
+**Parabox Challenge** es un juego web de puzzles inspirado en las mecánicas generales de los juegos de cajas recursivas. Su objetivo es combinar la profundidad lógica de los puzzles espaciales recursivos con una plataforma competitiva, social e **interfaz responsive** accesible directamente desde navegadores modernos en **Windows, macOS y Linux**.
 
 ## 2. Público Objetivo
 
@@ -45,6 +45,6 @@
 
 ## 7. Cuestiones de Producto Pendientes
 
-- **[PV-01]** ¿Se requerirá soporte táctil/móvil en navegador además de escritorio (Windows/macOS/Linux)?
+- **[PV-01]** ¿Qué controles táctiles o atajos adaptativos y *breakpoints* mínimos se priorizarán en la interfaz responsive para pantallas pequeñas?
 - **[PV-02]** ¿Los niveles creados en el editor requieren demostrar resolubilidad (replay válido) antes de publicarse?
 - **[PV-03]** ¿Cuál es el tamaño máximo de sala en tiempo real (2 jugadores 1v1 vs N jugadores)?

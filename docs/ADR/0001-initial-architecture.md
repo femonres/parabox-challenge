@@ -24,9 +24,10 @@ Adicionalmente, el desarrollo se ejecutará mediante coordinación multiagente e
 5. **Persistencia y Auth con Supabase / PostgreSQL:** Row Level Security (RLS) obligatorio en todas las tablas y migraciones SQL *forward-only* en `supabase/migrations/`.
 6. **Estrategia de calidad:** **Vitest** para lógica, determinismo y contratos; **Playwright** para pruebas E2E multi-navegador.
 7. **Gobernanza multiagente en Antigravity:**
-   - 7 agentes con límites estrictos de propiedad de archivos, `commandExecutionPolicy: sandbox` y hook `PreToolUse` (`.agents/hooks/guard-workspace.mjs`).
-   - Workflows implementados como Skills nativas en `.agents/skills/` (dado que `.agents/workflows/` está deprecado en Antigravity).
+   - 7 agentes con límites estrictos de propiedad de archivos (`.agents/rules/agent-file-ownership.md`), `commandExecutionPolicy: sandbox` y hook `PreToolUse` (`.agents/hooks/guard-workspace.mjs`).
+   - 10 Skills nativas en `.agents/skills/` (5 operacionales con slash commands y 5 especializadas), manteniendo `.agents/workflows/` reservada exclusivamente para workflows nativos complementarios sin duplicación.
    - Integración paralela mediante `git worktree` aislados revisados por el `tech-lead`.
+   - Inclusión de `packages/level-editor` en el monorepo para aislar validación/serialización del editor respecto a la UI de `apps/web`.
 
 ---
 
@@ -47,6 +48,6 @@ Adicionalmente, el desarrollo se ejecutará mediante coordinación multiagente e
 
 ## 5. Decisiones Diferidas
 
-- Reglas exactas de mecánicas recursivas y puntuación competitiva (`GR-01..GR-12` en [GAME_RULES.md](./docs/GAME_RULES.md)).
+- Reglas exactas de mecánicas recursivas y puntuación competitiva (`GR-01..GR-12` en [GAME_RULES.md](../GAME_RULES.md)).
 - Framework HTTP específico de `apps/api` (`API-01`).
 - Infraestructura de despliegue y hosting en la nube (fuera de Fase 0).

@@ -1,30 +1,40 @@
 ---
 name: game-engine-development
 description: >-
-  Procedimiento paso a paso para diseñar, implementar y verificar el motor
-  determinista puro de Parabox Challenge en packages/game-engine. Usar al
-  trabajar en lógica del juego, transiciones, eventos o verificador de replays.
+  Skill especializada para diseñar, implementar y verificar el núcleo
+  determinista puro de Parabox Challenge en packages/game-engine (transiciones
+  inmutables, historial, verificador de replays y suite Vitest).
 ---
 
-# Game Engine Development
+# Specialized Skill: Game Engine Development
 
-Procedimiento obligatorio para cualquier cambio en `packages/game-engine/`.
+Procedimiento técnico para cambios en `packages/game-engine/` (para modelado topológico recursivo y paradojas, consultar la skill `recursive-puzzles`).
+
+## Entradas
+- Contrato de tarea de 8 puntos del `tech-lead`.
+- Reglas confirmadas en `docs/GAME_RULES.md` (`GR-01..GR-12`) y especificaciones en `docs/GAME_ENGINE_DESIGN.md`.
 
 ## Pasos
-
-1. **Verificar reglas confirmadas:**
-   - Leer `docs/GAME_RULES.md` y `docs/GAME_ENGINE_DESIGN.md`.
-   - Confirmar que la mecánica a implementar no figura como `Pendiente` en `GR-01..GR-12`. Si está pendiente, detenerse y escalar al `tech-lead`.
-2. **Verificar contratos compartidos:**
-   - Revisar tipos y esquemas Zod en `packages/shared` (solo lectura). Si falta un tipo, solicitarlo al `tech-lead`.
-3. **Asegurar pureza e inmutabilidad:**
+1. **Validar reglas y contratos:**
+   - Confirmar que la mecánica no figura como `Pendiente` en `docs/GAME_RULES.md`. Si falta una definición, detenerse y escalar al `tech-lead`.
+   - Revisar tipos y esquemas Zod en `packages/shared/` (solo lectura).
+2. **Garantizar pureza e inmutabilidad:**
    - Prohibido importar React, Phaser, DOM, `node:fs`, `node:http`, `Date.now()` o `Math.random()`.
-   - Implementar transiciones puras `step(state, action)` que devuelvan `{ nextState, events, rejectedReason? }` sin mutar `state`.
-4. **Acotar recursión:**
-   - Garantizar límites explícitos de profundidad/iteraciones para que ningún nivel malformado cause bucles infinitos o stack overflow.
-5. **Escribir pruebas en Vitest:**
-   - Pruebas unitarias por regla.
-   - Golden fixtures con hash canónico determinista.
-   - Pruebas *round-trip* de `verifyReplay(level, replay)`.
-6. **Validar antes de entregar:**
-   - Ejecutar typecheck y suite Vitest de `packages/game-engine`, adjuntando la salida real en el reporte al `tech-lead`.
+   - Implementar `createInitialState(level)` y `step(state, action)` sin mutar `state`, devolviendo `{ nextState, events, rejectedReason? }`.
+3. **Gestionar historial y replays:**
+   - Implementar pila de `undo`/`reset` según `GR-08` y `verifyReplay(level, replay)` determinista para uso autoritativo en `apps/api` y `apps/multiplayer`.
+4. **Escribir pruebas Vitest:**
+   - Pruebas unitarias de transiciones, *golden fixtures* con hash canónico determinista y *round-trip* de `verifyReplay`.
+5. **Verificar antes de entregar:**
+   - Ejecutar typecheck y suite Vitest de `packages/game-engine` tras la última edición.
+
+## Resultados esperados
+- Módulos puros en `packages/game-engine/`, pruebas deterministas en verde y reporte de entrega al `tech-lead`.
+
+## Criterios de finalización
+- Cero dependencias prohibidas, 100% de pruebas pasando y cero reglas inventadas.
+
+## Referencias
+- [docs/GAME_RULES.md](../../../docs/GAME_RULES.md)
+- [docs/GAME_ENGINE_DESIGN.md](../../../docs/GAME_ENGINE_DESIGN.md)
+- [docs/milestones/M1-recursive-engine-research.md](../../../docs/milestones/M1-recursive-engine-research.md)
