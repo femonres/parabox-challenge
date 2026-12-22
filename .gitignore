@@ -1,0 +1,29 @@
+# Secrets & environment
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+credentials*.json
+
+# Dependencies & build artifacts
+node_modules/
+dist/
+build/
+.vite/
+.turbo/
+
+# Test & coverage outputs
+coverage/
+playwright-report/
+test-results/
+
+# Multi-agent git worktrees
+.worktrees/
+
+# Local tooling & OS
+.DS_Store
+*.log
+.supabase/

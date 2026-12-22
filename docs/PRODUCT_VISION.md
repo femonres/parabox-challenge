@@ -1,0 +1,50 @@
+# Visión del Producto — Parabox Challenge
+
+## 1. Propósito y Propuesta de Valor
+
+**Parabox Challenge** es un juego web de puzzles inspirado en las mecánicas generales de los juegos de cajas recursivas. Su objetivo es combinar la profundidad lógica de los puzzles espaciales recursivos con una plataforma competitiva y social accesible directamente desde el navegador en **Windows, macOS y Linux**.
+
+## 2. Público Objetivo
+
+- Jugadores aficionados a los puzzles lógicos y espaciales (Sokoban, cajas recursivas).
+- Grupos de amigos que compiten por optimizar soluciones (menor número de movimientos) o en duelos simultáneos.
+- Creadores de niveles que desean diseñar, publicar y compartir retos con la comunidad.
+
+## 3. Modos Competitivos Principales
+
+1. **Modo Asíncrono:**
+   - Los jugadores resuelven un puzzle de forma independiente buscando el menor número de movimientos.
+   - Cada solución enviada se valida de forma autoritativa en servidor mediante reproducción determinista y alimenta rankings globales y entre amigos.
+   - Incluye retos diarios y retos privados entre amigos.
+2. **Modo en Tiempo Real:**
+   - Varios jugadores se conectan simultáneamente a una sala (Colyseus) para resolver exactamente el mismo puzzle en igualdad de condiciones.
+   - El servidor ejecuta la simulación autoritativa de cada jugador y coordina inicio, progreso, desempates y resultado final.
+
+## 4. Capacidades del Producto
+
+- **Motor de puzzles recursivos:** Determinista, reproducible y ejecutable tanto en cliente como en servidor.
+- **Editor de niveles:** Creación, prueba local y publicación de niveles personalizados.
+- **Usuarios y perfiles:** Identidad, estadísticas, historial de soluciones y niveles publicados.
+- **Sistema de amigos:** Solicitudes, lista de amigos y comparación directa en rankings.
+- **Retos privados:** Invitación directa a amigos sobre un nivel o conjunto de reglas concreto.
+- **Retos diarios:** Puzzle diario compartido con ranking del día.
+- **Rankings:** Clasificaciones por nivel, reto diario y amigos.
+- **Reproducción de soluciones (Replays):** Visualización paso a paso de soluciones verificadas.
+- **Salas multijugador:** Creación/unión a salas públicas o privadas en tiempo real.
+
+## 5. Alcance MVP vs. Post-MVP
+
+- **MVP:** Motor determinista validado, modo individual y asíncrono con verificación de replays, autenticación/perfiles, editor básico de niveles, retos privados/diarios básicos, rankings, amigos y salas multijugador 1v1 o sala pequeña.
+- **Post-MVP:** Torneos, packs/campañas curadas, modo espectador avanzado, métricas de dificultad comunitaria y personalización estética.
+
+## 6. No Objetivos Iniciales
+
+- Clientes nativos de escritorio o móviles (Android/iOS) fuera del navegador web.
+- Monetización, compras integradas o economía virtual en la primera etapa.
+- Despliegue en producción durante la Fase 0.
+
+## 7. Cuestiones de Producto Pendientes
+
+- **[PV-01]** ¿Se requerirá soporte táctil/móvil en navegador además de escritorio (Windows/macOS/Linux)?
+- **[PV-02]** ¿Los niveles creados en el editor requieren demostrar resolubilidad (replay válido) antes de publicarse?
+- **[PV-03]** ¿Cuál es el tamaño máximo de sala en tiempo real (2 jugadores 1v1 vs N jugadores)?

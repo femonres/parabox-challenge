@@ -1,0 +1,90 @@
+# AGENTS.md — Constitución Multiagente de Parabox Challenge
+
+Este documento define el protocolo obligatorio de coordinación, propiedad de archivos, política de modelos y calidad para todos los agentes que operan en **Parabox Challenge**.
+
+Parabox Challenge es un juego web de puzzles inspirado en mecánicas generales de cajas recursivas, multiplataforma en navegadores (Windows, macOS, Linux), con modos competitivos **asíncrono** (menor número de movimientos) y **tiempo real** (resolución simultánea).
+
+---
+
+## 1. Política de Modelos y Coordinación (Antigravity Orchestrator)
+
+El workspace utiliza **Antigravity Orchestrator** como mecanismo principal de coordinación:
+
+- **Planner:** Gemini 4 Neon (o la variante `Gemini Neon` disponible en el selector), nivel de razonamiento **High**.
+- **Executor:** Gemini 4 Hydrogen (o `Gemini Helium` si es el modelo disponible en el selector), nivel de razonamiento **Medium**.
+- **Principio clave:** No todos los agentes ejecutan el mismo modelo. Cada subagente utiliza las categorías nativas soportadas por Antigravity (`inherit`, `pro`, `flash`) en su frontmatter YAML. Nunca se deben asignar identificadores no soportados por la configuración nativa de subagentes.
+
+---
+
+## 2. Plantilla de Agentes (`.agents/agents/`)
+
+| Agente | Archivo | `model` | `mainAgent` | `subagent` | Responsabilidad principal |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `tech-lead` | `.agents/agents/tech-lead.md` | `inherit` | `true` | `true` | Coordinador principal, arquitectura, contratos, ADRs, revisión e integración |
+| `game-engine-developer` | `.agents/agents/game-engine-developer.md` | `pro` | `false` | `true` | Motor determinista puro de puzzles recursivos y verificador de replays |
+| `frontend-developer` | `.agents/agents/frontend-developer.md` | `inherit` | `false` | `true` | Interfaz React + Vite y adaptador de renderizado/animación Phaser 3 |
+| `backend-developer` | `.agents/agents/backend-developer.md` | `pro` | `false` | `true` | API HTTP Node.js, retos asíncronos/diarios, rankings, amigos y verificación |
+| `multiplayer-engineer` | `.agents/agents/multiplayer-engineer.md` | `pro` | `false` | `true` | Salas autoritativas en tiempo real con Colyseus y `@colyseus/schema` |
+| `database-engineer` | `.agents/agents/database-engineer.md` | `inherit` | `false` | `true` | Esquema PostgreSQL/Supabase, migraciones forward-only, RLS e índices |
+| `qa-engineer` | `.agents/agents/qa-engineer.md` | `flash` | `false` | `true` | Pruebas Vitest (contrato/regresión) y Playwright E2E multiplataforma |
+
+---
+
+## 3. Matriz Estricta de Propiedad de Archivos
+
+Ningún agente puede modificar archivos fuera de su ámbito autorizado sin delegación explícita del `tech-lead`.
+
+| Agente | Directorios / Archivos autorizados (escritura) | Prohibido (solo lectura o propuesta al Tech Lead) |
+| :--- | :--- | :--- |
+| `tech-lead` | `AGENTS.md`, `README.md`, `PROJECT_STATUS.md`, `docs/**`, `.agents/**`, configuración raíz (`package.json`, `pnpm-workspace.yaml`, `tsconfig.base.json`), `packages/shared/**` | Implementación interna de `apps/**`, `packages/game-engine/**`, `supabase/**`, `tests/**` (salvo revisión/integración) |
+| `game-engine-developer` | `packages/game-engine/**` (y borradores en `docs/GAME_ENGINE_DESIGN.md` solo si se delega) | `apps/**`, `supabase/**`, `packages/shared/**` |
+| `frontend-developer` | `apps/web/**` | `packages/**`, `apps/api/**`, `apps/multiplayer/**`, `supabase/**` |
+| `backend-developer` | `apps/api/**` | `packages/**`, `apps/web/**`, `apps/multiplayer/**`, `supabase/**` |
+| `multiplayer-engineer` | `apps/multiplayer/**` | `packages/**`, `apps/web/**`, `apps/api/**`, `supabase/**` |
+| `database-engineer` | `supabase/**` | `packages/**`, `apps/**`, mutaciones remotas sin autorización |
+| `qa-engineer` | `tests/**` | Código de producción en `packages/**`, `apps/**`, `supabase/**` |
+
+**Autoridad sobre contratos compartidos:** `packages/shared/**` y `docs/API_CONTRACTS.md` son propiedad exclusiva del `tech-lead`. Si un especialista necesita cambiar un DTO, esquema Zod o evento WebSocket, debe solicitarlo al `tech-lead` antes de implementarlo.
+
+---
+
+## 4. Contrato Obligatorio de Delegación (5 Puntos)
+
+Toda tarea delegada por el `tech-lead` a un especialista debe incluir explícitamente:
+
+1. **Objetivo:** Qué problema o requisito concreto resuelve la tarea.
+2. **Archivos autorizados:** Lista exacta de rutas o globs donde el agente puede escribir.
+3. **Dependencias:** Contratos, documentos, ramas o entregables previos requeridos.
+4. **Entregables:** Archivos, pruebas y documentación esperada al finalizar.
+5. **Criterios de aceptación:** Condiciones verificables y comandos de prueba que deben pasar.
+
+---
+
+## 5. Política de Delegación, Paralelismo y Git Worktrees
+
+- **No invocar todos los agentes simultáneamente por defecto.**
+- **Secuencia obligatoria antes de paralelizar:**
+  1. Congelar contratos en `docs/API_CONTRACTS.md` y `packages/shared/**`.
+  2. Particionar tareas con propiedad de archivos estrictamente disjunta (cero archivos compartidos de escritura).
+  3. Crear un `git worktree` aislado por tarea paralela bajo `.worktrees/<agente>-<tarea>` desde `develop`.
+  4. El `tech-lead` revisa cada entregable (archivos tocados, pruebas, seguridad) e integra secuencialmente en `develop`.
+  5. Eliminar worktrees y ramas temporales tras la integración.
+
+---
+
+## 6. Skills y Workflows Nativos (`.agents/skills/`)
+
+En Antigravity, los workflows heredados (`.agents/workflows/*.md`) están deprecados; las Skills en `.agents/skills/<nombre>/SKILL.md` habilitan tanto la invocación directa como slash command (`/<nombre>`) como el descubrimiento semántico:
+
+- **Skills de dominio (5):** `game-engine-development`, `recursive-puzzles`, `multiplayer-development`, `database-management`, `quality-assurance`.
+- **Workflows invocables (5):** `/bootstrap-project`, `/feature-development`, `/parallel-development`, `/code-review`, `/release-check`.
+
+---
+
+## 7. Guardrails Técnicos y Política de Calidad
+
+- **Aislamiento de comandos:** Todos los agentes operan con `commandExecutionPolicy: sandbox` y lista mínima de herramientas.
+- **Hook determinista (`PreToolUse`):** `.agents/hooks.json` ejecuta `.agents/hooks/guard-workspace.mjs` antes de `write_file`, `edit_file` y `run_command` para bloquear escritura de secretos (`.env`, `*.pem`, `*.key`), rutas fuera del workspace y comandos destructivos o de publicación remota.
+- **Lectura obligatoria previa al trabajo:** Todo agente debe consultar `AGENTS.md`, `docs/ARCHITECTURE.md` y los documentos de contrato de su especialidad (`docs/GAME_RULES.md`, `docs/GAME_ENGINE_DESIGN.md`, `docs/MULTIPLAYER_DESIGN.md`, `docs/DATABASE_DESIGN.md`, `docs/API_CONTRACTS.md`).
+- **Regla de no invención:** Ningún agente puede asumir ni codificar reglas del juego marcadas como pendientes en `docs/GAME_RULES.md`.
+- **Evidencia de verificación:** Ninguna tarea puede declararse completada sin mostrar comandos ejecutados y salidas reales tras la última edición.

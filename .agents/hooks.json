@@ -1,0 +1,17 @@
+{
+  "parabox-workspace-guard": {
+    "enabled": true,
+    "PreToolUse": [
+      {
+        "matcher": "run_command|edit_file|write_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ./hooks/guard-workspace.mjs",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
