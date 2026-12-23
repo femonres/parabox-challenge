@@ -1,6 +1,6 @@
 # Hito M1 — Research & Specification of Recursive Puzzle Engine
 
-- **Estado:** Preparado — Pendiente de autorización explícita (**NO ejecutar todavía; no implementar el motor**).
+- **Estado:** En progreso — `M1-A` completado (`GR-01..GR-12` y 5 detalles de frontera cerrados; cero bloqueos pendientes para `M1-B`); `M1-B` y `M1-C` listos y pendientes de autorización explícita (**no implementar el motor todavía**).
 - **Participantes:** `tech-lead` (coordinador), `game-engine-developer`, `qa-engineer`.
 - **Restricción absoluta:** Este hito produce únicamente especificación formal, estructuras de datos documentadas y estrategia de pruebas. **Cero código ejecutable del motor ni instalación de dependencias.**
 
@@ -32,8 +32,8 @@
 
 ## 2. Desglose de Subtareas Preparadas
 
-| Subtarea | Agente | Objetivo | Archivos autorizados | Dependencias | Entregable |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| `M1-A` | `tech-lead` | Cerrar con el usuario `GR-01..GR-12` y congelar definiciones en `GAME_RULES.md` | `docs/GAME_RULES.md`, `PROJECT_STATUS.md` | Autorización del usuario | Reglas confirmadas y trazables |
-| `M1-B` | `game-engine-developer` | Especificar estructuras de datos inmutables, transiciones de estado y catálogo de paradojas/límites | `docs/GAME_ENGINE_DESIGN.md` | `M1-A` | Especificación técnica del motor |
-| `M1-C` | `qa-engineer` | Diseñar estrategia de pruebas deterministas, *golden fixtures* y casos límite | `tests/unit/README.md` | `M1-A`, `M1-B` | Plan de pruebas Vitest del motor |
+| Subtarea | Agente | Estado | Objetivo | Archivos autorizados | Dependencias | Entregable |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `M1-A` | `tech-lead` | **Completado** | Cerrar con el usuario `GR-01..GR-12`, los 5 detalles de frontera y decisiones derivadas (`PV-01..03`, `API-01..05`, `AR-01`, `MP-01..04`, `GE-02/05`) | `docs/GAME_RULES.md`, `docs/*.md`, `docs/ADR/0002-*.md`, `PROJECT_STATUS.md` | Confirmación del usuario | Reglas y contratos base congelados |
+| `M1-B` | `game-engine-developer` | **Listo (pendiente de autorización)** | Especificar estructuras de datos inmutables, máquina de transiciones, catálogo de paradojas/límites, proyección `MiniBoardView` (`MP-02`) y propuestas técnicas `GE-01..GE-04` | `docs/GAME_ENGINE_DESIGN.md` | `M1-A` (completado, sin bloqueos) | Especificación técnica del motor |
+| `M1-C` | `qa-engineer` | Pendiente de `M1-B` y autorización | Diseñar estrategia de pruebas deterministas, *golden fixtures* y casos límite | `tests/unit/README.md` | `M1-A`, `M1-B` | Plan de pruebas Vitest del motor |

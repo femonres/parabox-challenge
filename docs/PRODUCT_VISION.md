@@ -43,8 +43,11 @@
 - Monetización, compras integradas o economía virtual en la primera etapa.
 - Despliegue en producción durante la Fase 0.
 
-## 7. Cuestiones de Producto Pendientes
+## 7. Cuestiones de Producto (`PV-01` a `PV-03`) — **Todas Resueltas**
 
-- **[PV-01]** ¿Qué controles táctiles o atajos adaptativos y *breakpoints* mínimos se priorizarán en la interfaz responsive para pantallas pequeñas?
-- **[PV-02]** ¿Los niveles creados en el editor requieren demostrar resolubilidad (replay válido) antes de publicarse?
-- **[PV-03]** ¿Cuál es el tamaño máximo de sala en tiempo real (2 jugadores 1v1 vs N jugadores)?
+- **[PV-01] (Resuelto)** Controles táctiles mínimos en pantallas pequeñas/táctiles para garantizar **movimiento (4 direcciones)**, **`undo`**, **`reset`** y **`ready`** (en salas multijugador).
+- **[PV-02] (Resuelto — `GR-09`)** Política de resolubilidad en 3 niveles definida en [GAME_RULES.md](./GAME_RULES.md):
+  - **Niveles oficiales:** prueba de resolución mediante *solver* o validación manual documentada.
+  - **Niveles comunitarios:** validación estructural obligatoria (7 reglas) y posibilidad de marcar el nivel como probado por su autor (sin exigir demostración matemática automática).
+  - **Niveles competitivos:** resolución validada obligatoria antes de habilitar el ranking.
+- **[PV-03] (Resuelto — alineado con `MP-01`)** El tamaño máximo de sala en tiempo real es de **8 jugadores** (soportando desde 1v1 hasta 8 jugadores simultáneos).

@@ -16,7 +16,7 @@ flowchart TD
     WEB --> SHARED["packages/shared (Contratos Zod + Tipos)"]
     EDITOR --> ENGINE
     EDITOR --> SHARED
-    API["apps/api (Node.js HTTP API)"] --> ENGINE
+    API["apps/api (Node.js + Hono HTTP API)"] --> ENGINE
     API --> SHARED
     MP["apps/multiplayer (Colyseus Server)"] --> ENGINE
     MP --> SHARED
@@ -38,7 +38,7 @@ flowchart TD
 | `packages/game-engine` | Estado inmutable, `step(state, action)`, detección de ciclos/victoria, verificador de replays | `game-engine-developer` |
 | `packages/level-editor` | Validación estructural, utilidades de edición y serialización de niveles (sin UI ni DOM) | `tech-lead` (gobernanza hasta asignación) |
 | `apps/web` | UI React + Vite responsive (menús, perfiles, amigos, rankings, editor, replays) + viewport Phaser 3 | `frontend-developer` |
-| `apps/api` | API REST/JSON Node.js, validación Zod, verificación autoritativa de replays, retos y rankings | `backend-developer` |
+| `apps/api` | API REST/JSON Node.js + Hono, validación Zod, rate limiting multicapa, verificación autoritativa de replays, retos y rankings | `backend-developer` |
 | `apps/multiplayer` | Servidor Colyseus autoritativo en tiempo real usando instancias aisladas de `game-engine` | `multiplayer-engineer` |
 | `supabase` | Migraciones SQL forward-only, políticas RLS, índices y seeds locales | `database-engineer` |
 | `tests` | Suites `tests/unit/`, `tests/integration/` (Vitest) y `tests/e2e/` (Playwright) | `qa-engineer` |
@@ -70,10 +70,10 @@ flowchart TD
 
 ---
 
-## 6. Cuestiones Técnicas Pendientes
+## 6. Cuestiones Técnicas (`AR-01` a `AR-05`)
 
-- **[AR-01]** Elección del framework HTTP en `apps/api` (Fastify vs. Hono vs. Express).
-- **[AR-02]** Orquestador de tareas del monorepo (`pnpm -r` nativo vs. Turborepo).
-- **[AR-03]** Política de empaquetado/compresión de replays largos en BD y transporte.
-- **[AR-04]** Estrategia de hosting y despliegue (diferida fuera de Fase 0).
-- **[AR-05]** Asignación formal de propiedad de `packages/level-editor` antes de iniciar la Fase 3 (`frontend-developer` vs. `game-engine-developer`).
+- **[AR-01] (Resuelto — equivalente a `API-01`)** Framework HTTP en `apps/api`: **Hono** sobre Node.js (`@hono/node-server`).
+- **[AR-02] (Pendiente — antes de Fase 1)** Orquestador de tareas del monorepo (`pnpm -r` nativo vs. Turborepo).
+- **[AR-03] (Parcialmente acotado por `GR-12` — Pendiente — antes de Fase 1/2)** Política de empaquetado/compresión de replays largos en BD y transporte (`DB-01`), considerando que `GR-12` exige almacenar `stepHashes` por movimiento válido y `checkpoints` cada 25 movimientos válidos.
+- **[AR-04] (Pendiente — diferida)** Estrategia de hosting y despliegue (fuera de Fase 0/M1).
+- **[AR-05] (Parcialmente acotado por `GR-09` — Pendiente — antes de Fase 3)** Asignación formal de propiedad de `packages/level-editor` antes de iniciar la Fase 3 (`frontend-developer` vs. `game-engine-developer`), contemplando las 7 validaciones de publicación y límites configurables confirmados en `GR-09`.

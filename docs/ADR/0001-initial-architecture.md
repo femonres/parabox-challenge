@@ -48,6 +48,6 @@ Adicionalmente, el desarrollo se ejecutará mediante coordinación multiagente e
 
 ## 5. Decisiones Diferidas
 
-- Reglas exactas de mecánicas recursivas y puntuación competitiva (`GR-01..GR-12` en [GAME_RULES.md](../GAME_RULES.md)).
-- Framework HTTP específico de `apps/api` (`API-01`).
+- ~~Reglas exactas de mecánicas recursivas y puntuación competitiva (`GR-01..GR-12` en [GAME_RULES.md](../GAME_RULES.md)).~~ -> **Resuelto** en [GAME_RULES.md](../GAME_RULES.md) y registrado en [ADR-0002](./0002-game-rules-and-competitive-contracts.md).
+- ~~Framework HTTP específico de `apps/api` (`API-01` / `AR-01`).~~ -> **Resuelto (`Hono`)** en [API_CONTRACTS.md](../API_CONTRACTS.md) y [ADR-0002](./0002-game-rules-and-competitive-contracts.md).
 - Infraestructura de despliegue y hosting en la nube (fuera de Fase 0).

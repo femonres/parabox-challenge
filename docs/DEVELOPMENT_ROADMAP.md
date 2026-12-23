@@ -1,6 +1,6 @@
 # Hoja de Ruta de Desarrollo — Parabox Challenge
 
-> **Estado actual:** Fase 0 completada y auditada. El siguiente hito preparado (sin ejecutar) es **M1 — Research & Specification of Recursive Puzzle Engine** ([M1-recursive-engine-research.md](./milestones/M1-recursive-engine-research.md)). La implementación de código en Fase 1 **no comenzará** hasta recibir autorización explícita del usuario y resolver las decisiones bloqueantes de [GAME_RULES.md](./GAME_RULES.md).
+> **Estado actual:** Fase 0 completada y auditada. **Hito M1 — Research & Specification of Recursive Puzzle Engine** ([M1-recursive-engine-research.md](./milestones/M1-recursive-engine-research.md)) tiene su subtarea **`M1-A` completada** (`GR-01..GR-12`, los 5 detalles de frontera, `PV-01..03`, `API-01..05`, `AR-01`, `GE-02/05` y `MP-01..04` cerrados). La subtarea **`M1-B`** no tiene bloqueos pendientes y está lista para ejecutarse al recibir autorización explícita; la implementación de código en Fase 1 **no comenzará** hasta completar M1 y recibir autorización.
 
 ```mermaid
 flowchart LR
@@ -20,8 +20,8 @@ flowchart LR
 | Fase | Objetivo | Responsables principales | Dependencias / Criterio de salida |
 | :--- | :--- | :--- | :--- |
 | **Fase 0** | Inicialización y hardening de workspace, docs, agentes, 7 reglas, 10 skills y guardrails | `tech-lead` | **Completada** (verificada con `agy agents` y auditoría integral) |
-| **Hito M1** | *Research & Specification of Recursive Puzzle Engine* (reglas, casos límite, estructuras, transiciones y estrategia de pruebas, sin código) | `tech-lead`, `game-engine-developer`, `qa-engineer` | **Preparado (no iniciado)** — pendiente de autorización y cierre `GR-01..GR-12` |
-| **Fase 1** | Scaffolding del monorepo `pnpm`, `tsconfig.base.json`, `vitest` y `packages/shared` (Zod) | `tech-lead` | Hito M1 completado y `API-01` cerrado; build y typecheck verde |
+| **Hito M1** | *Research & Specification of Recursive Puzzle Engine* (reglas, casos límite, estructuras, transiciones y estrategia de pruebas, sin código) | `tech-lead`, `game-engine-developer`, `qa-engineer` | **En progreso (`M1-A` completado)** — `M1-B` desbloqueado y listo (pendiente de autorización) |
+| **Fase 1** | Scaffolding del monorepo `pnpm`, `tsconfig.base.json`, `vitest` y `packages/shared` (Zod) | `tech-lead` | Hito M1 completado (`API-01` cerrado: **Hono**); falta `AR-02` y `AR-03`/`DB-01`; build y typecheck verde |
 | **Fase 2** | Motor determinista `packages/game-engine` + esquema local `supabase/` (migraciones + RLS) | `game-engine-developer`, `database-engineer` (worktrees paralelos) | Golden tests deterministas y tests locales de RLS pasando al 100% |
 | **Fase 3** | Frontend React + Vite + adaptador Phaser 3, juego local, editor de niveles y reproductor de replays | `frontend-developer`, `qa-engineer` | Niveles jugables y replay visual verificado en Chromium/Firefox/WebKit |
 | **Fase 4** | `apps/api`: perfiles, niveles, verificación autoritativa de soluciones, amigos, retos privados/diarios y rankings | `backend-developer`, `frontend-developer`, `qa-engineer` | Integración E2E de flujo asíncrono y verificación anti-cheat |
