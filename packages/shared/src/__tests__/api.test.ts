@@ -1,12 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import {
   ApiErrorResponseSchema,
+  ArchiveLevelResponseSchema,
   CreateMultiplayerRoomRequestSchema,
   CursorPaginationQuerySchema,
+  FriendEntrySchema,
+  FriendsPageSchema,
   LeaderboardPageSchema,
   LeaderboardQuerySchema,
+  LevelsPageSchema,
+  ListFriendsQuerySchema,
+  ListLevelsQuerySchema,
+  PrivateChallengeDetailResponseSchema,
   StartAttemptRequestSchema,
   StartAttemptResponseSchema,
+  SubmitSolutionResponseSchema,
   UpdateProfileRequestSchema,
 } from '../index.js';
 
@@ -108,5 +116,100 @@ describe('@parabox/shared — HTTP API contracts', () => {
         maxPlayers: 1,
       }).success,
     ).toBe(false);
+  });
+
+  it('validates Phase 4 additive query, page, friend, archive, and challenge detail contracts', () => {
+    expect(ListLevelsQuerySchema.parse({ mine: 'true', category: 'competitive' })).toMatchObject({
+      limit: 20,
+      mine: true,
+      category: 'competitive',
+    });
+
+    expect(
+      ArchiveLevelResponseSchema.safeParse({
+        levelId: UUID_1,
+        archived: true,
+        deleted: false,
+        archivedAt: '2026-12-23T15:00:00Z',
+      }).success,
+    ).toBe(true);
+
+    expect(
+      SubmitSolutionResponseSchema.safeParse({
+        solutionId: UUID_1,
+        attemptId: UUID_2,
+        levelVersionId: UUID_1,
+        moveCount: 6,
+        undoCount: 0,
+        durationMs: 14_500,
+        finalStateHash: 'a'.repeat(64),
+        rank: 1,
+        improved: true,
+      }).success,
+    ).toBe(true);
+
+    expect(ListFriendsQuerySchema.parse({ status: 'pending' })).toMatchObject({
+      limit: 20,
+      status: 'pending',
+    });
+
+    const friendEntry = {
+      friendshipId: UUID_1,
+      user: {
+        id: UUID_2,
+        username: 'Bob_Recursive',
+        avatarUrl: null,
+        createdAt: '2026-01-01T10:05:00Z',
+      },
+      status: 'pending' as const,
+      direction: 'incoming' as const,
+      createdAt: '2026-01-02T12:00:00Z',
+    };
+    expect(FriendEntrySchema.safeParse(friendEntry).success).toBe(true);
+    expect(
+      FriendsPageSchema.safeParse({ items: [friendEntry], nextCursor: null, hasMore: false })
+        .success,
+    ).toBe(true);
+    expect(LevelsPageSchema.safeParse({ items: [], nextCursor: null, hasMore: false }).success).toBe(
+      true,
+    );
+
+    expect(
+      PrivateChallengeDetailResponseSchema.safeParse({
+        challenge: {
+          id: UUID_1,
+          creatorId: UUID_2,
+          levelVersionId: UUID_1,
+          inviteCode: 'PBOX-SEED01',
+          expiresAt: '2027-12-31T23:59:59Z',
+          createdAt: '2026-12-20T11:00:00Z',
+        },
+        level: {
+          id: UUID_1,
+          authorId: UUID_2,
+          authorUsername: 'Alice_Parabox',
+          title: 'Intro Recursive Push',
+          visibility: 'public',
+          category: 'official',
+          solvabilityStatus: 'verified',
+          competitiveEnabled: true,
+          publishedVersionId: UUID_1,
+          defaultTimeLimitMs: 180_000,
+          createdAt: '2026-01-03T09:00:00Z',
+          updatedAt: '2026-01-03T09:00:00Z',
+        },
+        participants: [
+          {
+            userId: UUID_2,
+            username: 'Alice_Parabox',
+            avatarUrl: null,
+            joinedAt: '2026-12-20T11:00:00Z',
+            solutionId: UUID_1,
+            moveCount: 6,
+            durationMs: 14_500,
+          },
+        ],
+      }).success,
+    ).toBe(true);
   });
 });

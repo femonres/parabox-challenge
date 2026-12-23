@@ -92,6 +92,15 @@ export const UpdateProfileRequestSchema = z
   });
 
 // Levels CRUD & Publish (GR-09)
+export const ListLevelsQuerySchema = CursorPaginationQuerySchema.extend({
+  category: LevelCategorySchema.optional(),
+  visibility: LevelVisibilitySchema.optional(),
+  mine: z
+    .union([z.boolean(), z.enum(['true', 'false'])])
+    .transform((v) => v === true || v === 'true')
+    .optional(),
+});
+
 export const CreateLevelRequestSchema = z.strictObject({
   title: z.string().min(1).max(120),
   visibility: LevelVisibilitySchema.default('private'),
@@ -112,7 +121,16 @@ export const UpdateLevelRequestSchema = z
 export const PublishLevelRequestSchema = z.strictObject({
   visibility: LevelVisibilitySchema.optional(),
   markAuthorTested: z.boolean().optional(),
+  manualValidationDocumented: z.boolean().optional(),
+  enableCompetitiveRanking: z.boolean().optional(),
   verificationReplay: ReplayPayloadSchema.optional(),
+});
+
+export const ArchiveLevelResponseSchema = z.strictObject({
+  levelId: z.uuid(),
+  archived: z.boolean(),
+  deleted: z.boolean(),
+  archivedAt: IsoDateTimeSchema.nullable(),
 });
 
 export const LevelSummarySchema = z.strictObject({
@@ -129,6 +147,8 @@ export const LevelSummarySchema = z.strictObject({
   createdAt: IsoDateTimeSchema,
   updatedAt: IsoDateTimeSchema,
 });
+
+export const LevelsPageSchema = createCursorPageSchema(LevelSummarySchema);
 
 export const LevelDetailResponseSchema = z.strictObject({
   level: LevelSummarySchema,
@@ -174,6 +194,7 @@ export const SubmitSolutionResponseSchema = z.strictObject({
   durationMs: z.number().int().nonnegative(),
   finalStateHash: Sha256HexSchema,
   rank: z.number().int().positive().nullable(),
+  improved: z.boolean(),
 });
 
 export const ReplayResponseSchema = z.strictObject({
@@ -208,6 +229,11 @@ export const LeaderboardPageSchema = createCursorPageSchema(LeaderboardEntrySche
 
 // Friends
 export const FriendshipStatusSchema = z.enum(['pending', 'accepted', 'declined', 'blocked']);
+export const FriendshipDirectionSchema = z.enum(['incoming', 'outgoing']);
+
+export const ListFriendsQuerySchema = CursorPaginationQuerySchema.extend({
+  status: FriendshipStatusSchema.optional(),
+});
 
 export const SendFriendRequestSchema = z.strictObject({
   addresseeUsername: UsernameSchema,
@@ -221,8 +247,11 @@ export const FriendEntrySchema = z.strictObject({
   friendshipId: z.uuid(),
   user: PublicProfileSchema,
   status: FriendshipStatusSchema,
+  direction: FriendshipDirectionSchema,
   createdAt: IsoDateTimeSchema,
 });
+
+export const FriendsPageSchema = createCursorPageSchema(FriendEntrySchema);
 
 // Private & Daily Challenges
 export const InviteCodeSchema = z
@@ -243,6 +272,22 @@ export const PrivateChallengeResponseSchema = z.strictObject({
   inviteCode: InviteCodeSchema,
   expiresAt: IsoDateTimeSchema,
   createdAt: IsoDateTimeSchema,
+});
+
+export const PrivateChallengeParticipantSchema = z.strictObject({
+  userId: z.uuid(),
+  username: UsernameSchema,
+  avatarUrl: z.url().nullable(),
+  joinedAt: IsoDateTimeSchema,
+  solutionId: z.uuid().nullable(),
+  moveCount: z.number().int().nonnegative().nullable(),
+  durationMs: z.number().int().nonnegative().nullable(),
+});
+
+export const PrivateChallengeDetailResponseSchema = z.strictObject({
+  challenge: PrivateChallengeResponseSchema,
+  level: LevelSummarySchema,
+  participants: z.array(PrivateChallengeParticipantSchema),
 });
 
 export const DailyChallengeResponseSchema = z.strictObject({
@@ -277,16 +322,21 @@ export const MultiplayerRoomSummarySchema = z.strictObject({
   isPrivate: z.boolean(),
 });
 
+export const MultiplayerRoomsPageSchema = createCursorPageSchema(MultiplayerRoomSummarySchema);
+
 export type ApiErrorCode = z.infer<typeof ApiErrorCodeSchema>;
 export type ApiErrorResponse = z.infer<typeof ApiErrorResponseSchema>;
 export type CursorPaginationQuery = z.infer<typeof CursorPaginationQuerySchema>;
 export type HealthResponse = z.infer<typeof HealthResponseSchema>;
 export type PublicProfile = z.infer<typeof PublicProfileSchema>;
 export type UpdateProfileRequest = z.infer<typeof UpdateProfileRequestSchema>;
+export type ListLevelsQuery = z.infer<typeof ListLevelsQuerySchema>;
 export type CreateLevelRequest = z.infer<typeof CreateLevelRequestSchema>;
 export type UpdateLevelRequest = z.infer<typeof UpdateLevelRequestSchema>;
 export type PublishLevelRequest = z.infer<typeof PublishLevelRequestSchema>;
+export type ArchiveLevelResponse = z.infer<typeof ArchiveLevelResponseSchema>;
 export type LevelSummary = z.infer<typeof LevelSummarySchema>;
+export type LevelsPage = z.infer<typeof LevelsPageSchema>;
 export type LevelDetailResponse = z.infer<typeof LevelDetailResponseSchema>;
 export type PublishLevelResponse = z.infer<typeof PublishLevelResponseSchema>;
 export type AttemptStatus = z.infer<typeof AttemptStatusSchema>;
@@ -298,12 +348,19 @@ export type ReplayResponse = z.infer<typeof ReplayResponseSchema>;
 export type LeaderboardScope = z.infer<typeof LeaderboardScopeSchema>;
 export type LeaderboardQuery = z.infer<typeof LeaderboardQuerySchema>;
 export type LeaderboardEntry = z.infer<typeof LeaderboardEntrySchema>;
+export type LeaderboardPage = z.infer<typeof LeaderboardPageSchema>;
 export type FriendshipStatus = z.infer<typeof FriendshipStatusSchema>;
+export type FriendshipDirection = z.infer<typeof FriendshipDirectionSchema>;
+export type ListFriendsQuery = z.infer<typeof ListFriendsQuerySchema>;
 export type SendFriendRequest = z.infer<typeof SendFriendRequestSchema>;
 export type RespondFriendRequest = z.infer<typeof RespondFriendRequestSchema>;
 export type FriendEntry = z.infer<typeof FriendEntrySchema>;
+export type FriendsPage = z.infer<typeof FriendsPageSchema>;
 export type CreatePrivateChallengeRequest = z.infer<typeof CreatePrivateChallengeRequestSchema>;
 export type PrivateChallengeResponse = z.infer<typeof PrivateChallengeResponseSchema>;
+export type PrivateChallengeParticipant = z.infer<typeof PrivateChallengeParticipantSchema>;
+export type PrivateChallengeDetailResponse = z.infer<typeof PrivateChallengeDetailResponseSchema>;
 export type DailyChallengeResponse = z.infer<typeof DailyChallengeResponseSchema>;
 export type CreateMultiplayerRoomRequest = z.infer<typeof CreateMultiplayerRoomRequestSchema>;
 export type MultiplayerRoomSummary = z.infer<typeof MultiplayerRoomSummarySchema>;
+export type MultiplayerRoomsPage = z.infer<typeof MultiplayerRoomsPageSchema>;
