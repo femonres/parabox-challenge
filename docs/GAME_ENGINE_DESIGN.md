@@ -477,7 +477,7 @@ MoveContext:
    - Si `outPos` está **fuera** de los límites de `parentSpaceId`: ejecutar salida encadenada recursivamente hacia el contenedor abuelo (reutilizando la misma comprobación de centro/apertura y consumiendo el siguiente frame del stack si aplica, acotado por `ctx.resolutionSteps` y `ctx.activePushKeys`). **Orden de eventos en salida encadenada:** tras completar la cadena, se realiza el `pop` LIFO de cada instancia atravesada y se emite un evento `exited_box` **por cada contenedor abandonado** en orden secuencial causal desde el contenedor más interno hacia el más externo (p. ej. en `B -> A -> root`: primero `exited_box` de `I_B` hacia `A`, luego `exited_box` de `I_A` hacia `root`), preservando `newContainmentDepth` decreciente en cada evento.
    - Si `parentSpace.isWall(outPos)` -> retornar `FAIL("BLOCKED_BY_WALL")`.
    - Si `outPos` está **ocupada** por `outerOccupantId`:
-     - **Punto gobernado por Nota menor (a) (§11):** la recomendación técnica (`M1-B`) es aplicar `resolvePush(outerOccupantId, dir, stepDepth + 1, "pushed", ctx)` (simétrico a `GR-03` §4.2, permitiendo incluso encadenar entrada si `outerOccupantId` es un contenedor bloqueado con apertura); la alternativa conservadora es retornar `FAIL("BLOCKED_BY_ENTITY")` si la celda exterior no está vacía. **Requiere confirmación explícita antes de Fase 2.**
+     - **Confirmado (§11a, simétrico con `GR-03`):** intentar liberar la casilla exterior aplicando `resolvePush(outerOccupantId, dir, stepDepth + 1, "pushed", ctx)` (lo que permite desplazar la caja o encadenar entrada si `outerOccupantId` es un contenedor bloqueado con apertura válida). Si `!outerResult.ok`, retornar `outerResult` y cancelar atómicamente.
    - Si `outPos` está libre (o fue liberada):
      - Mover `entityId` de `(spaceId, pos)` a `(parentSpaceId, outPos)`.
      - Si `shouldPopStack === true`, retirar el elemento superior de `entityId.containmentStack`.
@@ -1019,11 +1019,11 @@ La siguiente tabla sirve como fuente trazable directa para que `qa-engineer` der
 | `EC-14` | Salida | `Player` en borde lateral no central `(w-1, 0)` de espacio `5×5` | `move RIGHT` | Cancelación atómica; solo el centro `(4, 2)` permite salida | `action_rejected` (`OPENING_NOT_CENTERED_OR_EVEN_SIDE`) | `GR-03`, `GR-04` |
 | `EC-15` | Salida | `Player` en borde central derecho de `B`, `B.openings.RIGHT = false` | `move RIGHT` | Cancelación atómica; apertura de salida ausente | `action_rejected` (`OPENING_MISSING`) | `GR-04` |
 | `EC-16` | Salida | `Player` en borde central derecho de `B`, `Wall` en `(B.x + 1, B.y)` | `move RIGHT` | Cancelación atómica; salida bloqueada | `action_rejected` (`BLOCKED_BY_WALL`) | `GR-04` |
-| `EC-17` | Salida / Nota (a) | `Player` sale de `B` hacia `(B.x + 1, B.y)` ocupada por caja empujable `C` | `move RIGHT` | **Pendiente de confirmación (§11a):** Rec.: `C` se empuja y `Player` sale. Alt.: `BLOCKED_BY_ENTITY`. | `entity_moved` + `exited_box` *(o `action_rejected`)* | `GR-04`, §11(a) |
+| `EC-17` | Salida / Empuje exterior | `Player` sale de `B` hacia `(B.x + 1, B.y)` ocupada por caja empujable `C` (con celda libre detrás de `C`) | `move RIGHT` | **Confirmado (§11a):** `C` se empuja atómicamente a `(B.x + 2, B.y)` y `Player` sale a `(B.x + 1, B.y)` con pop de `I_B` (y si `C` está bloqueada, cancelación atómica) | `entity_moved` (`C`, `pushed`) + `exited_box` (`Player`) | `GR-04`, §11(a) |
 | `EC-18` | Espacio compartido | `I_1` e `I_2` referencian `S_shared`; `Player` entra por `I_1`, mueve caja `C` adentro, sale | `move` entrada -> empuje -> salida | Cambio de `C` visible en `I_1` e `I_2`; `Player` sale por **`I_1`** (LIFO del stack) | `exited_box` (`containerInstanceId: I_1`) | `GR-04`, `GR-05` |
 | `EC-19` | Espacio compartido | `I_1` e `I_2` referencian `S_shared`; `I_1` se mueve de `(2,2)` a `(4,2)` mientras `Player` (stack `[I_1]`) está dentro | `move` salida tras mover `I_1` | `Player` sale adyacente a la **nueva** posición `(4,2)` de `I_1` | `exited_box` (`containerInstanceId: I_1`) | `GR-04`, `GR-05` |
 | `EC-20` | Espacio compartido | `Player` (stack `[I_1]`) empuja caja `C` (con `initialContainmentStack: [I_2]`) hacia la salida de `S_shared` | `move RIGHT` | `C` sale por **`I_2`** (su propio stack), mientras `Player` conserva `[I_1]` | `exited_box` (`C`, `I_2`) + `entity_moved` (`Player`) | `GR-04`, `GR-05` |
-| `EC-21` | Espacio compartido / Nota (b) | Entidad nace en `S_shared` sin `initialContainmentStack` e intenta salir | `move RIGHT` | **Pendiente de confirmación (§11b):** Rec.: `AMBIGUOUS_EXIT_STACK` (sin elegir clon arbitrario). | `action_rejected` (`AMBIGUOUS_EXIT_STACK`) | `GR-04`, `GR-05`, §11(b) |
+| `EC-21` | Espacio compartido / Stack vacío | Entidad nace en `S_shared` (`>= 2` refs) sin `initialContainmentStack` e intenta salir | `validateLevel` + `move RIGHT` | **Confirmado (§11b):** `validateLevel` emite *warning* `SHARED_SPACE_SPAWN_WITHOUT_STACK`; en runtime se rechaza atómicamente con `AMBIGUOUS_EXIT_STACK` (nunca elige clon arbitrario) | `action_rejected` (`AMBIGUOUS_EXIT_STACK`) | `GR-04`, `GR-05`, §11(b) |
 | `EC-22` | Salida anidada | `B` está pegado al borde de `A` alineado con apertura; `Player` sale de `B` | `move RIGHT` | Salida encadenada de `B` a `A` y de `A` a espacio raíz si todo está libre y el stack es `[I_A, I_B]` (con `pop` LIFO de `I_B` y luego `I_A`) | 2 × `exited_box` secuenciales (`I_B` -> `A`, luego `I_A` -> raíz) | `GR-04`, `GE-03` |
 | `EC-23` | Paradoja válida | `Recursive Box R` en `S_R` apunta a `S_R`; `R` bloqueada contra muro; `Player` entra en `R` | `move RIGHT` | `Player` aterriza en `(0, cy)` de `S_R` con stack `[I_R]` (1 paso, sin bucle) | `entered_box` (`fromSpaceId === toSpaceId`) | `GR-06` |
 | `EC-24` | Paradoja / Ciclo | Cadena circular de empuje (`A` bloqueado -> empuje entra en `B` -> empuja `A` en la misma `(spaceId, x, y, dir)`) | `move RIGHT` | Cancelación atómica; estado y `moveCount` idénticos | `action_rejected` (`CYCLE_DETECTED`) | `GR-06`, `GR-02` |
@@ -1042,29 +1042,24 @@ La siguiente tabla sirve como fuente trazable directa para que `qa-engineer` der
 
 ---
 
-## 11. Formalización Explícita de las 2 Notas Menores de `GAME_RULES.md §4`
+## 11. Resolución Confirmada de las 2 Notas Menores de `GAME_RULES.md §4`
 
-> [!IMPORTANT]
-> **NO ASUMIR SILENCIOSAMENTE:** Conforme a [GAME_RULES.md §4](./GAME_RULES.md) y la regla de no invención, los dos siguientes puntos presentan la **recomendación técnica de `M1-B`** y quedan **marcados explícitamente para confirmación del usuario antes de iniciar la Fase 2** (implementación de `packages/game-engine`).
+Ambas notas de precisión han sido **confirmadas por el usuario**, cerrando el 100% de la semántica de reglas del motor previo a `M1-C` y Fase 2:
 
-### (a) Simetría de empuje en salida recursiva (`GR-04`)
+### (a) Simetría de empuje en salida recursiva (`GR-04`) — **Confirmado**
 
 - **Escenario:** Una entidad (`Player` o caja) intenta salir por la apertura central de un contenedor padre hacia la casilla inmediatamente exterior `(ox, oy)` del espacio padre, y dicha casilla está ocupada por una caja empujable `outerBox` (no por un `Wall`).
-- **Recomendación técnica (`M1-B`):** **Permitir empuje atómico en la salida** reutilizando `resolvePush(outerBox, dir, ...)` — exactamente simétrico con la regla de entrada ya confirmada en `GR-03` §4.2 ("la entrada es válida si la celda central de entrada está vacía o contiene una caja empujable que puede desplazarse atómicamente en la misma dirección").
-- **Alternativa conservadora:** Interpretar `GR-04` paso 2 de manera estricta y exigir que la celda exterior `(ox, oy)` esté **vacía**, rechazando con `BLOCKED_BY_ENTITY` cuando haya cualquier caja allí.
-- **Impacto acotado:** Una sola bifurcación en Rama B (paso 8 de §5.4) y el fixture `EC-17`.
-- **Estado:** `[PENDIENTE DE CONFIRMACIÓN DEL USUARIO ANTES DE FASE 2]`.
+- **Decisión confirmada:** **Permitir empuje atómico en la salida** reutilizando `resolvePush(outerBox, dir, ...)` — exactamente simétrico con la regla de entrada confirmada en `GR-03` §4.2 (válido si la celda de destino está vacía o contiene una caja empujable que puede desplazarse atómicamente en la misma dirección; si el empuje está bloqueado, la transacción completa se cancela).
+- **Cobertura:** Rama B paso 8 (§5.4) y fixture `EC-17`.
 
-### (b) Declaración del stack de contención inicial en espacios compartidos (`GR-05` / `GR-04`)
+### (b) Declaración del stack de contención inicial en espacios compartidos (`GR-05` / `GR-04`) — **Confirmado**
 
-- **Escenario:** Un nivel define una entidad (`Player` o caja) que **comienza la partida** dentro de un espacio compartido `S_shared` referenciado por `>= 2` instancias físicas (`I_1`, `I_2`). Si dicha entidad intenta salir de `S_shared` sin haber atravesado previamente ninguna de las dos instancias, su `containmentStack` está vacío y no existe una instancia padre única.
-- **Recomendación técnica (`M1-B`):**
+- **Escenario:** Un nivel define una entidad (`Player` o caja) que **comienza la partida** dentro de un espacio compartido `S_shared` referenciado por `>= 2` instancias físicas (`I_1`, `I_2`).
+- **Decisión confirmada (opción recomendada):**
   1. Incluir el campo opcional `initialContainmentStack?: ReadonlyArray<InstanceId>` en `EntityDefinition` (`packages/shared`).
-  2. En `validateLevel` (regla #6), emitir **advertencia** (`SHARED_SPACE_SPAWN_WITHOUT_STACK`) si una entidad nace en un espacio con `>= 2` referencias y omite `initialContainmentStack`, o validar estrictamente la cadena cuando sí se declara.
+  2. En `validateLevel` (regla #6), emitir **advertencia** (`SHARED_SPACE_SPAWN_WITHOUT_STACK`) si una entidad nace en un espacio con `>= 2` referencias y omite `initialContainmentStack`, y validar estrictamente la cadena cuando sí se declara.
   3. En runtime (`step`), si una entidad intenta salir de un espacio compartido con stack vacío o desalineado, **rechazar atómicamente** con `AMBIGUOUS_EXIT_STACK` (nunca adivinar una instancia arbitraria, preservando determinismo total).
-- **Alternativa estricta:** Convertir `SHARED_SPACE_SPAWN_WITHOUT_STACK` en **error bloqueante** de publicación en la regla #6 de `GR-09` para obligar a todo diseñador a declarar el stack inicial explícitamente.
-- **Impacto acotado:** Campo opcional `initialContainmentStack` en `EntityDefinition` (`packages/shared`), regla #6 de `validateLevel` y fixture `EC-21`.
-- **Estado:** `[PENDIENTE DE CONFIRMACIÓN DEL USUARIO ANTES DE FASE 2]`.
+- **Cobertura:** `EntityDefinition` (§4.3), regla #6 de `validateLevel` (§9.2) y fixture `EC-21`.
 
 ---
 

@@ -122,12 +122,13 @@ La salida es el proceso inverso a la entrada. Cuando el jugador o una caja se de
 4. Se calcula su posición de destino.
 5. Se realiza la transición visual de expansión.
 
-**Regla de posición y resolución de espacios compartidos:**
+**Regla de posición, simetría de empuje y resolución de espacios compartidos:**
 
 - La entidad aparece en la casilla inmediatamente exterior al lado por el que salió (p. ej., salir por la apertura derecha sitúa a la entidad en la casilla inmediatamente a la derecha de la caja contenedora en el espacio padre).
 - La dirección de salida debe conservarse.
 - No se permite que una entidad salga por una apertura bloqueada.
-- Cuando una entidad sale de un espacio compartido con múltiples instancias físicas (`GR-05`), la instancia padre de salida se resuelve estrictamente según el **orden del stack de contención** (pila LIFO de instancias atravesadas).
+- **Simetría de empuje en salida (confirmado):** la salida procede si la casilla exterior de destino está **vacía** o si contiene una caja empujable que puede desplazarse atómicamente en la misma dirección para liberar la casilla (simétrico con la regla de entrada de `GR-03`).
+- Cuando una entidad sale de un espacio compartido con múltiples instancias físicas (`GR-05`), la instancia padre de salida se resuelve estrictamente según el **orden del stack de contención** (pila LIFO de instancias atravesadas). Para entidades que comienzan el nivel dentro de un espacio compartido (`>= 2` referencias), el modelo incluye `initialContainmentStack?` opcional (emitiendo advertencia en validación si se omite y rechazando atómicamente con `AMBIGUOUS_EXIT_STACK` en runtime si intenta salir sin stack inequívoco).
 
 ---
 
@@ -310,12 +311,13 @@ Los 5 detalles de frontera identificados tras confirmar `GR-01..GR-12` han sido 
 4. **Atributo de color en contenedores y `Special Tile` (`GR-01`):** **Confirmado** — `Container Box` y `Recursive Box` pueden llevar atributo de color; en el MVP `Special Tile` se implementa solo como punto de extensión en el modelo.
 5. **Tope de `undo` y `reset` (`GR-08`, `GR-11`):** **Confirmado** — el tope competitivo por defecto de 10 `undo` es configurable por sala y aplica igual en tiempo real; en modo normal, `reset` reinicia el contador mostrado.
 
-> **Notas menores de formalización para `M1-B` (no bloqueantes):** Al redactar la especificación de transiciones, `game-engine-developer` formalizará explícitamente (a) la simetría de empuje en salida (`GR-04` cuando la celda exterior está ocupada por una caja empujable) y (b) la inicialización del stack de contención para entidades que comiencen el nivel dentro de un espacio compartido, dejándolos reflejados para visto bueno final antes de Fase 2.
+6. **Simetría de empuje en salida recursiva (`GR-04`):** **Confirmado** — se permite empuje atómico en la salida cuando la celda exterior de destino está vacía o contiene una caja empujable que puede desplazarse atómicamente en la misma dirección (simétrico a `GR-03`).
+7. **Stack inicial en espacios compartidos (`GR-04`, `GR-05`):** **Confirmado (opción recomendada)** — `EntityDefinition` soporta `initialContainmentStack?` opcional; el validador emite advertencia (`SHARED_SPACE_SPAWN_WITHOUT_STACK`) si una entidad nace en un espacio con `>= 2` referencias sin stack declarado, y en runtime cualquier intento de salida sin stack válido se rechaza atómicamente con `AMBIGUOUS_EXIT_STACK`.
 
 ---
 
 ## 5. Regla Operativa para Agentes
 
-- `GR-01`–`GR-12` y los 5 detalles de frontera están **Confirmados**, desbloqueando completamente la ejecución de **`M1-B`** ([docs/GAME_ENGINE_DESIGN.md](./GAME_ENGINE_DESIGN.md)) y **`M1-C`** (`tests/unit/README.md`).
-- Ningún agente puede inventar comportamientos fuera de lo especificado en las Secciones 3 y 4; cualquier caso límite nuevo descubierto durante `M1-B` deberá documentarse explícitamente para confirmación antes de implementarlo.
-- `qa-engineer` derivará los casos de prueba dorados (*golden fixtures*) directamente a partir de las reglas confirmadas en las Secciones 3 y 4.
+- `GR-01`–`GR-12` y los **7 detalles de frontera** están **Confirmados** sin ambigüedades pendientes en las reglas del juego, respaldando la especificación técnica de **`M1-B`** ([docs/GAME_ENGINE_DESIGN.md](./GAME_ENGINE_DESIGN.md)) y la estrategia de pruebas de **`M1-C`** (`tests/unit/README.md`).
+- Ningún agente puede inventar comportamientos fuera de lo especificado en las Secciones 3 y 4; cualquier caso límite nuevo descubierto durante implementación deberá documentarse explícitamente para confirmación antes de codificarlo.
+- `qa-engineer` derivará los casos de prueba dorados (*golden fixtures*) directamente a partir de las reglas confirmadas en las Secciones 3 y 4 y del catálogo `EC-01..EC-36`.

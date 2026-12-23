@@ -20,7 +20,8 @@ El cierre de las reglas del juego `GR-01` a `GR-12` en [docs/GAME_RULES.md](../G
    - El modelo de dominio del motor separa los espacios (cuadrículas independientes identificadas por `spaceId`) de las instancias físicas de cajas (`instanceId`) que referencian un `spaceId`.
    - El jugador (`Player`) se modela como una entidad espacial más dentro del mismo sistema de coordenadas; las capacidades de contenedor/recursividad y color son ortogonales (`Container Box` / `Recursive Box` pueden llevar color), y `Special Tile` entra en el MVP únicamente como punto de extensión.
    - Las aperturas solo se permiten en lados de longitud impar en el centro exacto `(longitud - 1) / 2`.
-   - La física sigue prioridad **empujar-antes-de-entrar** (solo entra si la caja contenedora está bloqueada, permitiendo empujar una caja que ocupe la celda interior de entrada), y la salida desde espacios compartidos se resuelve estrictamente mediante el **stack de contención**.
+   - La física sigue prioridad **empujar-antes-de-entrar** (solo entra si la caja contenedora está bloqueada, permitiendo empujar una caja que ocupe la celda interior de entrada) y **simetría de empuje en salida** (permitiendo empujar atómicamente una caja en la casilla exterior de salida).
+   - La salida desde espacios compartidos se resuelve estrictamente mediante el **stack de contención**; para entidades que nacen en un espacio compartido (`>= 2` referencias), `EntityDefinition` soporta `initialContainmentStack?` opcional con advertencia (`SHARED_SPACE_SPAWN_WITHOUT_STACK`) si se omite y rechazo atómico `AMBIGUOUS_EXIT_STACK` en runtime si falta al salir.
    - Esta arquitectura habilita de forma nativa espacios compartidos, autocontención y ciclos circulares sin reescribir el motor en iteraciones futuras.
 
 2. **Transiciones lógicas atómicas desacopladas de efectos visuales (`GR-02`, `GR-03`, `GR-04`, `GR-12`):**
