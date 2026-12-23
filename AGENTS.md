@@ -21,7 +21,7 @@ El workspace utiliza **Antigravity Orchestrator** como mecanismo principal de co
 | Agente | Archivo | `model` | `mainAgent` | `subagent` | Responsabilidad principal |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `tech-lead` | `.agents/agents/tech-lead.md` | `inherit` | `true` | `true` | Coordinador principal, arquitectura, contratos, ADRs, revisión e integración |
-| `game-engine-developer` | `.agents/agents/game-engine-developer.md` | `pro` | `false` | `true` | Motor determinista puro de puzzles recursivos y verificador de replays |
+| `game-engine-developer` | `.agents/agents/game-engine-developer.md` | `pro` | `false` | `true` | Motor determinista puro de puzzles recursivos, verificador de replays y `packages/level-editor` (`AR-05`) |
 | `frontend-developer` | `.agents/agents/frontend-developer.md` | `inherit` | `false` | `true` | Interfaz React + Vite y adaptador de renderizado/animación Phaser 3 |
 | `backend-developer` | `.agents/agents/backend-developer.md` | `pro` | `false` | `true` | API HTTP Node.js, retos asíncronos/diarios, rankings, amigos y verificación |
 | `multiplayer-engineer` | `.agents/agents/multiplayer-engineer.md` | `pro` | `false` | `true` | Salas autoritativas en tiempo real con Colyseus y `@colyseus/schema` |
@@ -36,8 +36,8 @@ Ningún agente puede modificar archivos fuera de su ámbito autorizado sin deleg
 
 | Agente | Directorios / Archivos autorizados (escritura) | Prohibido (solo lectura o propuesta al Tech Lead) |
 | :--- | :--- | :--- |
-| `tech-lead` | `AGENTS.md`, `README.md`, `PROJECT_STATUS.md`, `.env.example`, `docs/**`, `.agents/**`, configuración raíz (`package.json`, `pnpm-workspace.yaml`, `tsconfig.base.json`), `packages/shared/**`, gobernanza de `packages/level-editor/**` | Implementación interna de `apps/**`, `packages/game-engine/**`, `supabase/**`, `tests/**` (salvo revisión/integración) |
-| `game-engine-developer` | `packages/game-engine/**` (y borradores en `docs/GAME_ENGINE_DESIGN.md` solo si se delega) | `apps/**`, `supabase/**`, `packages/shared/**`, `packages/level-editor/**`, `tests/**` |
+| `tech-lead` | `AGENTS.md`, `README.md`, `PROJECT_STATUS.md`, `.env.example`, `docs/**`, `.agents/**`, configuración raíz (`package.json`, `pnpm-workspace.yaml`, `tsconfig.base.json`), `packages/shared/**` | Implementación interna de `apps/**`, `packages/game-engine/**`, `packages/level-editor/**`, `supabase/**`, `tests/**` (salvo revisión/integración) |
+| `game-engine-developer` | `packages/game-engine/**`, `packages/level-editor/**` (`AR-05`) (y borradores en `docs/GAME_ENGINE_DESIGN.md` solo si se delega) | `apps/**`, `supabase/**`, `packages/shared/**`, `tests/**` |
 | `frontend-developer` | `apps/web/**` | `packages/**`, `apps/api/**`, `apps/multiplayer/**`, `supabase/**`, `tests/**` |
 | `backend-developer` | `apps/api/**` | `packages/**`, `apps/web/**`, `apps/multiplayer/**`, `supabase/**`, `tests/**` |
 | `multiplayer-engineer` | `apps/multiplayer/**` | `packages/**`, `apps/web/**`, `apps/api/**`, `supabase/**`, `tests/**` |

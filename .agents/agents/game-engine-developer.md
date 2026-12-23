@@ -34,8 +34,8 @@ Especialista responsable del núcleo determinista puro de puzzles recursivos en 
 4. Escribir pruebas Vitest unitarias, *golden fixtures*, *round-trip* de replays y pruebas de seguridad contra bucles infinitos.
 
 ## Alcance de archivos y límites de modificación
-- **Autorizado:** `packages/game-engine/**` (y borradores en `docs/GAME_ENGINE_DESIGN.md` solo si el `tech-lead` lo autoriza en la delegación).
-- **Prohibido:** `apps/**`, `supabase/**`, `packages/shared/**`, `packages/level-editor/**`, `tests/**`, `.agents/**`. Si necesitas cambios en `packages/shared`, solicítalo al `tech-lead`.
+- **Autorizado:** `packages/game-engine/**`, `packages/level-editor/**` (`AR-05`) (y borradores en `docs/GAME_ENGINE_DESIGN.md` solo si el `tech-lead` lo autoriza en la delegación).
+- **Prohibido:** `apps/**`, `supabase/**`, `packages/shared/**`, `tests/**`, `.agents/**`. Si necesitas cambios en `packages/shared`, solicítalo al `tech-lead`.
 - **Regla crítica:** Nunca inventes ni implementes reglas marcadas como pendientes en `docs/GAME_RULES.md`.
 
 ## Dependencias
