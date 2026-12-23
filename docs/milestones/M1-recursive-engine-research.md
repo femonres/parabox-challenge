@@ -1,6 +1,6 @@
 # Hito M1 — Research & Specification of Recursive Puzzle Engine
 
-- **Estado:** En progreso — `M1-A` completado (`GR-01..GR-12` y 5 detalles de frontera cerrados; cero bloqueos pendientes para `M1-B`); `M1-B` y `M1-C` listos y pendientes de autorización explícita (**no implementar el motor todavía**).
+- **Estado:** En progreso — `M1-A` y `M1-B` completados y revisados; `M1-C` (`qa-engineer`) listo y pendiente de autorización explícita (**no implementar el motor todavía**).
 - **Participantes:** `tech-lead` (coordinador), `game-engine-developer`, `qa-engineer`.
 - **Restricción absoluta:** Este hito produce únicamente especificación formal, estructuras de datos documentadas y estrategia de pruebas. **Cero código ejecutable del motor ni instalación de dependencias.**
 
@@ -35,5 +35,5 @@
 | Subtarea | Agente | Estado | Objetivo | Archivos autorizados | Dependencias | Entregable |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | `M1-A` | `tech-lead` | **Completado** | Cerrar con el usuario `GR-01..GR-12`, los 5 detalles de frontera y decisiones derivadas (`PV-01..03`, `API-01..05`, `AR-01`, `MP-01..04`, `GE-02/05`) | `docs/GAME_RULES.md`, `docs/*.md`, `docs/ADR/0002-*.md`, `PROJECT_STATUS.md` | Confirmación del usuario | Reglas y contratos base congelados |
-| `M1-B` | `game-engine-developer` | **Listo (pendiente de autorización)** | Especificar estructuras de datos inmutables, máquina de transiciones, catálogo de paradojas/límites, proyección `MiniBoardView` (`MP-02`) y propuestas técnicas `GE-01..GE-04` | `docs/GAME_ENGINE_DESIGN.md` | `M1-A` (completado, sin bloqueos) | Especificación técnica del motor |
-| `M1-C` | `qa-engineer` | Pendiente de `M1-B` y autorización | Diseñar estrategia de pruebas deterministas, *golden fixtures* y casos límite | `tests/unit/README.md` | `M1-A`, `M1-B` | Plan de pruebas Vitest del motor |
+| `M1-B` | `game-engine-developer` | **Completado** | Especificar estructuras de datos inmutables, máquina de transiciones, catálogo de paradojas/límites (`EC-01..EC-36`), proyección `MiniBoardView` (`MP-02`) y propuestas técnicas `GE-01..GE-04` | `docs/GAME_ENGINE_DESIGN.md` | `M1-A` (completado) | Especificación técnica formal del motor (revisada y aprobada por `tech-lead`) |
+| `M1-C` | `qa-engineer` | **Listo (pendiente de autorización)** | Diseñar estrategia de pruebas deterministas, *golden fixtures* y matriz trazable sobre `EC-01..EC-36` | `tests/unit/README.md` | `M1-A`, `M1-B` (completados) | Plan de pruebas Vitest del motor |
