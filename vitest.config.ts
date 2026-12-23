@@ -11,6 +11,7 @@ export default defineConfig({
       '@parabox/level-editor': fileURLToPath(
         new URL('./packages/level-editor/dist/index.js', import.meta.url),
       ),
+      '@parabox/api': fileURLToPath(new URL('./apps/api/dist/index.js', import.meta.url)),
     },
   },
   test: {
@@ -18,6 +19,7 @@ export default defineConfig({
     include: [
       'packages/*/src/**/*.test.ts',
       'packages/*/tests/**/*.test.ts',
+      'apps/api/src/**/*.test.ts',
       'tests/unit/**/*.spec.ts',
       'tests/integration/**/*.spec.ts',
     ],
