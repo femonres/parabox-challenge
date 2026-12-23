@@ -1,0 +1,28 @@
+{
+  "name": "@parabox/level-editor",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Pure immutable level editor state, serialization, upcasters, and publication validator for Parabox Challenge",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run packages/level-editor",
+    "clean": "node -e \"import('node:fs').then(fs => fs.rmSync('dist', { recursive: true, force: true }))\""
+  },
+  "dependencies": {
+    "@parabox/game-engine": "workspace:*",
+    "@parabox/shared": "workspace:*"
+  }
+}

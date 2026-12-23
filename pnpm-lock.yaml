@@ -24,6 +24,15 @@ importers:
         specifier: workspace:*
         version: link:../shared
 
+  packages/level-editor:
+    dependencies:
+      '@parabox/game-engine':
+        specifier: workspace:*
+        version: link:../game-engine
+      '@parabox/shared':
+        specifier: workspace:*
+        version: link:../shared
+
   packages/shared:
     dependencies:
       zod:
