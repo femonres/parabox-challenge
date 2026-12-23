@@ -1,0 +1,1245 @@
+{
+  "fixtureFormatVersion": 1,
+  "fixtureId": "GF-08",
+  "title": "Fixture largo competitivo (>= 55 movimientos válidos) con 2 checkpoints (25 y 50), 3 undo y 1 reset",
+  "coveredScenarios": [
+    "EC-29",
+    "EC-30",
+    "EC-31"
+  ],
+  "level": {
+    "levelId": "lvl-gf-08",
+    "levelSchemaVersion": 1,
+    "title": "GF-08 Long Competitive 55 Moves",
+    "category": "competitive",
+    "solvabilityStatus": "verified",
+    "defaultTimeLimitMs": 180000,
+    "rootSpaceId": "root",
+    "spaces": [
+      {
+        "spaceId": "root",
+        "width": 9,
+        "height": 5,
+        "walls": [],
+        "goals": [
+          {
+            "goalId": "g-1",
+            "position": {
+              "x": 3,
+              "y": 2
+            },
+            "kind": "box",
+            "requiredColor": null,
+            "required": true
+          }
+        ],
+        "specialTiles": []
+      }
+    ],
+    "entities": [
+      {
+        "entityId": "player-1",
+        "kind": "player",
+        "spaceId": "root",
+        "position": {
+          "x": 1,
+          "y": 2
+        }
+      },
+      {
+        "entityId": "box-1",
+        "kind": "solid_box",
+        "spaceId": "root",
+        "position": {
+          "x": 2,
+          "y": 2
+        }
+      }
+    ]
+  },
+  "modeConfig": {
+    "mode": "competitive",
+    "maxUndoCount": 10
+  },
+  "expectedWarnings": [],
+  "initialStateHash": "7bebd55f5ece49ce1a79428c02948d8bf21082083dd39a77686e2d3282d4e17d",
+  "inputs": [
+    {
+      "type": "move",
+      "direction": "UP"
+    },
+    {
+      "type": "move",
+      "direction": "RIGHT"
+    },
+    {
+      "type": "move",
+      "direction": "LEFT"
+    },
+    {
+      "type": "move",
+      "direction": "RIGHT"
+    },
+    {
+      "type": "move",
+      "direction": "LEFT"
+    },
+    {
+      "type": "move",
+      "direction": "RIGHT"
+    },
+    {
+      "type": "move",
+      "direction": "LEFT"
+    },
+    {
+      "type": "move",
+      "direction": "RIGHT"
+    },
+    {
+      "type": "move",
+      "direction": "LEFT"
+    },
+    {
+      "type": "move",
+      "direction": "RIGHT"
+    },
+    {
+      "type": "move",
+      "direction": "LEFT"
+    },
+    {
+      "type": "move",
+      "direction": "RIGHT"
+    },
+    {
+      "type": "move",
+      "direction": "LEFT"
+    },
+    {
+      "type": "move",
+      "direction": "RIGHT"
+    },
+    {
+      "type": "move",
+      "direction": "LEFT"
+    },
+    {
+      "type": "move",
+      "direction": "RIGHT"
+    },
+    {
+      "type": "move",
+      "direction": "LEFT"
+    },
+    {
+      "type": "move",
+      "direction": "RIGHT"
+    },
+    {
+      "type": "move",
+      "direction": "LEFT"
+    },
+    {
+      "type": "move",
+      "direction": "RIGHT"
+    },
+    {
+      "type": "move",
+      "direction": "LEFT"
+    },
+    {
+      "type": "move",
+      "direction": "RIGHT"
+    },
+    {
+      "type": "move",
+      "direction": "LEFT"
+    },
+    {
+      "type": "move",
+      "direction": "RIGHT"
+    },
+    {
+      "type": "move",
+      "direction": "LEFT"
+    },
+    {
+      "type": "undo"
+    },
+    {
+      "type": "undo"
+    },
+    {
+      "type": "undo"
+    },
+    {
+      "type": "move",
+      "direction": "RIGHT"
+    },
+    {
+      "type": "move",
+      "direction": "LEFT"
+    },
+    {
+      "type": "move",
+      "direction": "RIGHT"
+    },
+    {
+      "type": "move",
+      "direction": "LEFT"
+    },
+    {
+      "type": "move",
+      "direction": "DOWN"
+    },
+    {
+      "type": "reset"
+    },
+    {
+      "type": "move",
+      "direction": "UP"
+    },
+    {
+      "type": "move",
+      "direction": "RIGHT"
+    },
+    {
+      "type": "move",
+      "direction": "LEFT"
+    },
+    {
+      "type": "move",
+      "direction": "RIGHT"
+    },
+    {
+      "type": "move",
+      "direction": "LEFT"
+    },
+    {
+      "type": "move",
+      "direction": "RIGHT"
+    },
+    {
+      "type": "move",
+      "direction": "LEFT"
+    },
+    {
+      "type": "move",
+      "direction": "RIGHT"
+    },
+    {
+      "type": "move",
+      "direction": "LEFT"
+    },
+    {
+      "type": "move",
+      "direction": "RIGHT"
+    },
+    {
+      "type": "move",
+      "direction": "LEFT"
+    },
+    {
+      "type": "move",
+      "direction": "RIGHT"
+    },
+    {
+      "type": "move",
+      "direction": "LEFT"
+    },
+    {
+      "type": "move",
+      "direction": "RIGHT"
+    },
+    {
+      "type": "move",
+      "direction": "LEFT"
+    },
+    {
+      "type": "move",
+      "direction": "RIGHT"
+    },
+    {
+      "type": "move",
+      "direction": "LEFT"
+    },
+    {
+      "type": "move",
+      "direction": "RIGHT"
+    },
+    {
+      "type": "move",
+      "direction": "LEFT"
+    },
+    {
+      "type": "move",
+      "direction": "RIGHT"
+    },
+    {
+      "type": "move",
+      "direction": "LEFT"
+    },
+    {
+      "type": "move",
+      "direction": "RIGHT"
+    },
+    {
+      "type": "move",
+      "direction": "LEFT"
+    },
+    {
+      "type": "move",
+      "direction": "DOWN"
+    },
+    {
+      "type": "move",
+      "direction": "RIGHT"
+    }
+  ],
+  "expectedStepEvents": [
+    {
+      "inputIndex": 0,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 1,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 2,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 3,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 4,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 5,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 6,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 7,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 8,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 9,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 10,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 11,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 12,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 13,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 14,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 15,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 16,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 17,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 18,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 19,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 20,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 21,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 22,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 23,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 24,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 25,
+      "accepted": true,
+      "countsAsValidMove": false,
+      "eventTypes": [
+        "undo_applied"
+      ]
+    },
+    {
+      "inputIndex": 26,
+      "accepted": true,
+      "countsAsValidMove": false,
+      "eventTypes": [
+        "undo_applied"
+      ]
+    },
+    {
+      "inputIndex": 27,
+      "accepted": true,
+      "countsAsValidMove": false,
+      "eventTypes": [
+        "undo_applied"
+      ]
+    },
+    {
+      "inputIndex": 28,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 29,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 30,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 31,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 32,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved",
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 33,
+      "accepted": true,
+      "countsAsValidMove": false,
+      "eventTypes": [
+        "reset_applied"
+      ]
+    },
+    {
+      "inputIndex": 34,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 35,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 36,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 37,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 38,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 39,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 40,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 41,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 42,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 43,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 44,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 45,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 46,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 47,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 48,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 49,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 50,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 51,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 52,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 53,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 54,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 55,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 56,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 57,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 58,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved",
+        "entity_moved",
+        "goal_state_changed",
+        "level_solved"
+      ]
+    }
+  ],
+  "stepHashes": [
+    "86d05574f81deda329bb880cc863add01684df2a81aad8a160be82a5d36d8fb3",
+    "75f4737cd905861bd4b10fc962a5839f4c1dac9cd54959b0bb3f0a1cf5ee4648",
+    "2c1a3c400a3819bb6d12e38e090d6303d39f4e3891c8704b27695b603733ed03",
+    "534e57da838a621882338536a86748629445b4197145545ed609ea552a5c3fe2",
+    "e116b26248c4a5f62df7a4e203628a8c0043525587d2c86c2f15bea26db69deb",
+    "f334eea73bf745881449cb1371a20fc2af0b6a48d63b74ef30bc628107187b44",
+    "fe9403d8118d1100a09859dfd6317d072badc7f0581a61a973e7e4640da1e473",
+    "6f0f52c1d89fe3b75cd90e8d3c3cb28fd9316d0cd69f2d871d13f06e1f84642d",
+    "c2d2546b54d1b6f068e72e876a557068de8de3ec81e41eb970ecc1468686a206",
+    "f1efd0b69e49c8f55d5828b685e79285b5a913fff29f3e675cf122302ba5ac8e",
+    "8289c909c8ada33157433dd480e06feb6f56f9be6006b20cbdcf60c88519a007",
+    "9d014d9258717ff8dba6a51ceb0ca7a280a4091b569f3a7c690df394bfac84fc",
+    "4c72b890b150e07866dc5983c2d2e5294473d1bdfff33bd74378273ae479a5d6",
+    "4f6f58e17fc9b5f6a885120ad5db706b471cf5c56e2a0c8af71e018754221757",
+    "a462f8f99aa10611bd091e02cf747cd4979257803abfd3d56691071a191496c2",
+    "f8ec649211b737a31fc23017ec3feedfb762f0ead4f4336e28638af5a589a742",
+    "2f4eaeb71e308e68d4f8f3b27efc7fd90f09380cab05f41e1d1d6a8ad7d12271",
+    "27ed5f1e395510944b996d54f54d10e4a15fd7982672db11f0c54f0eedc63465",
+    "4f94f61d3d0bb1d889548970b92600ca297754d9b1f1058ea9aa4ecd39daccda",
+    "e7727566bdbd9d2cedf57d8ae4144e85e7dfbc733049fd42c017d9109f002bad",
+    "602c19571bd331aefe1071e892ea16a317f4ecdb02fa9c352d83e86a3165610b",
+    "374cf4d8daefc9f81e70e983675967ba056e389906483b05693609a8ff71f868",
+    "caa7bf55ec35b84ae450adb68368d1b6b5350fd85df6370c67ebbcfe04230b1a",
+    "16feee3f3df560b97c1482aa64c0ce2879038c719265ea4ce87bbf9b5953a67a",
+    "491aca5d5bb4a69b0572f9af6b03d20f6851a232ad8860dd246345617eed3c30",
+    "38045a2bb5f8a6e20ab09cf4c2dc5dd505f165dfac4fd9dbbd943d3e2d0d13e8",
+    "3a6b730747798b0f9f71077bfd43cd3376a1471ce05cd75c2fe68f50210442dc",
+    "bdbb69702e9b188b8a636547a3fb3422255c93ecb1d299743d0d75c21aebe77e",
+    "e639fb9fd9835f646aba06f8007fdb8ac1198ab97889158812d9801be532c2c6",
+    "ee599a7471d86b579fba17c127613ed750213d4f51ef1c381a7d3d5c69a72058",
+    "0819ee1d112f98830194755a972bd1e5f6e0c341c5d4ddcf71aacba4cf170592",
+    "5a350add7962f0540d463bd9a9692983d5467751074087a8fbb6f07def3a9bdb",
+    "0939356b5593bb7aa18d628d3950410ab9ef70cf7c19c052e3e502a656b1ce01",
+    "207871e5df5fc3ef27b5af6361bc0f288c7f682b57c2a88b9354bdfb2451644c",
+    "14adc9e790e885837d53bd6526d452edc8854d066a7b3d8556db4f8009b293a0",
+    "503822937d14d1baedf55af3b3f0bdff73b6532ea45fc6a5a145310796a829a9",
+    "e13d6b095ea1c0daa55668a4e73e1a515b616848b1c34a6bfdbc1606fd17e5f4",
+    "82f0b8774ed5b2bf7e9525418890ec165ef7f72a29f7eaab2c42b0b9bdd59fa2",
+    "2df196af0efea900f8faa3661d270e295b6d398eca31279b2a3efb7fe3c79f3d",
+    "c9e76926dd91523991551b62cf5e1f81587cf1899ed63b32ebcd5d8851588b80",
+    "32d0d0f1cc31c5525f1eb65e23f93007160c4dbbc448d847c665720ad1827403",
+    "fe70e15a90e0d3531d56cb18a4ce8e31ba3218c80105b9043777df7ed1ef0cee",
+    "9600ffd52179a5e8bf95c3ae7992ed15b462d6d83ecfc6514982974b8a54e03f",
+    "bf6e4fea7ab9aaec22635014d274cc845cf1c73c450f8c80131fbaec09b05c8f",
+    "5ee10444d91565a9eb4b38c50799e01c88f93fdcbb207aa2fe5862bfb56af29b",
+    "889caa94be80ff65e514704a9356fb5d7e018241fdc8f98a19995f0eaf3233e0",
+    "5391b912337be6062c037d6c984281206b145730257a731a0491df01ef103afc",
+    "99f06e7ac10ad12d855e7eccc91f9aa7d28c2e4c5e552e8f7ef4956d0e371650",
+    "80c1b8df7744460fd4e36856a49ea1245a9f6e9e7512e4029e5b6f995f19b846",
+    "d2593efa4e63c3c293e3c489d4365f7582fb929109bceef62f2b258935bc65ee",
+    "b3a6973575164d79298ab64d6fa84cf7f0fc7e69d890d9b5e7d4c85ed50bdd06",
+    "4ef2712ef982617dade89ed6a3b7aded284f22da0fbb83629e723c9a4bd81f5e",
+    "f7c632396e688b1a347852a0030f3df92e70b0910d4ff0c63fb269f2fdbc9a61",
+    "a19516c8fbcb2ce5ec331ef229de4940ab7d0515e068e70bfad1f41d1deba9fb",
+    "621cfb63c8e5b9be4f5ea8eb487f3cb2522cbb2d7caff5ea9681b3e90644d498"
+  ],
+  "checkpoints": [
+    {
+      "moveSeq": 25,
+      "moveCount": 25,
+      "undoCount": 0,
+      "stateHash": "491aca5d5bb4a69b0572f9af6b03d20f6851a232ad8860dd246345617eed3c30",
+      "entitiesSnapshot": [
+        {
+          "entityId": "box-1",
+          "spaceId": "root",
+          "x": 2,
+          "y": 2,
+          "containmentStack": []
+        },
+        {
+          "entityId": "player-1",
+          "spaceId": "root",
+          "x": 1,
+          "y": 1,
+          "containmentStack": []
+        }
+      ]
+    },
+    {
+      "moveSeq": 50,
+      "moveCount": 50,
+      "undoCount": 3,
+      "stateHash": "d2593efa4e63c3c293e3c489d4365f7582fb929109bceef62f2b258935bc65ee",
+      "entitiesSnapshot": [
+        {
+          "entityId": "box-1",
+          "spaceId": "root",
+          "x": 2,
+          "y": 2,
+          "containmentStack": []
+        },
+        {
+          "entityId": "player-1",
+          "spaceId": "root",
+          "x": 2,
+          "y": 1,
+          "containmentStack": []
+        }
+      ]
+    }
+  ],
+  "finalResult": {
+    "solved": true,
+    "status": "solved",
+    "finalStateHash": "621cfb63c8e5b9be4f5ea8eb487f3cb2522cbb2d7caff5ea9681b3e90644d498"
+  },
+  "moveCount": 55,
+  "undoCount": 3,
+  "progressBps": 10000,
+  "replayPayload": {
+    "replayFormatVersion": 1,
+    "levelId": "lvl-gf-08",
+    "levelSchemaVersion": 1,
+    "engineRulesVersion": "1.0.0",
+    "modeConfig": {
+      "mode": "competitive",
+      "maxUndoCount": 10
+    },
+    "initialStateHash": "7bebd55f5ece49ce1a79428c02948d8bf21082083dd39a77686e2d3282d4e17d",
+    "inputs": [
+      {
+        "type": "move",
+        "direction": "UP"
+      },
+      {
+        "type": "move",
+        "direction": "RIGHT"
+      },
+      {
+        "type": "move",
+        "direction": "LEFT"
+      },
+      {
+        "type": "move",
+        "direction": "RIGHT"
+      },
+      {
+        "type": "move",
+        "direction": "LEFT"
+      },
+      {
+        "type": "move",
+        "direction": "RIGHT"
+      },
+      {
+        "type": "move",
+        "direction": "LEFT"
+      },
+      {
+        "type": "move",
+        "direction": "RIGHT"
+      },
+      {
+        "type": "move",
+        "direction": "LEFT"
+      },
+      {
+        "type": "move",
+        "direction": "RIGHT"
+      },
+      {
+        "type": "move",
+        "direction": "LEFT"
+      },
+      {
+        "type": "move",
+        "direction": "RIGHT"
+      },
+      {
+        "type": "move",
+        "direction": "LEFT"
+      },
+      {
+        "type": "move",
+        "direction": "RIGHT"
+      },
+      {
+        "type": "move",
+        "direction": "LEFT"
+      },
+      {
+        "type": "move",
+        "direction": "RIGHT"
+      },
+      {
+        "type": "move",
+        "direction": "LEFT"
+      },
+      {
+        "type": "move",
+        "direction": "RIGHT"
+      },
+      {
+        "type": "move",
+        "direction": "LEFT"
+      },
+      {
+        "type": "move",
+        "direction": "RIGHT"
+      },
+      {
+        "type": "move",
+        "direction": "LEFT"
+      },
+      {
+        "type": "move",
+        "direction": "RIGHT"
+      },
+      {
+        "type": "move",
+        "direction": "LEFT"
+      },
+      {
+        "type": "move",
+        "direction": "RIGHT"
+      },
+      {
+        "type": "move",
+        "direction": "LEFT"
+      },
+      {
+        "type": "undo"
+      },
+      {
+        "type": "undo"
+      },
+      {
+        "type": "undo"
+      },
+      {
+        "type": "move",
+        "direction": "RIGHT"
+      },
+      {
+        "type": "move",
+        "direction": "LEFT"
+      },
+      {
+        "type": "move",
+        "direction": "RIGHT"
+      },
+      {
+        "type": "move",
+        "direction": "LEFT"
+      },
+      {
+        "type": "move",
+        "direction": "DOWN"
+      },
+      {
+        "type": "reset"
+      },
+      {
+        "type": "move",
+        "direction": "UP"
+      },
+      {
+        "type": "move",
+        "direction": "RIGHT"
+      },
+      {
+        "type": "move",
+        "direction": "LEFT"
+      },
+      {
+        "type": "move",
+        "direction": "RIGHT"
+      },
+      {
+        "type": "move",
+        "direction": "LEFT"
+      },
+      {
+        "type": "move",
+        "direction": "RIGHT"
+      },
+      {
+        "type": "move",
+        "direction": "LEFT"
+      },
+      {
+        "type": "move",
+        "direction": "RIGHT"
+      },
+      {
+        "type": "move",
+        "direction": "LEFT"
+      },
+      {
+        "type": "move",
+        "direction": "RIGHT"
+      },
+      {
+        "type": "move",
+        "direction": "LEFT"
+      },
+      {
+        "type": "move",
+        "direction": "RIGHT"
+      },
+      {
+        "type": "move",
+        "direction": "LEFT"
+      },
+      {
+        "type": "move",
+        "direction": "RIGHT"
+      },
+      {
+        "type": "move",
+        "direction": "LEFT"
+      },
+      {
+        "type": "move",
+        "direction": "RIGHT"
+      },
+      {
+        "type": "move",
+        "direction": "LEFT"
+      },
+      {
+        "type": "move",
+        "direction": "RIGHT"
+      },
+      {
+        "type": "move",
+        "direction": "LEFT"
+      },
+      {
+        "type": "move",
+        "direction": "RIGHT"
+      },
+      {
+        "type": "move",
+        "direction": "LEFT"
+      },
+      {
+        "type": "move",
+        "direction": "RIGHT"
+      },
+      {
+        "type": "move",
+        "direction": "LEFT"
+      },
+      {
+        "type": "move",
+        "direction": "DOWN"
+      },
+      {
+        "type": "move",
+        "direction": "RIGHT"
+      }
+    ],
+    "stepHashes": [
+      "86d05574f81deda329bb880cc863add01684df2a81aad8a160be82a5d36d8fb3",
+      "75f4737cd905861bd4b10fc962a5839f4c1dac9cd54959b0bb3f0a1cf5ee4648",
+      "2c1a3c400a3819bb6d12e38e090d6303d39f4e3891c8704b27695b603733ed03",
+      "534e57da838a621882338536a86748629445b4197145545ed609ea552a5c3fe2",
+      "e116b26248c4a5f62df7a4e203628a8c0043525587d2c86c2f15bea26db69deb",
+      "f334eea73bf745881449cb1371a20fc2af0b6a48d63b74ef30bc628107187b44",
+      "fe9403d8118d1100a09859dfd6317d072badc7f0581a61a973e7e4640da1e473",
+      "6f0f52c1d89fe3b75cd90e8d3c3cb28fd9316d0cd69f2d871d13f06e1f84642d",
+      "c2d2546b54d1b6f068e72e876a557068de8de3ec81e41eb970ecc1468686a206",
+      "f1efd0b69e49c8f55d5828b685e79285b5a913fff29f3e675cf122302ba5ac8e",
+      "8289c909c8ada33157433dd480e06feb6f56f9be6006b20cbdcf60c88519a007",
+      "9d014d9258717ff8dba6a51ceb0ca7a280a4091b569f3a7c690df394bfac84fc",
+      "4c72b890b150e07866dc5983c2d2e5294473d1bdfff33bd74378273ae479a5d6",
+      "4f6f58e17fc9b5f6a885120ad5db706b471cf5c56e2a0c8af71e018754221757",
+      "a462f8f99aa10611bd091e02cf747cd4979257803abfd3d56691071a191496c2",
+      "f8ec649211b737a31fc23017ec3feedfb762f0ead4f4336e28638af5a589a742",
+      "2f4eaeb71e308e68d4f8f3b27efc7fd90f09380cab05f41e1d1d6a8ad7d12271",
+      "27ed5f1e395510944b996d54f54d10e4a15fd7982672db11f0c54f0eedc63465",
+      "4f94f61d3d0bb1d889548970b92600ca297754d9b1f1058ea9aa4ecd39daccda",
+      "e7727566bdbd9d2cedf57d8ae4144e85e7dfbc733049fd42c017d9109f002bad",
+      "602c19571bd331aefe1071e892ea16a317f4ecdb02fa9c352d83e86a3165610b",
+      "374cf4d8daefc9f81e70e983675967ba056e389906483b05693609a8ff71f868",
+      "caa7bf55ec35b84ae450adb68368d1b6b5350fd85df6370c67ebbcfe04230b1a",
+      "16feee3f3df560b97c1482aa64c0ce2879038c719265ea4ce87bbf9b5953a67a",
+      "491aca5d5bb4a69b0572f9af6b03d20f6851a232ad8860dd246345617eed3c30",
+      "38045a2bb5f8a6e20ab09cf4c2dc5dd505f165dfac4fd9dbbd943d3e2d0d13e8",
+      "3a6b730747798b0f9f71077bfd43cd3376a1471ce05cd75c2fe68f50210442dc",
+      "bdbb69702e9b188b8a636547a3fb3422255c93ecb1d299743d0d75c21aebe77e",
+      "e639fb9fd9835f646aba06f8007fdb8ac1198ab97889158812d9801be532c2c6",
+      "ee599a7471d86b579fba17c127613ed750213d4f51ef1c381a7d3d5c69a72058",
+      "0819ee1d112f98830194755a972bd1e5f6e0c341c5d4ddcf71aacba4cf170592",
+      "5a350add7962f0540d463bd9a9692983d5467751074087a8fbb6f07def3a9bdb",
+      "0939356b5593bb7aa18d628d3950410ab9ef70cf7c19c052e3e502a656b1ce01",
+      "207871e5df5fc3ef27b5af6361bc0f288c7f682b57c2a88b9354bdfb2451644c",
+      "14adc9e790e885837d53bd6526d452edc8854d066a7b3d8556db4f8009b293a0",
+      "503822937d14d1baedf55af3b3f0bdff73b6532ea45fc6a5a145310796a829a9",
+      "e13d6b095ea1c0daa55668a4e73e1a515b616848b1c34a6bfdbc1606fd17e5f4",
+      "82f0b8774ed5b2bf7e9525418890ec165ef7f72a29f7eaab2c42b0b9bdd59fa2",
+      "2df196af0efea900f8faa3661d270e295b6d398eca31279b2a3efb7fe3c79f3d",
+      "c9e76926dd91523991551b62cf5e1f81587cf1899ed63b32ebcd5d8851588b80",
+      "32d0d0f1cc31c5525f1eb65e23f93007160c4dbbc448d847c665720ad1827403",
+      "fe70e15a90e0d3531d56cb18a4ce8e31ba3218c80105b9043777df7ed1ef0cee",
+      "9600ffd52179a5e8bf95c3ae7992ed15b462d6d83ecfc6514982974b8a54e03f",
+      "bf6e4fea7ab9aaec22635014d274cc845cf1c73c450f8c80131fbaec09b05c8f",
+      "5ee10444d91565a9eb4b38c50799e01c88f93fdcbb207aa2fe5862bfb56af29b",
+      "889caa94be80ff65e514704a9356fb5d7e018241fdc8f98a19995f0eaf3233e0",
+      "5391b912337be6062c037d6c984281206b145730257a731a0491df01ef103afc",
+      "99f06e7ac10ad12d855e7eccc91f9aa7d28c2e4c5e552e8f7ef4956d0e371650",
+      "80c1b8df7744460fd4e36856a49ea1245a9f6e9e7512e4029e5b6f995f19b846",
+      "d2593efa4e63c3c293e3c489d4365f7582fb929109bceef62f2b258935bc65ee",
+      "b3a6973575164d79298ab64d6fa84cf7f0fc7e69d890d9b5e7d4c85ed50bdd06",
+      "4ef2712ef982617dade89ed6a3b7aded284f22da0fbb83629e723c9a4bd81f5e",
+      "f7c632396e688b1a347852a0030f3df92e70b0910d4ff0c63fb269f2fdbc9a61",
+      "a19516c8fbcb2ce5ec331ef229de4940ab7d0515e068e70bfad1f41d1deba9fb",
+      "621cfb63c8e5b9be4f5ea8eb487f3cb2522cbb2d7caff5ea9681b3e90644d498"
+    ],
+    "checkpoints": [
+      {
+        "moveSeq": 25,
+        "moveCount": 25,
+        "undoCount": 0,
+        "stateHash": "491aca5d5bb4a69b0572f9af6b03d20f6851a232ad8860dd246345617eed3c30",
+        "entitiesSnapshot": [
+          {
+            "entityId": "box-1",
+            "spaceId": "root",
+            "x": 2,
+            "y": 2,
+            "containmentStack": []
+          },
+          {
+            "entityId": "player-1",
+            "spaceId": "root",
+            "x": 1,
+            "y": 1,
+            "containmentStack": []
+          }
+        ]
+      },
+      {
+        "moveSeq": 50,
+        "moveCount": 50,
+        "undoCount": 3,
+        "stateHash": "d2593efa4e63c3c293e3c489d4365f7582fb929109bceef62f2b258935bc65ee",
+        "entitiesSnapshot": [
+          {
+            "entityId": "box-1",
+            "spaceId": "root",
+            "x": 2,
+            "y": 2,
+            "containmentStack": []
+          },
+          {
+            "entityId": "player-1",
+            "spaceId": "root",
+            "x": 2,
+            "y": 1,
+            "containmentStack": []
+          }
+        ]
+      }
+    ],
+    "finalResult": {
+      "solved": true,
+      "status": "solved",
+      "finalStateHash": "621cfb63c8e5b9be4f5ea8eb487f3cb2522cbb2d7caff5ea9681b3e90644d498"
+    },
+    "moveCount": 55,
+    "undoCount": 3,
+    "executionTimeMs": 1234
+  }
+}

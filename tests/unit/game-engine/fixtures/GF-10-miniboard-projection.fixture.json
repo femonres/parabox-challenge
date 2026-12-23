@@ -1,0 +1,346 @@
+{
+  "fixtureFormatVersion": 1,
+  "fixtureId": "GF-10",
+  "title": "Proyección compacta MiniBoardView / diffMiniBoardView en multi-espacio y auto-contención",
+  "coveredScenarios": [
+    "EC-35"
+  ],
+  "level": {
+    "levelId": "lvl-gf-10",
+    "levelSchemaVersion": 1,
+    "title": "GF-10 MiniBoard Projection",
+    "category": "competitive",
+    "solvabilityStatus": "verified",
+    "defaultTimeLimitMs": 90000,
+    "rootSpaceId": "root",
+    "spaces": [
+      {
+        "spaceId": "root",
+        "width": 5,
+        "height": 5,
+        "walls": [
+          {
+            "x": 4,
+            "y": 2
+          }
+        ],
+        "goals": [
+          {
+            "goalId": "g-1",
+            "position": {
+              "x": 3,
+              "y": 2
+            },
+            "kind": "box",
+            "requiredColor": null,
+            "required": true
+          }
+        ],
+        "specialTiles": []
+      },
+      {
+        "spaceId": "s-inner",
+        "width": 5,
+        "height": 5,
+        "walls": [
+          {
+            "x": 4,
+            "y": 2
+          }
+        ],
+        "goals": [
+          {
+            "goalId": "g-2",
+            "position": {
+              "x": 1,
+              "y": 3
+            },
+            "kind": "player",
+            "requiredColor": null,
+            "required": true
+          }
+        ],
+        "specialTiles": []
+      }
+    ],
+    "entities": [
+      {
+        "entityId": "player-1",
+        "kind": "player",
+        "spaceId": "root",
+        "position": {
+          "x": 1,
+          "y": 2
+        }
+      },
+      {
+        "entityId": "box-c",
+        "kind": "container_box",
+        "spaceId": "root",
+        "position": {
+          "x": 2,
+          "y": 2
+        },
+        "instanceId": "I_C",
+        "targetSpaceId": "s-inner",
+        "openings": {
+          "UP": false,
+          "DOWN": false,
+          "LEFT": true,
+          "RIGHT": false
+        },
+        "color": null
+      },
+      {
+        "entityId": "box-self",
+        "kind": "recursive_box",
+        "spaceId": "s-inner",
+        "position": {
+          "x": 3,
+          "y": 2
+        },
+        "instanceId": "I_S",
+        "targetSpaceId": "s-inner",
+        "openings": {
+          "UP": false,
+          "DOWN": false,
+          "LEFT": true,
+          "RIGHT": false
+        },
+        "color": null,
+        "initialContainmentStack": [
+          "I_C"
+        ]
+      }
+    ]
+  },
+  "modeConfig": {
+    "mode": "competitive",
+    "maxUndoCount": 10
+  },
+  "expectedWarnings": [],
+  "initialStateHash": "ba1b16e95c3ae396a2f3c2742ff31dcfaae85920b29dbc66199c3660b8421c3d",
+  "inputs": [
+    {
+      "type": "move",
+      "direction": "RIGHT"
+    },
+    {
+      "type": "move",
+      "direction": "RIGHT"
+    },
+    {
+      "type": "move",
+      "direction": "RIGHT"
+    },
+    {
+      "type": "move",
+      "direction": "RIGHT"
+    },
+    {
+      "type": "move",
+      "direction": "RIGHT"
+    },
+    {
+      "type": "move",
+      "direction": "LEFT"
+    },
+    {
+      "type": "move",
+      "direction": "UP"
+    },
+    {
+      "type": "move",
+      "direction": "LEFT"
+    },
+    {
+      "type": "move",
+      "direction": "DOWN"
+    },
+    {
+      "type": "move",
+      "direction": "DOWN"
+    }
+  ],
+  "expectedStepEvents": [
+    {
+      "inputIndex": 0,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved",
+        "entity_moved",
+        "goal_state_changed"
+      ]
+    },
+    {
+      "inputIndex": 1,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entered_box"
+      ]
+    },
+    {
+      "inputIndex": 2,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 3,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 4,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entered_box"
+      ]
+    },
+    {
+      "inputIndex": 5,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "exited_box"
+      ]
+    },
+    {
+      "inputIndex": 6,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 7,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 8,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 9,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved",
+        "goal_state_changed",
+        "level_solved"
+      ]
+    }
+  ],
+  "stepHashes": [
+    "2b1d730565bbbb37f4052ddb7af99b49e4ac92a01ba9a008b924aac8a4b95b90",
+    "3e3bed86f85e0ae10b7b1a8de6237b5ea0e1a8418a068502bf93d81b0f4925be",
+    "870e0c8ed0789788676de4d7dd5f89a0242437e7a6cc5419f9fdb135f32a0a12",
+    "5f6b623fc95c2802955dea2ec952f01eaf1c7398eed3c99df78dce46037ac50a",
+    "bd1d24b8815ebc7a1ab3f9bc210b462e5202254e1d156b8183445405ada9f4aa",
+    "eae4436f91f8a921d8e69725e2bf56bf7c57899c7abc088327b3e735888ac918",
+    "94e33531fdcd4c47d53f5e57f864550a7a8938994b026a091f5a5b036128c0b8",
+    "57cfce7090d334714131c6a72024f8447a574392c30473f7cd7d0227f08c49e8",
+    "63819b2ce8558bf0da44c7a31c4e81447e6405e6ca403a8ab1cab5b70a1944f8",
+    "3455cff22e68c77b6190bd164aef626861c4fa6885cda50ab7ff8acedc6e5b6f"
+  ],
+  "checkpoints": [],
+  "finalResult": {
+    "solved": true,
+    "status": "solved",
+    "finalStateHash": "3455cff22e68c77b6190bd164aef626861c4fa6885cda50ab7ff8acedc6e5b6f"
+  },
+  "moveCount": 10,
+  "undoCount": 0,
+  "progressBps": 10000,
+  "replayPayload": {
+    "replayFormatVersion": 1,
+    "levelId": "lvl-gf-10",
+    "levelSchemaVersion": 1,
+    "engineRulesVersion": "1.0.0",
+    "modeConfig": {
+      "mode": "competitive",
+      "maxUndoCount": 10
+    },
+    "initialStateHash": "ba1b16e95c3ae396a2f3c2742ff31dcfaae85920b29dbc66199c3660b8421c3d",
+    "inputs": [
+      {
+        "type": "move",
+        "direction": "RIGHT"
+      },
+      {
+        "type": "move",
+        "direction": "RIGHT"
+      },
+      {
+        "type": "move",
+        "direction": "RIGHT"
+      },
+      {
+        "type": "move",
+        "direction": "RIGHT"
+      },
+      {
+        "type": "move",
+        "direction": "RIGHT"
+      },
+      {
+        "type": "move",
+        "direction": "LEFT"
+      },
+      {
+        "type": "move",
+        "direction": "UP"
+      },
+      {
+        "type": "move",
+        "direction": "LEFT"
+      },
+      {
+        "type": "move",
+        "direction": "DOWN"
+      },
+      {
+        "type": "move",
+        "direction": "DOWN"
+      }
+    ],
+    "stepHashes": [
+      "2b1d730565bbbb37f4052ddb7af99b49e4ac92a01ba9a008b924aac8a4b95b90",
+      "3e3bed86f85e0ae10b7b1a8de6237b5ea0e1a8418a068502bf93d81b0f4925be",
+      "870e0c8ed0789788676de4d7dd5f89a0242437e7a6cc5419f9fdb135f32a0a12",
+      "5f6b623fc95c2802955dea2ec952f01eaf1c7398eed3c99df78dce46037ac50a",
+      "bd1d24b8815ebc7a1ab3f9bc210b462e5202254e1d156b8183445405ada9f4aa",
+      "eae4436f91f8a921d8e69725e2bf56bf7c57899c7abc088327b3e735888ac918",
+      "94e33531fdcd4c47d53f5e57f864550a7a8938994b026a091f5a5b036128c0b8",
+      "57cfce7090d334714131c6a72024f8447a574392c30473f7cd7d0227f08c49e8",
+      "63819b2ce8558bf0da44c7a31c4e81447e6405e6ca403a8ab1cab5b70a1944f8",
+      "3455cff22e68c77b6190bd164aef626861c4fa6885cda50ab7ff8acedc6e5b6f"
+    ],
+    "checkpoints": [],
+    "finalResult": {
+      "solved": true,
+      "status": "solved",
+      "finalStateHash": "3455cff22e68c77b6190bd164aef626861c4fa6885cda50ab7ff8acedc6e5b6f"
+    },
+    "moveCount": 10,
+    "undoCount": 0,
+    "executionTimeMs": 1234
+  }
+}

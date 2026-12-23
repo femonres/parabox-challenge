@@ -477,7 +477,7 @@ MoveContext:
    - Si `outPos` está **fuera** de los límites de `parentSpaceId`: ejecutar salida encadenada recursivamente hacia el contenedor abuelo (reutilizando la misma comprobación de centro/apertura y consumiendo el siguiente frame del stack si aplica, acotado por `ctx.resolutionSteps` y `ctx.activePushKeys`). **Orden de eventos en salida encadenada:** tras completar la cadena, se realiza el `pop` LIFO de cada instancia atravesada y se emite un evento `exited_box` **por cada contenedor abandonado** en orden secuencial causal desde el contenedor más interno hacia el más externo (p. ej. en `B -> A -> root`: primero `exited_box` de `I_B` hacia `A`, luego `exited_box` de `I_A` hacia `root`), preservando `newContainmentDepth` decreciente en cada evento.
    - Si `parentSpace.isWall(outPos)` -> retornar `FAIL("BLOCKED_BY_WALL")`.
    - Si `outPos` está **ocupada** por `outerOccupantId`:
-     - **Confirmado (§11a, simétrico con `GR-03`):** intentar liberar la casilla exterior aplicando `resolvePush(outerOccupantId, dir, stepDepth + 1, "pushed", ctx)` (lo que permite desplazar la caja o encadenar entrada si `outerOccupantId` es un contenedor bloqueado con apertura válida). Si `!outerResult.ok`, retornar `outerResult` y cancelar atómicamente.
+     - **Punto gobernado por Nota menor (a) (§11):** la recomendación técnica (`M1-B`) es aplicar `resolvePush(outerOccupantId, dir, stepDepth + 1, "pushed", ctx)` (simétrico a `GR-03` §4.2, permitiendo incluso encadenar entrada si `outerOccupantId` es un contenedor bloqueado con apertura); la alternativa conservadora es retornar `FAIL("BLOCKED_BY_ENTITY")` si la celda exterior no está vacía. **Requiere confirmación explícita antes de Fase 2.**
    - Si `outPos` está libre (o fue liberada):
      - Mover `entityId` de `(spaceId, pos)` a `(parentSpaceId, outPos)`.
      - Si `shouldPopStack === true`, retirar el elemento superior de `entityId.containmentStack`.
@@ -541,9 +541,9 @@ MoveContext:
 
 > **Invariante de `stateHash` en `undo` y `reset`:** Dado que `stateHash` incluye `moveCount` y `undoCount` (§7.2) y que por `GR-08` un `undo` conserva `moveCount` e incrementa `undoCount += 1` (y un `reset` competitivo preserva ambos contadores), **tanto `undo` como `reset` recomputan obligatoriamente `stateHash = computeStateHash(nextState)`** tras actualizar el tablero y los contadores. Nunca se reutiliza un hash previo guardado en `UndoDelta`.
 
-### 6.2 Compactación en Memoria — `[GE-02]` (**Aprobado**)
+### 6.2 Propuesta Concreta de Compactación en Memoria — `[GE-02]`
 
-> **Estado:** **Aprobado.** La política funcional de `GR-08` y la estrategia de compactación en memoria quedan congeladas para Fase 1/2.
+> **Estado:** Propuesto en `M1-B` (pendiente de aprobación final del `tech-lead`). La política funcional de `GR-08` ya está confirmada.
 
 El objetivo es soportar sesiones de `undo` ilimitado en modo `normal` (miles de movimientos) y 8 sesiones simultáneas en `apps/multiplayer` con costo **`O(1)` en tiempo por `step()`** y consumo mínimo de memoria:
 
@@ -565,9 +565,9 @@ El objetivo es soportar sesiones de `undo` ilimitado en modo `normal` (miles de 
 
 ## 7. Hash Canónico Lógico y Replays (`GR-12`, `GE-01`)
 
-### 7.1 Algoritmo de Hash Canónico — `[GE-01]` (**Aprobado**)
+### 7.1 Propuesta de Algoritmo de Hash Canónico — `[GE-01]`
 
-> **Estado:** **Aprobado.** Congelado como estándar canónico para Fase 1/2 (`packages/shared` y `packages/game-engine`).
+> **Estado:** Propuesto en `M1-B` (pendiente de aprobación final del `tech-lead`).
 
 **Decisión propuesta:** **SHA-256 síncrono en TypeScript puro (estándar FIPS 180-4)** con codificación UTF-8 propia (~15 líneas, sin depender siquiera de `TextEncoder` global si se desea pureza total), operando sobre `Uint8Array` / `Uint32Array` y operaciones bit a bit de 32 bits (`>>> 0`), con salida hexadecimal en minúsculas de 64 caracteres (`^[0-9a-f]{64}$`).
 
@@ -692,10 +692,9 @@ export interface ReplayPayload {
 - En modo **`competitive`**, `reset` nunca reinicia `moveCount` (`GR-08`), de modo que `stepHashes.length === validMoveSeq === moveCount` en todo instante.
 - En modo **`normal`**, `reset` reinicia `moveCount` visual a `0`, mientras que `validMoveSeq` sigue contando los movimientos `move` válidos de toda la secuencia `inputs` (`stepHashes.length === validMoveSeq`) y los checkpoints se toman en `validMoveSeq % 25 === 0`. De este modo se conserva la trazabilidad integral de divergencias antes y después de cualquier `reset`.
 
-**Almacenamiento y límites de tamaño (`AR-03` / `DB-01` — Resuelto):**
+**Referencia de tamaño para `AR-03` / `DB-01` (pendiente fuera de `M1-B`):**
 - Cada movimiento válido añade `~65 bytes` de `stepHash` + `~25 bytes` de `input` JSON (`~90 bytes/mov` sin comprimir).
-- Un replay de `100` movimientos con 4 checkpoints pesa `~10–14 KB` (JSON crudo); `1.000` movimientos con 40 checkpoints pesa `~100–160 KB`.
-- En persistencia (`supabase/`) se almacena como **`BYTEA` comprimido con `gzip` o `zstd`** (tope comprimido `512 KB`; tope JSON lógico descomprimido `2 MB` y `maxInputs = 20_000` por defecto en `verifyReplay`).
+- Un replay de `100` movimientos con 4 checkpoints pesa `~10–14 KB` (JSON crudo); `1.000` movimientos con 40 checkpoints pesa `~100–160 KB` dependiendo del número de entidades (altamente comprimible con gzip/brotli si `DB-01` opta por almacenamiento comprimido).
 
 ### 7.4 Algoritmo de Verificación `verifyReplay(level, replay, options?)`
 
@@ -783,9 +782,9 @@ export type ReplayVerificationResult =
 
 ## 8. Contrato de Eventos (`GE-03`) y Mini-Tableros (`MP-02`)
 
-### 8.1 Esquema Exacto de `EngineEvent[]` — `[GE-03]` (**Aprobado**)
+### 8.1 Esquema Exacto de `EngineEvent[]` — `[GE-03]`
 
-> **Estado:** **Aprobado.** Congelado en `packages/shared` para `apps/web` (Phaser 3) y `apps/multiplayer` (Colyseus).
+> **Estado:** Propuesto en `M1-B` (pendiente de aprobación final del `tech-lead`).
 
 Todos los eventos son objetos planos inmutables y serializables en JSON, sin píxeles, nombres de sprite, duraciones de tween ni estado de cámara. `eventIndex` crece de `0` en orden causal dentro del `step`, y `stepDepth` (`0` = acción iniciada directamente por `Player`, `1..N` = consecuencias encadenadas) permite a Phaser 3 coreografiar cadenas trans-espaciales respetando que la lógica ya se resolvió atómicamente (`GR-03`, `GR-04`).
 
@@ -936,19 +935,19 @@ export interface MiniBoardPatch {
 //  null si no hubo cambios lógicos relevantes; MiniBoardPatch en el resto de los casos.)
 ```
 
-**Presupuesto estimado de red en Colyseus (8 jugadores, hasta 7 oponentes visibles):**
-- Snapshot típico (espacio activo con 10–15 entidades): **`~45–95 bytes`** en JSON compacto (sin repetir UUIDs, muros ni aperturas).
-- Delta típico (1 movimiento que desplaza 1–2 entidades dentro del mismo espacio): **`~20–35 bytes`**.
-- Con *throttling* recomendado en `apps/multiplayer` (ej. máx. `5 Hz` por oponente en ráfagas con envío *trailing* del último estado), la carga total entrante por cliente es **`~1–3.5 KB/s`**, escalando cómodamente hasta salas de 8 jugadores sin saturar el bucle del servidor ni los clientes móviles.
+**Presupuesto medido de red en Colyseus (8 jugadores, hasta 7 oponentes visibles):**
+- Snapshot JSON medido sobre 12 entidades en el espacio activo: **`~286 bytes`** (`~2.044 bytes` en estado completo de entidades -> **~86% de ahorro**; aún menor al codificarse con `@colyseus/schema` binario).
+- Delta JSON medido (1 movimiento desplazando 1 entidad dentro del mismo espacio): **`~160 bytes`** (**~92% de ahorro** frente a estado completo).
+- Con *throttling* recomendado en `apps/multiplayer` (ej. máx. `5 Hz` por oponente en ráfagas con envío *trailing* del último estado), la carga entrante por cliente en JSON se mantiene en **`~5–10 KB/s`** (y menor en binario Colyseus), escalando cómodamente hasta salas de 8 jugadores sin saturar el servidor ni clientes móviles.
 - **Privacidad/determinismo:** `MiniBoardView` nunca expone `undoHead` ni `inputs` de los oponentes, evitando fuga de secuencias exactas de solución durante la partida.
 
 ---
 
 ## 9. Acotación de Ejecución (`GE-04`) y Validador de Niveles (`GR-09`)
 
-### 9.1 Límites Configurables y `maxResolutionStepsPerMove` — `[GE-04]` (**Aprobado**)
+### 9.1 Límites Configurables y Propuesta para `maxResolutionStepsPerMove` — `[GE-04]`
 
-> **Estado:** **Aprobado.** Congelado en `DEFAULT_ENGINE_LIMITS` dentro de `packages/shared`.
+> **Estado:** Propuesto en `M1-B` (pendiente de aprobación final del `tech-lead`).
 
 | Parámetro (`EngineLimits`) | Valor por defecto | Origen / Justificación |
 | :--- | :---: | :--- |
@@ -1020,11 +1019,11 @@ La siguiente tabla sirve como fuente trazable directa para que `qa-engineer` der
 | `EC-14` | Salida | `Player` en borde lateral no central `(w-1, 0)` de espacio `5×5` | `move RIGHT` | Cancelación atómica; solo el centro `(4, 2)` permite salida | `action_rejected` (`OPENING_NOT_CENTERED_OR_EVEN_SIDE`) | `GR-03`, `GR-04` |
 | `EC-15` | Salida | `Player` en borde central derecho de `B`, `B.openings.RIGHT = false` | `move RIGHT` | Cancelación atómica; apertura de salida ausente | `action_rejected` (`OPENING_MISSING`) | `GR-04` |
 | `EC-16` | Salida | `Player` en borde central derecho de `B`, `Wall` en `(B.x + 1, B.y)` | `move RIGHT` | Cancelación atómica; salida bloqueada | `action_rejected` (`BLOCKED_BY_WALL`) | `GR-04` |
-| `EC-17` | Salida / Empuje exterior | `Player` sale de `B` hacia `(B.x + 1, B.y)` ocupada por caja empujable `C` (con celda libre detrás de `C`) | `move RIGHT` | **Confirmado (§11a):** `C` se empuja atómicamente a `(B.x + 2, B.y)` y `Player` sale a `(B.x + 1, B.y)` con pop de `I_B` (y si `C` está bloqueada, cancelación atómica) | `entity_moved` (`C`, `pushed`) + `exited_box` (`Player`) | `GR-04`, §11(a) |
+| `EC-17` | Salida / Nota (a) | `Player` sale de `B` hacia `(B.x + 1, B.y)` ocupada por caja empujable `C` | `move RIGHT` | **Pendiente de confirmación (§11a):** Rec.: `C` se empuja y `Player` sale. Alt.: `BLOCKED_BY_ENTITY`. | `entity_moved` + `exited_box` *(o `action_rejected`)* | `GR-04`, §11(a) |
 | `EC-18` | Espacio compartido | `I_1` e `I_2` referencian `S_shared`; `Player` entra por `I_1`, mueve caja `C` adentro, sale | `move` entrada -> empuje -> salida | Cambio de `C` visible en `I_1` e `I_2`; `Player` sale por **`I_1`** (LIFO del stack) | `exited_box` (`containerInstanceId: I_1`) | `GR-04`, `GR-05` |
 | `EC-19` | Espacio compartido | `I_1` e `I_2` referencian `S_shared`; `I_1` se mueve de `(2,2)` a `(4,2)` mientras `Player` (stack `[I_1]`) está dentro | `move` salida tras mover `I_1` | `Player` sale adyacente a la **nueva** posición `(4,2)` de `I_1` | `exited_box` (`containerInstanceId: I_1`) | `GR-04`, `GR-05` |
 | `EC-20` | Espacio compartido | `Player` (stack `[I_1]`) empuja caja `C` (con `initialContainmentStack: [I_2]`) hacia la salida de `S_shared` | `move RIGHT` | `C` sale por **`I_2`** (su propio stack), mientras `Player` conserva `[I_1]` | `exited_box` (`C`, `I_2`) + `entity_moved` (`Player`) | `GR-04`, `GR-05` |
-| `EC-21` | Espacio compartido / Stack vacío | Entidad nace en `S_shared` (`>= 2` refs) sin `initialContainmentStack` e intenta salir | `validateLevel` + `move RIGHT` | **Confirmado (§11b):** `validateLevel` emite *warning* `SHARED_SPACE_SPAWN_WITHOUT_STACK`; en runtime se rechaza atómicamente con `AMBIGUOUS_EXIT_STACK` (nunca elige clon arbitrario) | `action_rejected` (`AMBIGUOUS_EXIT_STACK`) | `GR-04`, `GR-05`, §11(b) |
+| `EC-21` | Espacio compartido / Nota (b) | Entidad nace en `S_shared` sin `initialContainmentStack` e intenta salir | `move RIGHT` | **Pendiente de confirmación (§11b):** Rec.: `AMBIGUOUS_EXIT_STACK` (sin elegir clon arbitrario). | `action_rejected` (`AMBIGUOUS_EXIT_STACK`) | `GR-04`, `GR-05`, §11(b) |
 | `EC-22` | Salida anidada | `B` está pegado al borde de `A` alineado con apertura; `Player` sale de `B` | `move RIGHT` | Salida encadenada de `B` a `A` y de `A` a espacio raíz si todo está libre y el stack es `[I_A, I_B]` (con `pop` LIFO de `I_B` y luego `I_A`) | 2 × `exited_box` secuenciales (`I_B` -> `A`, luego `I_A` -> raíz) | `GR-04`, `GE-03` |
 | `EC-23` | Paradoja válida | `Recursive Box R` en `S_R` apunta a `S_R`; `R` bloqueada contra muro; `Player` entra en `R` | `move RIGHT` | `Player` aterriza en `(0, cy)` de `S_R` con stack `[I_R]` (1 paso, sin bucle) | `entered_box` (`fromSpaceId === toSpaceId`) | `GR-06` |
 | `EC-24` | Paradoja / Ciclo | Cadena circular de empuje (`A` bloqueado -> empuje entra en `B` -> empuja `A` en la misma `(spaceId, x, y, dir)`) | `move RIGHT` | Cancelación atómica; estado y `moveCount` idénticos | `action_rejected` (`CYCLE_DETECTED`) | `GR-06`, `GR-02` |
@@ -1043,24 +1042,29 @@ La siguiente tabla sirve como fuente trazable directa para que `qa-engineer` der
 
 ---
 
-## 11. Resolución Confirmada de las 2 Notas Menores de `GAME_RULES.md §4`
+## 11. Formalización Explícita de las 2 Notas Menores de `GAME_RULES.md §4`
 
-Ambas notas de precisión han sido **confirmadas por el usuario**, cerrando el 100% de la semántica de reglas del motor previo a `M1-C` y Fase 2:
+> [!IMPORTANT]
+> **NO ASUMIR SILENCIOSAMENTE:** Conforme a [GAME_RULES.md §4](./GAME_RULES.md) y la regla de no invención, los dos siguientes puntos presentan la **recomendación técnica de `M1-B`** y quedan **marcados explícitamente para confirmación del usuario antes de iniciar la Fase 2** (implementación de `packages/game-engine`).
 
-### (a) Simetría de empuje en salida recursiva (`GR-04`) — **Confirmado**
+### (a) Simetría de empuje en salida recursiva (`GR-04`)
 
 - **Escenario:** Una entidad (`Player` o caja) intenta salir por la apertura central de un contenedor padre hacia la casilla inmediatamente exterior `(ox, oy)` del espacio padre, y dicha casilla está ocupada por una caja empujable `outerBox` (no por un `Wall`).
-- **Decisión confirmada:** **Permitir empuje atómico en la salida** reutilizando `resolvePush(outerBox, dir, ...)` — exactamente simétrico con la regla de entrada confirmada en `GR-03` §4.2 (válido si la celda de destino está vacía o contiene una caja empujable que puede desplazarse atómicamente en la misma dirección; si el empuje está bloqueado, la transacción completa se cancela).
-- **Cobertura:** Rama B paso 8 (§5.4) y fixture `EC-17`.
+- **Recomendación técnica (`M1-B`):** **Permitir empuje atómico en la salida** reutilizando `resolvePush(outerBox, dir, ...)` — exactamente simétrico con la regla de entrada ya confirmada en `GR-03` §4.2 ("la entrada es válida si la celda central de entrada está vacía o contiene una caja empujable que puede desplazarse atómicamente en la misma dirección").
+- **Alternativa conservadora:** Interpretar `GR-04` paso 2 de manera estricta y exigir que la celda exterior `(ox, oy)` esté **vacía**, rechazando con `BLOCKED_BY_ENTITY` cuando haya cualquier caja allí.
+- **Impacto acotado:** Una sola bifurcación en Rama B (paso 8 de §5.4) y el fixture `EC-17`.
+- **Estado:** `[PENDIENTE DE CONFIRMACIÓN DEL USUARIO ANTES DE FASE 2]`.
 
-### (b) Declaración del stack de contención inicial en espacios compartidos (`GR-05` / `GR-04`) — **Confirmado**
+### (b) Declaración del stack de contención inicial en espacios compartidos (`GR-05` / `GR-04`)
 
-- **Escenario:** Un nivel define una entidad (`Player` o caja) que **comienza la partida** dentro de un espacio compartido `S_shared` referenciado por `>= 2` instancias físicas (`I_1`, `I_2`).
-- **Decisión confirmada (opción recomendada):**
+- **Escenario:** Un nivel define una entidad (`Player` o caja) que **comienza la partida** dentro de un espacio compartido `S_shared` referenciado por `>= 2` instancias físicas (`I_1`, `I_2`). Si dicha entidad intenta salir de `S_shared` sin haber atravesado previamente ninguna de las dos instancias, su `containmentStack` está vacío y no existe una instancia padre única.
+- **Recomendación técnica (`M1-B`):**
   1. Incluir el campo opcional `initialContainmentStack?: ReadonlyArray<InstanceId>` en `EntityDefinition` (`packages/shared`).
-  2. En `validateLevel` (regla #6), emitir **advertencia** (`SHARED_SPACE_SPAWN_WITHOUT_STACK`) si una entidad nace en un espacio con `>= 2` referencias y omite `initialContainmentStack`, y validar estrictamente la cadena cuando sí se declara.
+  2. En `validateLevel` (regla #6), emitir **advertencia** (`SHARED_SPACE_SPAWN_WITHOUT_STACK`) si una entidad nace en un espacio con `>= 2` referencias y omite `initialContainmentStack`, o validar estrictamente la cadena cuando sí se declara.
   3. En runtime (`step`), si una entidad intenta salir de un espacio compartido con stack vacío o desalineado, **rechazar atómicamente** con `AMBIGUOUS_EXIT_STACK` (nunca adivinar una instancia arbitraria, preservando determinismo total).
-- **Cobertura:** `EntityDefinition` (§4.3), regla #6 de `validateLevel` (§9.2) y fixture `EC-21`.
+- **Alternativa estricta:** Convertir `SHARED_SPACE_SPAWN_WITHOUT_STACK` en **error bloqueante** de publicación en la regla #6 de `GR-09` para obligar a todo diseñador a declarar el stack inicial explícitamente.
+- **Impacto acotado:** Campo opcional `initialContainmentStack` en `EntityDefinition` (`packages/shared`), regla #6 de `validateLevel` y fixture `EC-21`.
+- **Estado:** `[PENDIENTE DE CONFIRMACIÓN DEL USUARIO ANTES DE FASE 2]`.
 
 ---
 
@@ -1075,13 +1079,13 @@ Ambas notas de precisión han sido **confirmadas por el usuario**, cerrando el 1
 
 ---
 
-## 13. Cuestiones Técnicas (`GE-01` a `GE-06`) — **Todas Cerradas para MVP**
+## 13. Cuestiones Técnicas (`GE-01` a `GE-06`)
 
-| ID | Estado | Resumen de resolución |
+| ID | Estado | Resumen de resolución / propuesta |
 | :--- | :--- | :--- |
-| **`GE-01`** | **Resuelto / Aprobado** | **SHA-256 síncrono en TypeScript puro (FIPS 180-4)** con codificación UTF-8 interna pura y salida hex de 64 chars sobre serialización JSON canónica inyectiva con `staticDigest` precomputado (§7.1–7.2). |
-| **`GE-02`** | **Resuelto / Aprobado** | Política `GR-08` + pila enlazada persistente `O(1)` de `UndoDelta` (sin `prevStateHash`, recomputando hash en `undo`/`reset`), *zero-copy* de `CompiledStaticLevel`, ventana acotada a `remainingUndos` en modo competitivo y checkpoints completos únicamente cada 25 movimientos en replays (§6.2). |
-| **`GE-03`** | **Resuelto / Aprobado** | Unión discriminada `EngineEvent[]` con `eventIndex` y `stepDepth` (`entity_moved`, `entered_box`, `exited_box`, `goal_state_changed`, `level_solved`, `undo_applied`, `reset_applied`, `action_rejected`) + proyecciones compactas `MiniBoardView` / `MiniBoardPatch` para `MP-02` (§8). |
-| **`GE-04`** | **Resuelto / Aprobado** | `maxResolutionStepsPerMove = 1024` configurable en `EngineLimits`, complementando detección de ciclos (`activePushKeys`, `activeEntryKeys`, `visitedSubStates`) y `maxContainmentDepth = 16` (§9.1). |
+| **`GE-01`** | **Propuesto en `M1-B`** *(aprobación final pendiente)* | **SHA-256 síncrono en TypeScript puro (FIPS 180-4)** con codificación UTF-8 interna pura y salida hex de 64 chars sobre serialización JSON canónica inyectiva con `staticDigest` precomputado (§7.1–7.2). |
+| **`GE-02`** | **Política resuelta (`GR-08`); compactación propuesta en `M1-B`** | Pila enlazada persistente `O(1)` de `UndoDelta` (solo entidades afectadas), *zero-copy* de `CompiledStaticLevel`, ventana acotada a `remainingUndos` en modo competitivo y checkpoints completos únicamente cada 25 movimientos en replays (§6.2). |
+| **`GE-03`** | **Propuesto en `M1-B`** *(aprobación final pendiente)* | Unión discriminada `EngineEvent[]` con `eventIndex` y `stepDepth` (`entity_moved`, `entered_box`, `exited_box`, `goal_state_changed`, `level_solved`, `undo_applied`, `reset_applied`, `action_rejected`) + proyecciones compactas `MiniBoardView` / `MiniBoardPatch` para `MP-02` (§8). |
+| **`GE-04`** | **Propuesto en `M1-B`** *(aprobación final pendiente)* | `maxResolutionStepsPerMove = 1024` configurable en `EngineLimits`, complementando detección de ciclos (`activePushKeys`, `activeEntryKeys`, `visitedSubStates`) y `maxContainmentDepth = 16` (§9.1). |
 | **`GE-05`** | **Resuelto** *(coordinado con `API-05`)* | Versionado tripartito definido en [API_CONTRACTS.md](./API_CONTRACTS.md): `levelSchemaVersion` entero incremental + *upcasters* sobre `level_versions` inmutables, `engineRulesVersion` SemVer (`MAJOR.MINOR.PATCH`, inicial `"1.0.0"`) y `replayFormatVersion` entero incremental (inicial `1`). |
 | **`GE-06`** | **Fuera de MVP** | Soporte opcional de *hints* o detección automática de *deadlock* — diferido fuera de MVP salvo confirmación futura. |

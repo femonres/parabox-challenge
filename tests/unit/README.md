@@ -232,7 +232,7 @@ La implementación pura en TypeScript (sin `node:crypto` ni Web Crypto) debe igu
 | Borde 2 bloques NIST | `"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"` | `56` | `248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1` |
 | Bloque exacto | `"a".repeat(64)` | `64` | `ffe054fe7ae0cb6dc65c3af9b61d5209f439851db43d0ba5997337df154668eb` |
 | Multi-bloque NIST | `"abcdefghbcdefghicdefghijdefghijkefghijklfghijklmghijklmnhijklmnoijklmnopjklmnopqklmnopqrlmnopqrsmnopqrstnopqrstu"` | `112` | `cf5b16a778af8380036ce59e7b0492370b249b11e8f07a51afac45037afee9d1` |
-| Stress NIST 1M | `"a".repeat(1_000_000)` | `1000000` | `cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd` |
+| Stress NIST 1M | `"a".repeat(1_000_000)` | `1000000` | `cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0` |
 | UTF-8 multibyte | `"parabox-π-📦-ñ"` | `18` | `25dcbcc9676428de8dff0717057cc75b7dad3d9f13b5e19f0ba52235e1a6e05c` |
 
 ### 5.2 Invariantes de Hash Lógico y Paridad Multiplataforma

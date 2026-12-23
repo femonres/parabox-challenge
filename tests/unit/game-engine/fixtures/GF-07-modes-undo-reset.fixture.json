@@ -1,0 +1,496 @@
+{
+  "fixtureFormatVersion": 1,
+  "fixtureId": "GF-07",
+  "title": "Reglas de undo/reset en modo competitivo e invarianza de hash ante metadatos visuales",
+  "coveredScenarios": [
+    "EC-29",
+    "EC-32"
+  ],
+  "level": {
+    "levelId": "lvl-gf-07",
+    "levelSchemaVersion": 1,
+    "title": "GF-07 Modes Undo Reset",
+    "category": "competitive",
+    "solvabilityStatus": "verified",
+    "defaultTimeLimitMs": 60000,
+    "rootSpaceId": "root",
+    "spaces": [
+      {
+        "spaceId": "root",
+        "width": 7,
+        "height": 5,
+        "walls": [],
+        "goals": [
+          {
+            "goalId": "g-1",
+            "position": {
+              "x": 3,
+              "y": 2
+            },
+            "kind": "box",
+            "requiredColor": null,
+            "required": true
+          }
+        ],
+        "specialTiles": []
+      }
+    ],
+    "entities": [
+      {
+        "entityId": "player-1",
+        "kind": "player",
+        "spaceId": "root",
+        "position": {
+          "x": 1,
+          "y": 2
+        }
+      },
+      {
+        "entityId": "box-1",
+        "kind": "solid_box",
+        "spaceId": "root",
+        "position": {
+          "x": 2,
+          "y": 2
+        }
+      }
+    ]
+  },
+  "modeConfig": {
+    "mode": "competitive",
+    "maxUndoCount": 10
+  },
+  "expectedWarnings": [],
+  "initialStateHash": "88c8bc2070803b89da7d85849ae3daa163b48a356935518a7f01de4282e4a4a4",
+  "inputs": [
+    {
+      "type": "move",
+      "direction": "UP"
+    },
+    {
+      "type": "move",
+      "direction": "RIGHT"
+    },
+    {
+      "type": "move",
+      "direction": "DOWN"
+    },
+    {
+      "type": "move",
+      "direction": "LEFT"
+    },
+    {
+      "type": "move",
+      "direction": "UP"
+    },
+    {
+      "type": "move",
+      "direction": "RIGHT"
+    },
+    {
+      "type": "move",
+      "direction": "RIGHT"
+    },
+    {
+      "type": "move",
+      "direction": "DOWN"
+    },
+    {
+      "type": "move",
+      "direction": "LEFT"
+    },
+    {
+      "type": "move",
+      "direction": "UP"
+    },
+    {
+      "type": "move",
+      "direction": "LEFT"
+    },
+    {
+      "type": "move",
+      "direction": "DOWN"
+    },
+    {
+      "type": "undo"
+    },
+    {
+      "type": "undo"
+    },
+    {
+      "type": "undo"
+    },
+    {
+      "type": "undo"
+    },
+    {
+      "type": "undo"
+    },
+    {
+      "type": "undo"
+    },
+    {
+      "type": "undo"
+    },
+    {
+      "type": "undo"
+    },
+    {
+      "type": "undo"
+    },
+    {
+      "type": "undo"
+    },
+    {
+      "type": "reset"
+    },
+    {
+      "type": "move",
+      "direction": "RIGHT"
+    }
+  ],
+  "expectedStepEvents": [
+    {
+      "inputIndex": 0,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 1,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 2,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved",
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 3,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 4,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 5,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 6,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 7,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 8,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 9,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 10,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 11,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 12,
+      "accepted": true,
+      "countsAsValidMove": false,
+      "eventTypes": [
+        "undo_applied"
+      ]
+    },
+    {
+      "inputIndex": 13,
+      "accepted": true,
+      "countsAsValidMove": false,
+      "eventTypes": [
+        "undo_applied"
+      ]
+    },
+    {
+      "inputIndex": 14,
+      "accepted": true,
+      "countsAsValidMove": false,
+      "eventTypes": [
+        "undo_applied"
+      ]
+    },
+    {
+      "inputIndex": 15,
+      "accepted": true,
+      "countsAsValidMove": false,
+      "eventTypes": [
+        "undo_applied"
+      ]
+    },
+    {
+      "inputIndex": 16,
+      "accepted": true,
+      "countsAsValidMove": false,
+      "eventTypes": [
+        "undo_applied"
+      ]
+    },
+    {
+      "inputIndex": 17,
+      "accepted": true,
+      "countsAsValidMove": false,
+      "eventTypes": [
+        "undo_applied"
+      ]
+    },
+    {
+      "inputIndex": 18,
+      "accepted": true,
+      "countsAsValidMove": false,
+      "eventTypes": [
+        "undo_applied"
+      ]
+    },
+    {
+      "inputIndex": 19,
+      "accepted": true,
+      "countsAsValidMove": false,
+      "eventTypes": [
+        "undo_applied"
+      ]
+    },
+    {
+      "inputIndex": 20,
+      "accepted": true,
+      "countsAsValidMove": false,
+      "eventTypes": [
+        "undo_applied"
+      ]
+    },
+    {
+      "inputIndex": 21,
+      "accepted": true,
+      "countsAsValidMove": false,
+      "eventTypes": [
+        "undo_applied"
+      ]
+    },
+    {
+      "inputIndex": 22,
+      "accepted": true,
+      "countsAsValidMove": false,
+      "eventTypes": [
+        "reset_applied"
+      ]
+    },
+    {
+      "inputIndex": 23,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved",
+        "entity_moved",
+        "goal_state_changed",
+        "level_solved"
+      ]
+    }
+  ],
+  "stepHashes": [
+    "e64797016468ff8f62d6b81454e42604c438bb8349d3a0f68950a6ab5859c324",
+    "c909238d34631a781caecb1f2cbf14c73abd5c2bb76cc62d3a34b7316031329c",
+    "5b96de3199e3e64be5ab7cb23bc32005f33481d8b198621719bd4abc3e40330f",
+    "a9222abe62913384b61ea173f829568339741c8f67dd908f8c2b1089ee97b08b",
+    "9c028855f770cb6b4a213afd622c9d51e640458cd9281d65d711289fb7e34cc2",
+    "ca8f3ae39e7c7de21ad07ba42add7abb00be630bd10ae3a709c32d09bcbff319",
+    "34d3473c8ad48e21eee07b510c01d6889a7594b4d9627863f7d30fbb36dda67f",
+    "e9e1b657c33e0072fab2e24b0417603f2ec207563c25e0d24a161548f30da74c",
+    "0fc12695161baa80dfb9ffada786802dd8a1ee95c64983c930498eaedbce7eb5",
+    "3c81c9fa3a8734951283904e2380d19a1d6d1504d74c7897ef0d85760ec00fbe",
+    "16d5f1a4011a4f303bbb4fd082f0aae1ffea2800652adea6ca2e8f180a8a5d4e",
+    "f8532e444da5f6cda7728ce7cdf9c87c61ad96c5b2475ed45f9cf3d1e395767e",
+    "2a0a36c79a6306dfaf41167cd11808c5a5c89c663d2137277f59d5c4b22a0087"
+  ],
+  "checkpoints": [],
+  "finalResult": {
+    "solved": true,
+    "status": "solved",
+    "finalStateHash": "2a0a36c79a6306dfaf41167cd11808c5a5c89c663d2137277f59d5c4b22a0087"
+  },
+  "moveCount": 13,
+  "undoCount": 10,
+  "progressBps": 10000,
+  "replayPayload": {
+    "replayFormatVersion": 1,
+    "levelId": "lvl-gf-07",
+    "levelSchemaVersion": 1,
+    "engineRulesVersion": "1.0.0",
+    "modeConfig": {
+      "mode": "competitive",
+      "maxUndoCount": 10
+    },
+    "initialStateHash": "88c8bc2070803b89da7d85849ae3daa163b48a356935518a7f01de4282e4a4a4",
+    "inputs": [
+      {
+        "type": "move",
+        "direction": "UP"
+      },
+      {
+        "type": "move",
+        "direction": "RIGHT"
+      },
+      {
+        "type": "move",
+        "direction": "DOWN"
+      },
+      {
+        "type": "move",
+        "direction": "LEFT"
+      },
+      {
+        "type": "move",
+        "direction": "UP"
+      },
+      {
+        "type": "move",
+        "direction": "RIGHT"
+      },
+      {
+        "type": "move",
+        "direction": "RIGHT"
+      },
+      {
+        "type": "move",
+        "direction": "DOWN"
+      },
+      {
+        "type": "move",
+        "direction": "LEFT"
+      },
+      {
+        "type": "move",
+        "direction": "UP"
+      },
+      {
+        "type": "move",
+        "direction": "LEFT"
+      },
+      {
+        "type": "move",
+        "direction": "DOWN"
+      },
+      {
+        "type": "undo"
+      },
+      {
+        "type": "undo"
+      },
+      {
+        "type": "undo"
+      },
+      {
+        "type": "undo"
+      },
+      {
+        "type": "undo"
+      },
+      {
+        "type": "undo"
+      },
+      {
+        "type": "undo"
+      },
+      {
+        "type": "undo"
+      },
+      {
+        "type": "undo"
+      },
+      {
+        "type": "undo"
+      },
+      {
+        "type": "reset"
+      },
+      {
+        "type": "move",
+        "direction": "RIGHT"
+      }
+    ],
+    "stepHashes": [
+      "e64797016468ff8f62d6b81454e42604c438bb8349d3a0f68950a6ab5859c324",
+      "c909238d34631a781caecb1f2cbf14c73abd5c2bb76cc62d3a34b7316031329c",
+      "5b96de3199e3e64be5ab7cb23bc32005f33481d8b198621719bd4abc3e40330f",
+      "a9222abe62913384b61ea173f829568339741c8f67dd908f8c2b1089ee97b08b",
+      "9c028855f770cb6b4a213afd622c9d51e640458cd9281d65d711289fb7e34cc2",
+      "ca8f3ae39e7c7de21ad07ba42add7abb00be630bd10ae3a709c32d09bcbff319",
+      "34d3473c8ad48e21eee07b510c01d6889a7594b4d9627863f7d30fbb36dda67f",
+      "e9e1b657c33e0072fab2e24b0417603f2ec207563c25e0d24a161548f30da74c",
+      "0fc12695161baa80dfb9ffada786802dd8a1ee95c64983c930498eaedbce7eb5",
+      "3c81c9fa3a8734951283904e2380d19a1d6d1504d74c7897ef0d85760ec00fbe",
+      "16d5f1a4011a4f303bbb4fd082f0aae1ffea2800652adea6ca2e8f180a8a5d4e",
+      "f8532e444da5f6cda7728ce7cdf9c87c61ad96c5b2475ed45f9cf3d1e395767e",
+      "2a0a36c79a6306dfaf41167cd11808c5a5c89c663d2137277f59d5c4b22a0087"
+    ],
+    "checkpoints": [],
+    "finalResult": {
+      "solved": true,
+      "status": "solved",
+      "finalStateHash": "2a0a36c79a6306dfaf41167cd11808c5a5c89c663d2137277f59d5c4b22a0087"
+    },
+    "moveCount": 13,
+    "undoCount": 10,
+    "executionTimeMs": 1234
+  }
+}
