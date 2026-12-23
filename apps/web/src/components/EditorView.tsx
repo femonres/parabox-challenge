@@ -6,6 +6,7 @@ import {
   type GoalDefinition,
   type LevelCategory,
   type LevelDefinition,
+  type LevelVisibility,
   type Openings,
   type ReplayPayload,
   type SpaceDefinition,
@@ -28,6 +29,7 @@ import {
   type EditorCommand,
   type EditorDocument,
 } from '@parabox/level-editor';
+import { formatApiError, type ParaboxApiClient } from '../api/paraboxApiClient';
 import { COLOR_PALETTE, resolveColorSwatch } from '../phaser/palette';
 
 export type EditorTool =
@@ -82,6 +84,7 @@ export interface EditorViewProps {
   readonly onClearVerificationReplay: () => void;
   readonly onLaunchPlaytest: (level: LevelDefinition) => void;
   readonly onOpenReplay: (level: LevelDefinition, replay: ReplayPayload, label: string) => void;
+  readonly apiClient: ParaboxApiClient;
 }
 
 function nextUniqueId(prefix: string, existing: ReadonlySet<string>): string {
@@ -139,6 +142,7 @@ export function EditorView({
   onClearVerificationReplay,
   onLaunchPlaytest,
   onOpenReplay,
+  apiClient,
 }: EditorViewProps) {
   const templates = useMemo(() => createStarterTemplates(), []);
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>('basic_push');
@@ -156,6 +160,12 @@ export function EditorView({
   } | null>(null);
   const [markAuthorTested, setMarkAuthorTested] = useState<boolean>(false);
   const [manualValidationDocumented, setManualValidationDocumented] = useState<boolean>(false);
+  const [publishVisibility, setPublishVisibility] = useState<LevelVisibility>('public');
+  const [isPublishingApi, setIsPublishingApi] = useState<boolean>(false);
+  const [apiPublishStatus, setApiPublishStatus] = useState<{
+    readonly tone: 'info' | 'error' | 'success';
+    readonly text: string;
+  } | null>(null);
 
   const selectedSpace: SpaceDefinition =
     document.level.spaces.find((s) => s.spaceId === document.selectedSpaceId) ??
@@ -564,6 +574,45 @@ export function EditorView({
         tone: 'success',
         text: `Imported "${result.level.title}" (schema v${result.migratedFromVersion}).`,
       });
+    }
+  };
+
+  const handlePublishToApi = async () => {
+    if (!apiClient.hasToken()) {
+      setApiPublishStatus({
+        tone: 'error',
+        text: 'Connect with a JWT in Hub before publishing to the API.',
+      });
+      return;
+    }
+    setIsPublishingApi(true);
+    setApiPublishStatus({ tone: 'info', text: 'Uploading draft & running server validation…' });
+    try {
+      const created = await apiClient.createLevel({
+        title: document.level.title,
+        visibility: publishVisibility,
+        definition: document.level,
+      });
+      const published = await apiClient.publishLevel(created.level.id, {
+        visibility: publishVisibility,
+        markAuthorTested,
+        manualValidationDocumented,
+        enableCompetitiveRanking:
+          document.level.category === 'competitive' || publishValidation.competitiveEligible,
+        ...(verificationReplay !== null ? { verificationReplay } : {}),
+      });
+      onDocumentChange(markEditorClean(document), false);
+      setApiPublishStatus({
+        tone: 'success',
+        text: `Published "${published.level.title}" (${published.level.solvabilityStatus}) · v:${published.publishedVersionId.slice(0, 8)}`,
+      });
+    } catch (err) {
+      setApiPublishStatus({
+        tone: 'error',
+        text: formatApiError(err),
+      });
+    } finally {
+      setIsPublishingApi(false);
     }
   };
 
@@ -1338,6 +1387,57 @@ export function EditorView({
               </ul>
             </div>
           ) : null}
+        </section>
+
+        <section className="panel">
+          <div className="panel-header">
+            <h2>Publish to API</h2>
+          </div>
+
+          <div className="form-stack">
+            <div className="field-group">
+              <label className="field-label" htmlFor="editor-publish-visibility">
+                Visibility
+              </label>
+              <select
+                id="editor-publish-visibility"
+                className="select-control"
+                value={publishVisibility}
+                onChange={(e) => setPublishVisibility(e.target.value as LevelVisibility)}
+              >
+                <option value="public">Public</option>
+                <option value="friends">Friends Only</option>
+                <option value="private">Private</option>
+              </select>
+            </div>
+
+            <button
+              type="button"
+              className="btn btn-primary"
+              data-testid="editor-publish-api-btn"
+              disabled={!apiClient.hasToken() || !publishValidation.publishable || isPublishingApi}
+              onClick={() => void handlePublishToApi()}
+            >
+              {isPublishingApi ? 'Publishing…' : 'Publish Level to API'}
+            </button>
+
+            <div
+              className={`publish-api-status ${
+                apiPublishStatus ? `publish-api-status-${apiPublishStatus.tone}` : ''
+              }`}
+              data-testid="editor-publish-api-status"
+              role="status"
+              aria-live="polite"
+            >
+              {apiPublishStatus
+                ? apiPublishStatus.text
+                : apiClient.hasToken()
+                  ? publishValidation.publishable
+                    ? 'Connected · Ready to publish to API.'
+                    : 'Resolve GR-09 validation requirements before publishing.'
+                  : 'Connect with a Bearer JWT in Hub to publish to the API.'}
+            </div>
+          </div>
         </section>
       </aside>
     </div>

@@ -7,6 +7,7 @@ import {
   type EngineModeConfig,
   type LevelDefinition,
   type ReplayPayload,
+  type SubmitSolutionResponse,
 } from '@parabox/shared';
 import {
   createInitialState,
@@ -17,8 +18,10 @@ import {
   type EngineState,
   type ReplayRecorderState,
 } from '@parabox/game-engine';
+import { formatApiError, type ParaboxApiClient } from '../api/paraboxApiClient';
 import { CURATED_LEVELS, findCatalogLevel } from '../data/catalog';
 import { GameBoard } from './GameBoard';
+import type { AsyncAttemptLaunch } from './HubView';
 import { TouchControls } from './TouchControls';
 
 export interface PlaytestSession {
@@ -26,10 +29,18 @@ export interface PlaytestSession {
   readonly level: LevelDefinition;
 }
 
+export interface AsyncAttemptSession extends AsyncAttemptLaunch {
+  readonly id: number;
+}
+
 export interface PlayViewProps {
   readonly playtest: PlaytestSession | null;
+  readonly asyncAttempt: AsyncAttemptSession | null;
+  readonly apiClient: ParaboxApiClient;
   readonly onExitPlaytest: () => void;
   readonly onClearPlaytest: () => void;
+  readonly onExitAsyncAttempt: () => void;
+  readonly onClearAsyncAttempt: () => void;
   readonly onPlaytestSolved: (level: LevelDefinition, replay: ReplayPayload) => void;
   readonly onOpenReplay: (level: LevelDefinition, replay: ReplayPayload, label: string) => void;
 }
@@ -45,22 +56,30 @@ interface PlaySessionState {
   readonly initError: string | null;
 }
 
-function buildModeConfig(mode: EngineMode): EngineModeConfig {
+function buildModeConfig(mode: EngineMode, maxUndoCount?: number | null): EngineModeConfig {
   if (mode === 'competitive') {
     return {
       mode: 'competitive',
-      maxUndoCount: DEFAULT_COMPETITIVE_MAX_UNDO_COUNT,
+      maxUndoCount:
+        maxUndoCount !== undefined && maxUndoCount !== null
+          ? maxUndoCount
+          : DEFAULT_COMPETITIVE_MAX_UNDO_COUNT,
     };
   }
   return { mode: 'normal' };
 }
 
-function createSession(level: LevelDefinition, mode: EngineMode): PlaySessionState {
-  const init = createInitialState(level, buildModeConfig(mode));
+function createSession(
+  level: LevelDefinition,
+  mode: EngineMode,
+  options?: { readonly maxUndoCount?: number | null; readonly levelVersionId?: string },
+): PlaySessionState {
+  const modeConfig = buildModeConfig(mode, options?.maxUndoCount);
+  const init = createInitialState(level, modeConfig);
   if (!init.ok) {
     // Fallback to first curated level only if an invalid custom level somehow reached PlayView
     const fallbackLevel = CURATED_LEVELS[0]!.level;
-    const fallbackInit = createInitialState(fallbackLevel, buildModeConfig(mode));
+    const fallbackInit = createInitialState(fallbackLevel, modeConfig);
     if (!fallbackInit.ok) {
       throw new Error('Built-in fallback level failed initialization');
     }
@@ -80,7 +99,9 @@ function createSession(level: LevelDefinition, mode: EngineMode): PlaySessionSta
     level,
     mode,
     state: init.state,
-    recorder: createReplayRecorder(init.state),
+    recorder: createReplayRecorder(init.state, {
+      ...(options?.levelVersionId !== undefined ? { levelVersionId: options.levelVersionId } : {}),
+    }),
     lastEvents: [],
     startedAtMs: Date.now(),
     capturedSolvedReplay: null,
@@ -125,24 +146,40 @@ function formatLastEvent(events: ReadonlyArray<EngineEvent>): string {
 
 export function PlayView({
   playtest,
+  asyncAttempt,
+  apiClient,
   onExitPlaytest,
   onClearPlaytest,
+  onExitAsyncAttempt,
+  onClearAsyncAttempt,
   onPlaytestSolved,
   onOpenReplay,
 }: PlayViewProps) {
   const [selectedCatalogId, setSelectedCatalogId] = useState<string>(CURATED_LEVELS[0]!.id);
   const [isReady, setIsReady] = useState<boolean>(false);
-  const [session, setSession] = useState<PlaySessionState>(() =>
-    playtest
-      ? createSession(
-          playtest.level,
-          playtest.level.category === 'competitive' ? 'competitive' : 'normal',
-        )
-      : createSession(CURATED_LEVELS[0]!.level, 'normal'),
-  );
+  const [isSubmittingSolution, setIsSubmittingSolution] = useState<boolean>(false);
+  const [submitResult, setSubmitResult] = useState<SubmitSolutionResponse | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+
+  const [session, setSession] = useState<PlaySessionState>(() => {
+    if (asyncAttempt) {
+      return createSession(asyncAttempt.definition, asyncAttempt.attempt?.mode ?? 'competitive', {
+        maxUndoCount: asyncAttempt.attempt?.maxUndoCount,
+        levelVersionId: asyncAttempt.levelVersionId,
+      });
+    }
+    if (playtest) {
+      return createSession(
+        playtest.level,
+        playtest.level.category === 'competitive' ? 'competitive' : 'normal',
+      );
+    }
+    return createSession(CURATED_LEVELS[0]!.level, 'normal');
+  });
 
   const lastNotifiedPlaytestRef = useRef<ReplayPayload | null>(null);
   const lastPlaytestIdRef = useRef<number | null>(playtest?.id ?? null);
+  const lastAsyncIdRef = useRef<number | null>(asyncAttempt?.id ?? null);
 
   // Sync whenever a new playtest session is launched from Editor View.
   useEffect(() => {
@@ -152,13 +189,40 @@ export function PlayView({
       const defaultMode: EngineMode =
         playtest.level.category === 'competitive' ? 'competitive' : 'normal';
       setSession(createSession(playtest.level, defaultMode));
-    } else if (!playtest && lastPlaytestIdRef.current !== null) {
+    } else if (!playtest && lastPlaytestIdRef.current !== null && !asyncAttempt) {
       lastPlaytestIdRef.current = null;
       lastNotifiedPlaytestRef.current = null;
       const catalogEntry = findCatalogLevel(selectedCatalogId) ?? CURATED_LEVELS[0]!;
       setSession((prev) => createSession(catalogEntry.level, prev.mode));
+    } else if (!playtest) {
+      lastPlaytestIdRef.current = null;
+      lastNotifiedPlaytestRef.current = null;
     }
-  }, [playtest, selectedCatalogId]);
+  }, [playtest, asyncAttempt, selectedCatalogId]);
+
+  // Sync whenever a new async ranked attempt is launched from Hub View.
+  useEffect(() => {
+    if (asyncAttempt && asyncAttempt.id !== lastAsyncIdRef.current) {
+      lastAsyncIdRef.current = asyncAttempt.id;
+      setSubmitResult(null);
+      setSubmitError(null);
+      setIsSubmittingSolution(false);
+      setSession(
+        createSession(asyncAttempt.definition, asyncAttempt.attempt?.mode ?? 'competitive', {
+          maxUndoCount: asyncAttempt.attempt?.maxUndoCount,
+          levelVersionId: asyncAttempt.levelVersionId,
+        }),
+      );
+    } else if (!asyncAttempt && lastAsyncIdRef.current !== null && !playtest) {
+      lastAsyncIdRef.current = null;
+      setSubmitResult(null);
+      setSubmitError(null);
+      const catalogEntry = findCatalogLevel(selectedCatalogId) ?? CURATED_LEVELS[0]!;
+      setSession((prev) => createSession(catalogEntry.level, prev.mode));
+    } else if (!asyncAttempt) {
+      lastAsyncIdRef.current = null;
+    }
+  }, [asyncAttempt, playtest, selectedCatalogId]);
 
   // Notify Editor View cleanly after React commits a solved playtest replay.
   useEffect(() => {
@@ -203,11 +267,43 @@ export function PlayView({
     if (playtest) {
       onClearPlaytest();
     }
+    if (asyncAttempt) {
+      onClearAsyncAttempt();
+    }
+    setSubmitResult(null);
+    setSubmitError(null);
     setSession((prev) => createSession(entry.level, prev.mode));
   };
 
   const handleModeChange = (nextMode: EngineMode) => {
-    setSession((prev) => createSession(prev.level, nextMode));
+    setSession((prev) =>
+      createSession(prev.level, nextMode, {
+        ...(asyncAttempt ? { levelVersionId: asyncAttempt.levelVersionId } : {}),
+      }),
+    );
+  };
+
+  const handleSubmitAsyncSolution = async () => {
+    if (!asyncAttempt?.attempt || session.state.status !== 'solved') {
+      return;
+    }
+    setIsSubmittingSolution(true);
+    setSubmitError(null);
+    try {
+      const elapsedMs = Math.max(0, Date.now() - session.startedAtMs);
+      const replayPayload =
+        session.capturedSolvedReplay ??
+        finalizeReplay(session.recorder, session.state, elapsedMs);
+      const result = await apiClient.submitSolution(asyncAttempt.apiLevelId, {
+        attemptId: asyncAttempt.attempt.attemptId,
+        replayPayload,
+      });
+      setSubmitResult(result);
+    } catch (err) {
+      setSubmitError(formatApiError(err));
+    } finally {
+      setIsSubmittingSolution(false);
+    }
   };
 
   const handleOpenRecordedReplay = () => {
@@ -224,8 +320,8 @@ export function PlayView({
   };
 
   const activeCatalogEntry = useMemo(
-    () => (playtest ? undefined : findCatalogLevel(selectedCatalogId)),
-    [playtest, selectedCatalogId],
+    () => (playtest || asyncAttempt ? undefined : findCatalogLevel(selectedCatalogId)),
+    [playtest, asyncAttempt, selectedCatalogId],
   );
 
   const player = session.state.entities.get(session.state.compiled.playerEntityId);
@@ -245,6 +341,68 @@ export function PlayView({
   return (
     <div className="view-grid view-grid-play">
       <div className="primary-column">
+        {asyncAttempt ? (
+          <div className="banner banner-playtest" data-testid="async-attempt-banner" role="status">
+            <div className="banner-content">
+              <strong>{asyncAttempt.sourceLabel}</strong>
+              <span>
+                {asyncAttempt.attempt
+                  ? `Server Attempt ${asyncAttempt.attempt.attemptId.slice(0, 8)} · mode: ${asyncAttempt.attempt.mode} · started ${asyncAttempt.attempt.startedAt}`
+                  : 'Guest preview (connect with a JWT in Hub to submit ranked solutions).'}
+              </span>
+              {submitResult || submitError ? (
+                <div
+                  className={`async-submit-box ${submitError ? 'async-submit-error' : 'async-submit-ok'}`}
+                  data-testid="async-submit-result"
+                >
+                  {submitError ? (
+                    <span>Submission failed: {submitError}</span>
+                  ) : submitResult ? (
+                    <span>
+                      Verified! Rank:{' '}
+                      <strong>
+                        {submitResult.rank !== null ? `#${submitResult.rank}` : 'Unranked'}
+                      </strong>{' '}
+                      · {submitResult.moveCount} moves · Server time:{' '}
+                      <strong>{submitResult.durationMs} ms</strong> ·{' '}
+                      <strong>
+                        {submitResult.improved ? 'New Personal Best (improved)' : 'Verified'}
+                      </strong>
+                    </span>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+            <div className="inline-actions">
+              <button
+                type="button"
+                className="btn btn-success"
+                data-testid="submit-solution-btn"
+                disabled={
+                  !asyncAttempt.attempt ||
+                  session.state.status !== 'solved' ||
+                  isSubmittingSolution ||
+                  submitResult !== null
+                }
+                onClick={() => void handleSubmitAsyncSolution()}
+              >
+                {isSubmittingSolution
+                  ? 'Submitting…'
+                  : submitResult
+                    ? '✓ Submitted'
+                    : 'Submit Solution'}
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={onExitAsyncAttempt}
+              >
+                ← Back to Hub
+              </button>
+            </div>
+          </div>
+        ) : null}
+
         {playtest ? (
           <div className="banner banner-playtest" data-testid="playtest-banner" role="status">
             <div className="banner-content">

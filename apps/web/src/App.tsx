@@ -1,7 +1,9 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import {
   ENGINE_RULES_VERSION,
+  type HealthResponse,
   type LevelDefinition,
+  type PublicProfile,
   type ReplayPayload,
 } from '@parabox/shared';
 import {
@@ -9,12 +11,18 @@ import {
   createStarterTemplates,
   type EditorDocument,
 } from '@parabox/level-editor';
+import { getDefaultApiBaseUrl, ParaboxApiClient } from './api/paraboxApiClient';
 import { EditorView } from './components/EditorView';
-import { PlayView, type PlaytestSession } from './components/PlayView';
+import { HubView, type AsyncAttemptLaunch } from './components/HubView';
+import {
+  PlayView,
+  type AsyncAttemptSession,
+  type PlaytestSession,
+} from './components/PlayView';
 import { ReplayView, type ReplayEntry } from './components/ReplayView';
 import { SAMPLE_REPLAYS } from './data/sampleReplays';
 
-export type AppView = 'play' | 'editor' | 'replay';
+export type AppView = 'play' | 'editor' | 'replay' | 'hub';
 
 export function App() {
   const [activeView, setActiveView] = useState<AppView>('play');
@@ -25,6 +33,19 @@ export function App() {
   const [verificationReplay, setVerificationReplay] = useState<ReplayPayload | null>(null);
   const [playtest, setPlaytest] = useState<PlaytestSession | null>(null);
   const playtestCounterRef = useRef<number>(0);
+
+  const [apiBaseUrl, setApiBaseUrl] = useState<string>(() => getDefaultApiBaseUrl());
+  const [apiToken, setApiToken] = useState<string>('');
+  const [apiHealth, setApiHealth] = useState<HealthResponse | null>(null);
+  const [apiProfile, setApiProfile] = useState<PublicProfile | null>(null);
+
+  const apiClient = useMemo(
+    () => new ParaboxApiClient({ baseUrl: apiBaseUrl, token: apiToken }),
+    [apiBaseUrl, apiToken],
+  );
+
+  const [asyncAttempt, setAsyncAttempt] = useState<AsyncAttemptSession | null>(null);
+  const asyncCounterRef = useRef<number>(0);
 
   const [recordedReplays, setRecordedReplays] = useState<ReplayEntry[]>([]);
   const [activeReplayId, setActiveReplayId] = useState<string | null>(
@@ -44,6 +65,7 @@ export function App() {
 
   const handleLaunchPlaytest = useCallback((level: LevelDefinition) => {
     playtestCounterRef.current += 1;
+    setAsyncAttempt(null);
     setPlaytest({ id: playtestCounterRef.current, level });
     setActiveView('play');
   }, []);
@@ -57,9 +79,33 @@ export function App() {
     setPlaytest(null);
   }, []);
 
+  const handleLaunchAsyncLevel = useCallback((launch: AsyncAttemptLaunch) => {
+    asyncCounterRef.current += 1;
+    setPlaytest(null);
+    setAsyncAttempt({ ...launch, id: asyncCounterRef.current });
+    setActiveView('play');
+  }, []);
+
+  const handleExitAsyncAttempt = useCallback(() => {
+    setAsyncAttempt(null);
+    setActiveView('hub');
+  }, []);
+
+  const handleClearAsyncAttempt = useCallback(() => {
+    setAsyncAttempt(null);
+  }, []);
+
   const handlePlaytestSolved = useCallback(
     (_level: LevelDefinition, replay: ReplayPayload) => {
       setVerificationReplay(replay);
+    },
+    [],
+  );
+
+  const handleConnectionUpdated = useCallback(
+    (nextHealth: HealthResponse | null, nextProfile: PublicProfile | null) => {
+      setApiHealth(nextHealth);
+      setApiProfile(nextProfile);
     },
     [],
   );
@@ -71,7 +117,7 @@ export function App() {
       const entry: ReplayEntry = {
         id,
         label,
-        description: `Recorded locally for ${level.title}.`,
+        description: `Loaded replay for ${level.title}.`,
         level,
         replay,
       };
@@ -83,8 +129,12 @@ export function App() {
   );
 
   const extraLevels = useMemo(
-    () => [editorDoc.level, ...(playtest ? [playtest.level] : [])],
-    [editorDoc.level, playtest],
+    () => [
+      editorDoc.level,
+      ...(playtest ? [playtest.level] : []),
+      ...(asyncAttempt ? [asyncAttempt.definition] : []),
+    ],
+    [editorDoc.level, playtest, asyncAttempt],
   );
 
   return (
@@ -130,6 +180,15 @@ export function App() {
           >
             Replays
           </button>
+          <button
+            type="button"
+            className={`nav-tab ${activeView === 'hub' ? 'nav-tab-active' : ''}`}
+            data-testid="nav-hub"
+            aria-current={activeView === 'hub' ? 'page' : undefined}
+            onClick={() => setActiveView('hub')}
+          >
+            Hub
+          </button>
         </nav>
       </header>
 
@@ -137,8 +196,12 @@ export function App() {
         {activeView === 'play' ? (
           <PlayView
             playtest={playtest}
+            asyncAttempt={asyncAttempt}
+            apiClient={apiClient}
             onExitPlaytest={handleExitPlaytest}
             onClearPlaytest={handleClearPlaytest}
+            onExitAsyncAttempt={handleExitAsyncAttempt}
+            onClearAsyncAttempt={handleClearAsyncAttempt}
             onPlaytestSolved={handlePlaytestSolved}
             onOpenReplay={handleOpenReplay}
           />
@@ -150,13 +213,27 @@ export function App() {
             onClearVerificationReplay={() => setVerificationReplay(null)}
             onLaunchPlaytest={handleLaunchPlaytest}
             onOpenReplay={handleOpenReplay}
+            apiClient={apiClient}
           />
-        ) : (
+        ) : activeView === 'replay' ? (
           <ReplayView
             recordedReplays={recordedReplays}
             activeReplayId={activeReplayId}
             onSelectReplayId={setActiveReplayId}
             extraLevels={extraLevels}
+          />
+        ) : (
+          <HubView
+            apiBaseUrl={apiBaseUrl}
+            apiToken={apiToken}
+            apiClient={apiClient}
+            health={apiHealth}
+            profile={apiProfile}
+            onApiBaseUrlChange={setApiBaseUrl}
+            onApiTokenChange={setApiToken}
+            onConnectionUpdated={handleConnectionUpdated}
+            onLaunchAsyncLevel={handleLaunchAsyncLevel}
+            onOpenReplay={handleOpenReplay}
           />
         )}
       </main>

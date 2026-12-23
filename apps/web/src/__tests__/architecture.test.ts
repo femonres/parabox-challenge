@@ -33,6 +33,8 @@ describe('Architectural separation — React vs Phaser 3 (ADR-0005)', () => {
       { label: 'validateLevel', regex: /\bvalidateLevel\b/ },
       { label: 'verifyReplay', regex: /\bverifyReplay\b/ },
       { label: '@parabox/level-editor import', regex: /@parabox\/level-editor/ },
+      { label: 'fetch() network call', regex: /\bfetch\s*\(/ },
+      { label: 'paraboxApiClient import', regex: /paraboxApiClient/ },
     ];
 
     for (const filePath of phaserFiles) {
