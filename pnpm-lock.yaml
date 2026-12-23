@@ -18,6 +18,12 @@ importers:
         specifier: ^3.1.0
         version: 3.2.7(@types/node@22.20.8)
 
+  packages/game-engine:
+    dependencies:
+      '@parabox/shared':
+        specifier: workspace:*
+        version: link:../shared
+
   packages/shared:
     dependencies:
       zod:
