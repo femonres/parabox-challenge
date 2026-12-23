@@ -6,7 +6,8 @@
     "baseUrl": ".",
     "paths": {
       "@parabox/shared": ["./packages/shared/dist/index.d.ts"],
-      "@parabox/game-engine": ["./packages/game-engine/dist/index.d.ts"]
+      "@parabox/game-engine": ["./packages/game-engine/dist/index.d.ts"],
+      "@parabox/level-editor": ["./packages/level-editor/dist/index.d.ts"]
     }
   },
   "include": ["tests/unit/**/*.ts", "tests/integration/**/*.ts"]

@@ -8,6 +8,9 @@ export default defineConfig({
       '@parabox/game-engine': fileURLToPath(
         new URL('./packages/game-engine/dist/index.js', import.meta.url),
       ),
+      '@parabox/level-editor': fileURLToPath(
+        new URL('./packages/level-editor/dist/index.js', import.meta.url),
+      ),
     },
   },
   test: {
