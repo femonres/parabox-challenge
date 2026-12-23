@@ -10,5 +10,10 @@
       "@parabox/level-editor": ["./packages/level-editor/dist/index.d.ts"]
     }
   },
-  "include": ["tests/unit/**/*.ts", "tests/integration/**/*.ts"]
+  "include": [
+    "playwright.config.ts",
+    "tests/unit/**/*.ts",
+    "tests/integration/**/*.ts",
+    "tests/e2e/**/*.ts"
+  ]
 }
