@@ -40,7 +40,7 @@ erDiagram
 | `levels` | Metadatos del nivel (`author_id`, `title`, `visibility`, `category`, `solvability_status`, `competitive_enabled`, `published_version_id`) | Visibilidad: `private`, `friends`, `public`; categoría y resolubilidad según `GR-09` (`official`, `community`, `competitive`; `unverified`, `author_tested`, `verified`) |
 | `level_versions` | Snapshot inmutable del JSON del nivel, `schema_version` y `default_time_limit_ms` | Garantiza que los rankings apunten a una geometría exacta (`API-05`) y provee el tiempo límite dinámico por nivel (`MP-04`) |
 | `level_attempts` | Registro de tentativa autoritativa (`user_id`, `level_version_id`, `mode`, `started_at`, `completed_at`, `status`) | Timestamps generados exclusivamente por servidor para calcular `duration_ms` (`GR-10`) y acotar el costo acumulado de la tentativa (`GR-08`) |
-| `solutions` | Soluciones verificadas (`attempt_id`, `user_id`, `level_version_id`, `move_count`, `duration_ms`, `engine_rules_version`, `replay_format_version`, `final_state_hash`, `replay_payload`) | Validación de hash final y replay en servidor (`GR-12`); `duration_ms` derivado de `level_attempts` (`GR-10`) |
+| `solutions` | Soluciones verificadas (`attempt_id`, `user_id`, `level_version_id`, `move_count`, `duration_ms`, `engine_rules_version`, `replay_format_version`, `final_state_hash`, `replay_payload BYTEA`, `replay_compression`, `replay_uncompressed_bytes`) | Validación de hash final y replay en servidor (`GR-12`); `replay_payload` almacenado como `BYTEA` comprimido `gzip`/`zstd` (`DB-01`); `duration_ms` derivado de `level_attempts` (`GR-10`) |
 | `daily_challenges` | Reto diario (`challenge_date` único, `level_version_id`) | Solo niveles con resolución validada (`GR-09`) |
 | `private_challenges` | Reto entre amigos (`creator_id`, `level_version_id`, `expires_at`, `invite_code`) | Acceso restringido a participantes |
 | `private_challenge_participants` | Participación y mejor `solution_id` en un reto privado | FK a `solutions` |
@@ -66,7 +66,7 @@ erDiagram
 
 ## 5. Cuestiones Técnicas (`DB-01` a `DB-06`)
 
-- **[DB-01] (Parcialmente acotado por `GR-12` — Pendiente)** Límite de tamaño y formato de almacenamiento de `replay_payload` (`JSONB` directo vs. `BYTEA` comprimido). Dado que `GR-12` exige almacenar `stepHashes` por movimiento válido y `checkpoints` cada 25 movimientos válidos, conviene definir techo de tamaño y compresión junto con `AR-03`.
+- **[DB-01] (Resuelto — alineado con `AR-03` y `GR-12`)** Almacenamiento de `replay_payload` como **`BYTEA` comprimido con `gzip` o `zstd`** (columna `replay_compression` en `'gzip' | 'zstd'` + `replay_uncompressed_bytes`), con límite máximo de **`512 KB` comprimido** y **`2 MB` descomprimido** (protegiendo BD y memoria ante replays largos con `stepHashes` y checkpoints cada 25 movimientos).
 - **[DB-02] (Parcialmente acotado por `GR-08`/`GR-10` — Pendiente)** Con la introducción de `level_attempts` para trazabilidad de tentativas y timestamps de servidor, queda pendiente definir si `solutions` conserva una sola mejor marca por `(user_id, level_version_id)` o el historial completo de soluciones verificadas.
 - **[DB-03] (Pendiente)** Política de borrado de niveles publicados con soluciones asociadas (soft-delete vs. archivado).
 - **[DB-04] (Parcialmente acotado por `GR-10` — Pendiente)** Estrategia de rankings globales (consulta indexada directa con `RANK()` vs. vista materializada) sobre el orden `(move_count ASC, duration_ms ASC)` con empate compartido.

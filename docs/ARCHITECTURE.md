@@ -73,7 +73,7 @@ flowchart TD
 ## 6. Cuestiones Técnicas (`AR-01` a `AR-05`)
 
 - **[AR-01] (Resuelto — equivalente a `API-01`)** Framework HTTP en `apps/api`: **Hono** sobre Node.js (`@hono/node-server`).
-- **[AR-02] (Pendiente — antes de Fase 1)** Orquestador de tareas del monorepo (`pnpm -r` nativo vs. Turborepo).
-- **[AR-03] (Parcialmente acotado por `GR-12` — Pendiente — antes de Fase 1/2)** Política de empaquetado/compresión de replays largos en BD y transporte (`DB-01`), considerando que `GR-12` exige almacenar `stepHashes` por movimiento válido y `checkpoints` cada 25 movimientos válidos.
-- **[AR-04] (Pendiente — diferida)** Estrategia de hosting y despliegue (fuera de Fase 0/M1).
+- **[AR-02] (Resuelto)** Orquestador de tareas del monorepo: **`pnpm` nativo (`pnpm -r`)** sin herramientas adicionales.
+- **[AR-03] (Resuelto — alineado con `DB-01` y `GR-12`)** Empaquetado/compresión de replays: almacenamiento en PostgreSQL como **`BYTEA` comprimido con `gzip` o `zstd`** (metadato explícito de códec `'gzip' | 'zstd'`), tope comprimido de **`512 KB`**, tope de JSON lógico descomprimido de **`2 MB`** (`maxInputs = 20_000` por defecto), y soporte HTTP estándar de `Content-Encoding: gzip` / `zstd` validando siempre el objeto `ReplayPayload` descomprimido con Zod.
+- **[AR-04] (Pendiente — diferida)** Estrategia de hosting y despliegue (fuera de Fase 0/1).
 - **[AR-05] (Parcialmente acotado por `GR-09` — Pendiente — antes de Fase 3)** Asignación formal de propiedad de `packages/level-editor` antes de iniciar la Fase 3 (`frontend-developer` vs. `game-engine-developer`), contemplando las 7 validaciones de publicación y límites configurables confirmados en `GR-09`.

@@ -541,9 +541,9 @@ MoveContext:
 
 > **Invariante de `stateHash` en `undo` y `reset`:** Dado que `stateHash` incluye `moveCount` y `undoCount` (§7.2) y que por `GR-08` un `undo` conserva `moveCount` e incrementa `undoCount += 1` (y un `reset` competitivo preserva ambos contadores), **tanto `undo` como `reset` recomputan obligatoriamente `stateHash = computeStateHash(nextState)`** tras actualizar el tablero y los contadores. Nunca se reutiliza un hash previo guardado en `UndoDelta`.
 
-### 6.2 Propuesta Concreta de Compactación en Memoria — `[GE-02]`
+### 6.2 Compactación en Memoria — `[GE-02]` (**Aprobado**)
 
-> **Estado:** Propuesto en `M1-B` (pendiente de aprobación final del `tech-lead`). La política funcional de `GR-08` ya está confirmada.
+> **Estado:** **Aprobado.** La política funcional de `GR-08` y la estrategia de compactación en memoria quedan congeladas para Fase 1/2.
 
 El objetivo es soportar sesiones de `undo` ilimitado en modo `normal` (miles de movimientos) y 8 sesiones simultáneas en `apps/multiplayer` con costo **`O(1)` en tiempo por `step()`** y consumo mínimo de memoria:
 
@@ -565,9 +565,9 @@ El objetivo es soportar sesiones de `undo` ilimitado en modo `normal` (miles de 
 
 ## 7. Hash Canónico Lógico y Replays (`GR-12`, `GE-01`)
 
-### 7.1 Propuesta de Algoritmo de Hash Canónico — `[GE-01]`
+### 7.1 Algoritmo de Hash Canónico — `[GE-01]` (**Aprobado**)
 
-> **Estado:** Propuesto en `M1-B` (pendiente de aprobación final del `tech-lead`).
+> **Estado:** **Aprobado.** Congelado como estándar canónico para Fase 1/2 (`packages/shared` y `packages/game-engine`).
 
 **Decisión propuesta:** **SHA-256 síncrono en TypeScript puro (estándar FIPS 180-4)** con codificación UTF-8 propia (~15 líneas, sin depender siquiera de `TextEncoder` global si se desea pureza total), operando sobre `Uint8Array` / `Uint32Array` y operaciones bit a bit de 32 bits (`>>> 0`), con salida hexadecimal en minúsculas de 64 caracteres (`^[0-9a-f]{64}$`).
 
@@ -692,9 +692,10 @@ export interface ReplayPayload {
 - En modo **`competitive`**, `reset` nunca reinicia `moveCount` (`GR-08`), de modo que `stepHashes.length === validMoveSeq === moveCount` en todo instante.
 - En modo **`normal`**, `reset` reinicia `moveCount` visual a `0`, mientras que `validMoveSeq` sigue contando los movimientos `move` válidos de toda la secuencia `inputs` (`stepHashes.length === validMoveSeq`) y los checkpoints se toman en `validMoveSeq % 25 === 0`. De este modo se conserva la trazabilidad integral de divergencias antes y después de cualquier `reset`.
 
-**Referencia de tamaño para `AR-03` / `DB-01` (pendiente fuera de `M1-B`):**
+**Almacenamiento y límites de tamaño (`AR-03` / `DB-01` — Resuelto):**
 - Cada movimiento válido añade `~65 bytes` de `stepHash` + `~25 bytes` de `input` JSON (`~90 bytes/mov` sin comprimir).
-- Un replay de `100` movimientos con 4 checkpoints pesa `~10–14 KB` (JSON crudo); `1.000` movimientos con 40 checkpoints pesa `~100–160 KB` dependiendo del número de entidades (altamente comprimible con gzip/brotli si `DB-01` opta por almacenamiento comprimido).
+- Un replay de `100` movimientos con 4 checkpoints pesa `~10–14 KB` (JSON crudo); `1.000` movimientos con 40 checkpoints pesa `~100–160 KB`.
+- En persistencia (`supabase/`) se almacena como **`BYTEA` comprimido con `gzip` o `zstd`** (tope comprimido `512 KB`; tope JSON lógico descomprimido `2 MB` y `maxInputs = 20_000` por defecto en `verifyReplay`).
 
 ### 7.4 Algoritmo de Verificación `verifyReplay(level, replay, options?)`
 
@@ -782,9 +783,9 @@ export type ReplayVerificationResult =
 
 ## 8. Contrato de Eventos (`GE-03`) y Mini-Tableros (`MP-02`)
 
-### 8.1 Esquema Exacto de `EngineEvent[]` — `[GE-03]`
+### 8.1 Esquema Exacto de `EngineEvent[]` — `[GE-03]` (**Aprobado**)
 
-> **Estado:** Propuesto en `M1-B` (pendiente de aprobación final del `tech-lead`).
+> **Estado:** **Aprobado.** Congelado en `packages/shared` para `apps/web` (Phaser 3) y `apps/multiplayer` (Colyseus).
 
 Todos los eventos son objetos planos inmutables y serializables en JSON, sin píxeles, nombres de sprite, duraciones de tween ni estado de cámara. `eventIndex` crece de `0` en orden causal dentro del `step`, y `stepDepth` (`0` = acción iniciada directamente por `Player`, `1..N` = consecuencias encadenadas) permite a Phaser 3 coreografiar cadenas trans-espaciales respetando que la lógica ya se resolvió atómicamente (`GR-03`, `GR-04`).
 
@@ -945,9 +946,9 @@ export interface MiniBoardPatch {
 
 ## 9. Acotación de Ejecución (`GE-04`) y Validador de Niveles (`GR-09`)
 
-### 9.1 Límites Configurables y Propuesta para `maxResolutionStepsPerMove` — `[GE-04]`
+### 9.1 Límites Configurables y `maxResolutionStepsPerMove` — `[GE-04]` (**Aprobado**)
 
-> **Estado:** Propuesto en `M1-B` (pendiente de aprobación final del `tech-lead`).
+> **Estado:** **Aprobado.** Congelado en `DEFAULT_ENGINE_LIMITS` dentro de `packages/shared`.
 
 | Parámetro (`EngineLimits`) | Valor por defecto | Origen / Justificación |
 | :--- | :---: | :--- |
@@ -1074,13 +1075,13 @@ Ambas notas de precisión han sido **confirmadas por el usuario**, cerrando el 1
 
 ---
 
-## 13. Cuestiones Técnicas (`GE-01` a `GE-06`)
+## 13. Cuestiones Técnicas (`GE-01` a `GE-06`) — **Todas Cerradas para MVP**
 
-| ID | Estado | Resumen de resolución / propuesta |
+| ID | Estado | Resumen de resolución |
 | :--- | :--- | :--- |
-| **`GE-01`** | **Propuesto en `M1-B`** *(aprobación final pendiente)* | **SHA-256 síncrono en TypeScript puro (FIPS 180-4)** con codificación UTF-8 interna pura y salida hex de 64 chars sobre serialización JSON canónica inyectiva con `staticDigest` precomputado (§7.1–7.2). |
-| **`GE-02`** | **Política resuelta (`GR-08`); compactación propuesta en `M1-B`** | Pila enlazada persistente `O(1)` de `UndoDelta` (solo entidades afectadas), *zero-copy* de `CompiledStaticLevel`, ventana acotada a `remainingUndos` en modo competitivo y checkpoints completos únicamente cada 25 movimientos en replays (§6.2). |
-| **`GE-03`** | **Propuesto en `M1-B`** *(aprobación final pendiente)* | Unión discriminada `EngineEvent[]` con `eventIndex` y `stepDepth` (`entity_moved`, `entered_box`, `exited_box`, `goal_state_changed`, `level_solved`, `undo_applied`, `reset_applied`, `action_rejected`) + proyecciones compactas `MiniBoardView` / `MiniBoardPatch` para `MP-02` (§8). |
-| **`GE-04`** | **Propuesto en `M1-B`** *(aprobación final pendiente)* | `maxResolutionStepsPerMove = 1024` configurable en `EngineLimits`, complementando detección de ciclos (`activePushKeys`, `activeEntryKeys`, `visitedSubStates`) y `maxContainmentDepth = 16` (§9.1). |
+| **`GE-01`** | **Resuelto / Aprobado** | **SHA-256 síncrono en TypeScript puro (FIPS 180-4)** con codificación UTF-8 interna pura y salida hex de 64 chars sobre serialización JSON canónica inyectiva con `staticDigest` precomputado (§7.1–7.2). |
+| **`GE-02`** | **Resuelto / Aprobado** | Política `GR-08` + pila enlazada persistente `O(1)` de `UndoDelta` (sin `prevStateHash`, recomputando hash en `undo`/`reset`), *zero-copy* de `CompiledStaticLevel`, ventana acotada a `remainingUndos` en modo competitivo y checkpoints completos únicamente cada 25 movimientos en replays (§6.2). |
+| **`GE-03`** | **Resuelto / Aprobado** | Unión discriminada `EngineEvent[]` con `eventIndex` y `stepDepth` (`entity_moved`, `entered_box`, `exited_box`, `goal_state_changed`, `level_solved`, `undo_applied`, `reset_applied`, `action_rejected`) + proyecciones compactas `MiniBoardView` / `MiniBoardPatch` para `MP-02` (§8). |
+| **`GE-04`** | **Resuelto / Aprobado** | `maxResolutionStepsPerMove = 1024` configurable en `EngineLimits`, complementando detección de ciclos (`activePushKeys`, `activeEntryKeys`, `visitedSubStates`) y `maxContainmentDepth = 16` (§9.1). |
 | **`GE-05`** | **Resuelto** *(coordinado con `API-05`)* | Versionado tripartito definido en [API_CONTRACTS.md](./API_CONTRACTS.md): `levelSchemaVersion` entero incremental + *upcasters* sobre `level_versions` inmutables, `engineRulesVersion` SemVer (`MAJOR.MINOR.PATCH`, inicial `"1.0.0"`) y `replayFormatVersion` entero incremental (inicial `1`). |
 | **`GE-06`** | **Fuera de MVP** | Soporte opcional de *hints* o detección automática de *deadlock* — diferido fuera de MVP salvo confirmación futura. |

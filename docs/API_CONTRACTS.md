@@ -20,7 +20,7 @@
   - Envío y verificación de soluciones (`POST /levels/:id/solutions`, carga CPU por `verifyReplay`): `10 req/min` por usuario y `20 req/min` por IP.
   - Creación/edición de niveles (`POST`/`PATCH /levels`): `15 req/min` por usuario; publicación (`POST /levels/:id/publish`): `5 req/min` por usuario.
   - Social, retos y salas (`friends/requests`, `challenges/private`, `multiplayer/rooms`): `20 req/min` por usuario (`join` por código de invitación: `10 req/min` por usuario/IP para mitigar fuerza bruta).
-  - Límites de body JSON: `16 KB` por defecto en endpoints estándar, `256 KB` en definición de niveles y tope dedicado para `replayPayload` (a fijar con `DB-01`/`AR-03`).
+  - Límites de body JSON: `16 KB` por defecto en endpoints estándar, `256 KB` en definición de niveles y para `replayPayload` un máximo de **`2 MB` descomprimido** (`512 KB` comprimido con `Content-Encoding: gzip` o `zstd`, `AR-03`/`DB-01`).
 - **Política de versionado coordinado (`API-05` / `GE-05`):**
   - **API HTTP:** prefijo mayor `/api/v1` (solo sube a `/api/v2` ante cambios *breaking*; adiciones compatibles permanecen en `v1`).
   - **Esquema de niveles (`levelSchemaVersion`):** entero incremental (`1, 2, ...`). Cada registro en `level_versions` es inmutable; cambios aditivos/estructurales compatibles se leen mediante *upcasters* encadenados (`migrateLevel`) en `packages/shared`/`packages/game-engine`, mientras que cambios que alteren geometría o solución generan una nueva `level_version` inmutable con ranking independiente.
@@ -111,5 +111,5 @@ Todo replay enviado para verificación competitiva o consultado para reproducci�
 - **[API-01] (Resuelto — equivalente a `AR-01`)** Framework HTTP para `apps/api`: **Hono** sobre Node.js con validación Zod de `packages/shared`.
 - **[API-02] (Resuelto)** Paginación por **cursor opaco (keyset)** en todos los listados y rankings (Sección 1).
 - **[API-03] (Resuelto)** Configuración de **rate limiting multicapa** por `userId`/IP, límites de tamaño de body y control de frecuencia WebSocket en Colyseus (Secciones 1 y 3).
-- **[API-04] (Resuelto en estructura lógica — `GR-12`)** Estructura de `ReplayPayload` cerrada en la Sección 2 (`replayFormatVersion`, `levelId`, `engineRulesVersion`, `initialStateHash`, `inputs`, `stepHashes`, `checkpoints` cada 25 movimientos válidos, `finalResult`, `moveCount`, `executionTimeMs`). Solo resta ligar el algoritmo exacto de hash (`GE-01`, en `M1-B`) y el empaquetado/compresión opcional en transporte y BD (`AR-03` / `DB-01`).
+- **[API-04] (Resuelto — `GR-12`, `GE-01`, `AR-03`/`DB-01`)** Contrato de `ReplayPayload` congelado en `packages/shared` (SHA-256 hex de 64 chars, `stepHashes`, checkpoints cada 25 movimientos válidos, `VerifyReplayOptions.expectedModeConfig`) con soporte de transporte/almacenamiento comprimido `gzip`/`zstd` (`512 KB` comprimido / `2 MB` descomprimido).
 - **[API-05] (Resuelto — coordinado con `GE-05`)** Política de versionado coordinado definida en la Sección 1 (`/api/v1`, `levelSchemaVersion` con *upcasters* + `level_versions` inmutables, `engineRulesVersion` SemVer y `replayFormatVersion`).
