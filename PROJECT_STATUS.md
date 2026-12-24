@@ -1,7 +1,7 @@
 # PROJECT_STATUS.md — Estado del Proyecto Parabox Challenge
 
 **Última actualización:** 2026-12-23
-**Fase actual:** **Fase 4 — Completada y Verificada** (`@parabox/api` Hono 5 + Hub Asíncrono/Social en `@parabox/web` + integración dual `InMemory`/`PostgreSQL 16` + `55/55` E2E Playwright); **Fase 5 (`apps/multiplayer` Colyseus) pendiente de cerrar decisiones `MP-04..MP-07`**
+**Fase actual:** **Fase 4 — Completada y Verificada** (`@parabox/api` Hono 5 + Hub Asíncrono/Social en `@parabox/web` + integración dual `InMemory`/`PostgreSQL 16` + `55/55` E2E Playwright); **Fase 5 (`apps/multiplayer` Colyseus) lista sin bloqueos abiertos** (en espera de pruebas locales del usuario y autorización)
 **Rama activa:** `develop`
 
 ---
@@ -11,7 +11,7 @@
 | Módulo / Área | Estado | Responsable | Notas |
 | :--- | :--- | :--- | :--- |
 | Gobernanza, 7 agentes, 7 reglas, 10 skills y guardrails | Completado y auditado | `tech-lead` | Incluye `.agents/rules/agent-file-ownership.md` y `.env.example` |
-| Documentación de arquitectura, reglas, contratos y ADRs | Completado (v11 — Fase 4 cerrada) | `tech-lead` | `ADR-0001`..`ADR-0006` aceptados; `GR-01..GR-12` (+7 fronteras), `GE-01..GE-06`, `PV-01..03`, `API-01..05`, `AR-01..03`, `AR-05`, `DB-01..DB-06`, `MP-01..03` y timeout `MP-04` cerrados |
+| Documentación de arquitectura, reglas, contratos y ADRs | Completado (v12 — Decisiones Fase 5 cerradas) | `tech-lead` | `ADR-0001`..`ADR-0006` aceptados; `GR-01..GR-12` (+7 fronteras), `GE-01..GE-06`, `PV-01..03`, `API-01..05`, `AR-01..03`, `AR-05`, `DB-01..DB-06` y `MP-01..MP-07` cerrados |
 | Raíz del monorepo (`pnpm-workspace.yaml`, `package.json`, `tsconfig.base.json`, `tsconfig.tests.json`, `vitest.config.ts`, `playwright.config.ts`) | **Completado y verificado** | `tech-lead` | `pnpm -r` nativo (`AR-02`), alias hacia `dist/` de `@parabox/{shared,game-engine,level-editor,api}` y configuración Playwright de 5 proyectos |
 | `packages/shared` (`@parabox/shared`, contratos Zod v4) | **Completado y congelado** | `tech-lead` | Contratos de motor, replay, multijugador y DTOs HTTP completos de Fase 4; 5 suites / 22 pruebas en verde |
 | `packages/game-engine` (`@parabox/game-engine`, motor puro) | **Completado e integrado en `develop`** | `game-engine-developer` | 17 módulos puros (`types: []`), 0 deps prohibidas, `typecheck` + `build` + 3 suites internas / 55 pruebas en verde |
@@ -22,7 +22,7 @@
 | `tests/integration/api/` (QA contrato, anti-cheat y dual PG16) | **Completado y verificado en Memoria y PG16** | `qa-engineer` | 3 suites (`async-flow-anticheat`, `social-daily-leaderboards`, `security-ratelimit-compression`): `11/11` por defecto (`InMemory`) y **`18/18` (1.18s)** en ejecución dual contra contenedor real Docker `postgres:16-alpine` con migraciones y `seed.sql` |
 | `tests/e2e/` (QA Playwright multi-navegador responsive) | **Completado y verificado** | `qa-engineer` | 4 suites (`play`, `editor`, `replay`, `hub`) en `chromium`, `firefox`, `webkit`, `mobile-chrome` y `mobile-safari`: **`55/55` en verde (56.5s)**, 0 errores de consola/pageerror y 0 overflow horizontal |
 | `supabase/` (esquema PostgreSQL 16 + RLS + Vista Materializada + Seeds) | **Completado y verificado en PG16 local** | `database-engineer` | 2 migraciones *forward-only* (11 tablas, 28 políticas RLS, `mv_global_leaderboard` bloqueado a API `0016`, funciones `DB-01..DB-06`), `seed.sql` idempotente y `rls_verification.sql` 100% en verde |
-| `apps/multiplayer` (Colyseus) | **Preparado para Fase 5** | `multiplayer-engineer` | Pendiente cerrar `MP-04` (`graceSeconds`), `MP-05`, `MP-06`, `MP-07`, semántica de `progressBps` y opcionalmente columna `is_private` en `multiplayer_matches` |
+| `apps/multiplayer` (Colyseus) | **Preparado para Fase 5 (sin bloqueos)** | `multiplayer-engineer` | `MP-01..MP-07` confirmados (`graceSeconds = 30`, sin espectador en MVP, revancha en misma sala, nivel elegido por host / aleatorio verificado, partida nula en `competitive_moves` si nadie resuelve, y migración `is_private` en Fase 5.0) |
 
 ---
 
@@ -39,18 +39,12 @@
 
 ## 3. Decisiones Pendientes por Fase
 
-1. **Antes de Fase 5 (`apps/multiplayer` — Colyseus):**
-   - **`MP-04` (`graceSeconds`):** ventana de reconexión tras desconexión temporal durante `playing` (propuesta recomendada: **`30 s`**).
-   - **`MP-05`:** soporte de modo espectador en MVP (propuesta recomendada: diferir espectador a Post-MVP o permitir solo lectura sin ocupar cupo de los 8 jugadores).
-   - **`MP-06`:** flujo de revancha (*rematch*) en misma sala vs. nueva sala (propuesta recomendada: *rematch* en la misma sala reiniciando a fase `waiting`/`ready` con opción de cambiar nivel, o nueva sala si el host sale).
-   - **`MP-07`:** selección de nivel en sala (propuesta recomendada: elegido por el host entre niveles `verified` o botón "Aleatorio del pool verificado").
-   - **`progressBps` (`GR-11` Modalidad B `competitive_moves`):** confirmar si el desempate por progreso mide el **progreso actual al expirar el tiempo** o el **pico máximo alcanzado** durante la partida.
-   - *(Opcional esquema BD)* Añadir migración *forward-only* con `is_private BOOLEAN NOT NULL DEFAULT false` en `public.multiplayer_matches` para persistir visibilidad de salas en BD (detectado durante Fase 4A).
+1. **Antes de Fase 5 (`apps/multiplayer` — Colyseus):** **Todas cerradas** (`MP-04 = 30s`, `MP-05 = Post-MVP`, `MP-06 = revancha en misma sala`, `MP-07 = elegido por host o aleatorio del pool verificado`, `GR-11 competitive_moves = partida nula si nadie resuelve`, migración `multiplayer_matches.is_private` aprobada para Fase 5.0).
 2. **Diferido (Post-MVP / despliegue):** `AR-04` (hosting y despliegue).
 
 ---
 
 ## 4. Próximos pasos recomendados
 
-1. Confirmar las decisiones pendientes de Fase 5 (`MP-04 graceSeconds`, `MP-05`, `MP-06`, `MP-07`, `progressBps` y columna `is_private`).
-2. Autorizar el inicio de la **Fase 5 (`apps/multiplayer` con Colyseus + salas autoritativas en tiempo real + mini-tableros en vivo `MP-02` en `apps/web` + pruebas multi-cliente y E2E)**.
+1. Validación local interactiva por el usuario de la aplicación actual (`apps/web` + `apps/api` en memoria o con PostgreSQL 16 local).
+2. Al recibir autorización, iniciar **Fase 5** (Fase 5.0 migración `is_private` + ajuste `allowProgressTiebreak: false` en contratos + `ADR-0007`, Fase 5A `apps/multiplayer` Colyseus, Fase 5B salas y mini-tableros en vivo `MP-02` en `apps/web`, Fase 5C QA multi-cliente y E2E).

@@ -271,7 +271,7 @@ Se soportan dos modalidades independientes:
 
 - Los jugadores reciben exactamente el mismo nivel con un tiempo límite establecido.
 - Gana quien resuelva con menos movimientos.
-- Si nadie resuelve al expirar el tiempo, gana quien haya alcanzado el mayor progreso (cuando la regla de la modalidad habilite desempate por progreso).
+- Si nadie resuelve al expirar el tiempo, **la partida se declara nula** (sin ganador; el progreso `progressBps` se muestra como telemetría en vivo pero no otorga victoria sin resolución).
 - En igualdad de movimientos, desempata el menor tiempo de resolución.
 - Si persiste la igualdad, se declara empate compartido.
 
