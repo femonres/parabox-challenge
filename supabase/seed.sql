@@ -2,9 +2,11 @@
 -- Seed:    supabase/seed.sql
 -- Project: Parabox Challenge (Local development & deterministic testing only)
 -- Notes:   100% idempotent, fixed fictional UUIDs, zero real credentials/PII.
---          All seeded LevelDefinition JSONB documents pass LevelDefinitionSchema
---          + validateLevel(), and all seeded replays are genuine gzip-compressed
---          outputs verified by @parabox/game-engine verifyReplay().
+--          All seeded LevelDefinition JSONB documents (levelSchemaVersion: 2)
+--          pass LevelDefinitionSchema + validateLevel(), and all seeded replays
+--          (engineRulesVersion: '2.0.0') are genuine gzip-compressed outputs
+--          verified by @parabox/game-engine verifyReplay() with bit-for-bit
+--          parity against apps/api/src/seedFixtures.ts.
 -- ============================================================================
 
 -- ----------------------------------------------------------------------------
@@ -148,10 +150,10 @@ VALUES
     '66666666-6666-4666-8666-666666666601',
     '55555555-5555-4555-8555-555555555501',
     1,
-    1,
+    2,
     $json${
       "levelId": "55555555-5555-4555-8555-555555555501",
-      "levelSchemaVersion": 1,
+      "levelSchemaVersion": 2,
       "title": "Intro Recursive Push",
       "category": "official",
       "solvabilityStatus": "verified",
@@ -162,6 +164,7 @@ VALUES
           "spaceId": "root",
           "width": 5,
           "height": 5,
+          "themeColor": "slate",
           "walls": [
             {"x": 0, "y": 0}, {"x": 1, "y": 0}, {"x": 2, "y": 0}, {"x": 3, "y": 0}, {"x": 4, "y": 0},
             {"x": 0, "y": 4}, {"x": 1, "y": 4}, {"x": 2, "y": 4}, {"x": 3, "y": 4}, {"x": 4, "y": 4},
@@ -176,6 +179,7 @@ VALUES
           "spaceId": "inner_a",
           "width": 3,
           "height": 3,
+          "themeColor": "cyan",
           "walls": [
             {"x": 0, "y": 0}, {"x": 1, "y": 0}, {"x": 2, "y": 0},
             {"x": 0, "y": 2}, {"x": 1, "y": 2}, {"x": 2, "y": 2}
@@ -196,7 +200,6 @@ VALUES
           "position": {"x": 3, "y": 2},
           "instanceId": "inst_inner_a_1",
           "targetSpaceId": "inner_a",
-          "openings": {"UP": false, "DOWN": false, "LEFT": true, "RIGHT": false},
           "color": null
         }
       ]
@@ -209,10 +212,10 @@ VALUES
     '66666666-6666-4666-8666-666666666602',
     '55555555-5555-4555-8555-555555555502',
     1,
-    1,
+    2,
     $json${
       "levelId": "55555555-5555-4555-8555-555555555502",
-      "levelSchemaVersion": 1,
+      "levelSchemaVersion": 2,
       "title": "Twin Containers",
       "category": "competitive",
       "solvabilityStatus": "verified",
@@ -223,11 +226,13 @@ VALUES
           "spaceId": "root",
           "width": 5,
           "height": 5,
+          "themeColor": "slate",
           "walls": [
             {"x": 0, "y": 0}, {"x": 4, "y": 0}, {"x": 0, "y": 4}, {"x": 4, "y": 4}
           ],
           "goals": [
-            {"goalId": "g_blue_root", "position": {"x": 3, "y": 3}, "kind": "colored", "requiredColor": "blue", "required": true}
+            {"goalId": "g_blue_root", "position": {"x": 3, "y": 3}, "kind": "colored", "requiredColor": "blue", "required": true},
+            {"goalId": "g_player_root", "position": {"x": 1, "y": 3}, "kind": "player", "requiredColor": null, "required": true}
           ],
           "specialTiles": []
         },
@@ -235,7 +240,12 @@ VALUES
           "spaceId": "vault_blue",
           "width": 3,
           "height": 3,
-          "walls": [],
+          "themeColor": "blue",
+          "walls": [
+            {"x": 0, "y": 0}, {"x": 1, "y": 0}, {"x": 2, "y": 0},
+            {"x": 2, "y": 1},
+            {"x": 0, "y": 2}, {"x": 1, "y": 2}, {"x": 2, "y": 2}
+          ],
           "goals": [
             {"goalId": "g_box_vault", "position": {"x": 1, "y": 1}, "kind": "box", "requiredColor": null, "required": true}
           ],
@@ -252,7 +262,6 @@ VALUES
           "position": {"x": 3, "y": 1},
           "instanceId": "inst_vault_1",
           "targetSpaceId": "vault_blue",
-          "openings": {"UP": false, "DOWN": false, "LEFT": true, "RIGHT": false},
           "color": "blue"
         },
         {"entityId": "box_inner", "kind": "solid_box", "spaceId": "vault_blue", "position": {"x": 0, "y": 1}}
@@ -266,10 +275,10 @@ VALUES
     '66666666-6666-4666-8666-666666666603',
     '55555555-5555-4555-8555-555555555503',
     1,
-    1,
+    2,
     $json${
       "levelId": "55555555-5555-4555-8555-555555555503",
-      "levelSchemaVersion": 1,
+      "levelSchemaVersion": 2,
       "title": "Friends Sandbox Draft",
       "category": "community",
       "solvabilityStatus": "unverified",
@@ -280,9 +289,11 @@ VALUES
           "spaceId": "root",
           "width": 5,
           "height": 5,
+          "themeColor": "slate",
           "walls": [{"x": 2, "y": 0}, {"x": 2, "y": 4}],
           "goals": [
-            {"goalId": "g_box_1", "position": {"x": 3, "y": 2}, "kind": "box", "requiredColor": null, "required": true}
+            {"goalId": "g_box_1", "position": {"x": 3, "y": 2}, "kind": "box", "requiredColor": null, "required": true},
+            {"goalId": "g_player_1", "position": {"x": 2, "y": 2}, "kind": "player", "requiredColor": null, "required": true}
           ],
           "specialTiles": []
         }
@@ -300,10 +311,10 @@ VALUES
     '66666666-6666-4666-8666-666666666604',
     '55555555-5555-4555-8555-555555555504',
     1,
-    1,
+    2,
     $json${
       "levelId": "55555555-5555-4555-8555-555555555504",
-      "levelSchemaVersion": 1,
+      "levelSchemaVersion": 2,
       "title": "Legacy Vault Puzzle",
       "category": "official",
       "solvabilityStatus": "verified",
@@ -314,9 +325,11 @@ VALUES
           "spaceId": "root",
           "width": 5,
           "height": 5,
+          "themeColor": "slate",
           "walls": [{"x": 4, "y": 2}],
           "goals": [
-            {"goalId": "g_box_legacy", "position": {"x": 3, "y": 2}, "kind": "box", "requiredColor": null, "required": true}
+            {"goalId": "g_box_legacy", "position": {"x": 3, "y": 2}, "kind": "box", "requiredColor": null, "required": true},
+            {"goalId": "g_player_legacy", "position": {"x": 2, "y": 2}, "kind": "player", "requiredColor": null, "required": true}
           ],
           "specialTiles": []
         }
@@ -451,11 +464,11 @@ VALUES
     6,
     0,
     14500,
-    '1.0.0',
+    '2.0.0',
     1,
-    'f98036794a4dd951cbbe60b7efd1b26ffd173ff6351661d24cd465313962a6ee',
+    '4f1943051a5c64a15287c02b391a534824015d6feaa05c61d74a309c6c4777f0',
     decode(
-      '1f8b0800000000000203bd53cb8e1c370cfc179edb869e94d457238e0d2497b5934bb007f1e56d64a67b30ddb3b0b1d87f0f7a7636f63d4678288044912a49ac2738ebe9d0bfbd5fcec7befda9e7755a6618fd00077dd4c3478111f22dde5c21ed505fd397701e6e0db709d73ebcc59b2ba41dea6bfa12dffb3ef1831efb8fe7ebfc659af5ee72d0f5df32f8b7eead83018e8be8bb65b6e90b8c4fd70c46e0e578d26ddaa647dd29fdeb1fb32cef96cbbcc1e8ddf300d33c6d533f7cdafaa61ffafa00232497b8f91a957a76551b26df284a699d394b90444cd590b3ba409a4ae962ce5bad4e4bed2cb04f3d5db615c6bf9e60fb76da851c97ab0299cecadb8bf0bb8fbf7ef80ccfc3ffc1f9ed97f73f8d723fc0bae9697f2dddef08885682f729444d121a55d368ae2223b9cc989a318650b26a92884e842a79ee39d4e048146180a855583c21868831b115abdeb81161a288e8538f81824aeacea1d38c351609bea0b5de9961008d454942660d969d48a91eb3af3d1ac55242ccbef552d5bc3772bd4763ec05636f4ead4adf5550a899587b69185835b592a868ac595c6bdea7e6aa1ab71452266f09ad869ed1d8301027dc5538e6a668e202b7e658501b5121a59cad2826875e8a612d31664b584bf52db58044e8d1058301ac5517b1b4d49348cb9e89141d1535f114d04c7c896618b347f412124bc21c7d6c183aaac2fd00fca0fcf76999e6eb16de0f60d3dc0f77ba5e0edb6e8f75393caac0b89d2fba7f67df2e2b8cafe51bfd4753fc6751cfc375a36edec3012edf9de806d0afca977dcd3e4f47fd7d85d1a7ecdcf33f01493f328c040000',
+      '1f8b0800000000000013bd534d6fd4400cfd2f3e87ca9e19cf47ae8802125ccac705f5e08c3d346237596db215a8ea7f47d96e813b081f2cd97af63c8f9f1fe068879dfcb89e8f7b593fdb7119e7097aea6067f7b67babd0035fecc5d985cde5e7f0c990e05270e970ae8b177b71766173f9397cb2df751fea9dede5d7fbae039bbe8e93dd9c76b6fc4a83bbc22b840ef6b3dacb796ae357e81fce11f450e7fdc1d6711def6d83c8f74f93ce2fe7d3b4424ff8d8c1388deb28bb0fabacf646963be82171522e5abd12d758b2279492b18a702bd83470cccdbb589d271fa40c521d7161f4ce672909b6ae87d3ba40ffe501d61f878dc87e3e33d0f168757d227ef3f6f59b8ff0d8fd0fccbb57d7ff0c72dbc1b2da61fb2ddb66849a98bdc690587db166ea3414648748459090545b44d7b458c422a8313bf231604b01256d0b47f1de3b97868c41873050ab2a036aaa0326d6944b41546cd1a5ac924b76434d94b24721e7ea001d84125984ab2b3e1a33596eceb1a17164ef5d55df32c65c7c901a9b4b56a9127323f32459dbc682d8e7c82168d52115520eeab4faeccc4b73d1051d1073dac4c0c1f91282548cd90b3509294207a5c990bd844c2695843907175369542835978da311c6421689d538b3f92170226989b149dd066954824726e11a8310bb9c2abac11712f621bb80c41a9b8920d7489a82782c35d690526a08b71dd43babdf0ef3389d5578db411b27d9ddd872daaddb792cf3eede14faf578b26d9db29e16e89fd317f89f47f1d7a41ebbb3a22eb7173b38fdbe44ecc0be5b3d6d32fb38eeedfd023d05467cfc09ba1f352c8c040000',
       'hex'
     ),
     'gzip',
@@ -472,11 +485,11 @@ VALUES
     6,
     0,
     14500,
-    '1.0.0',
+    '2.0.0',
     1,
-    'f98036794a4dd951cbbe60b7efd1b26ffd173ff6351661d24cd465313962a6ee',
+    '4f1943051a5c64a15287c02b391a534824015d6feaa05c61d74a309c6c4777f0',
     decode(
-      '1f8b0800000000000203bd53cb8e1c370cfc179edb869e94d457238e0d2497b5934bb007f1e56d64a67b30ddb3b0b1d87f0f7a7636f63d4678288044912a49ac2738ebe9d0bfbd5fcec7befda9e7755a6618fd00077dd4c3478111f22dde5c21ed505fd397701e6e0db709d73ebcc59b2ba41dea6bfa12dffb3ef1831efb8fe7ebfc659af5ee72d0f5df32f8b7eead83018e8be8bb65b6e90b8c4fd70c46e0e578d26ddaa647dd29fdeb1fb32cef96cbbcc1e8ddf300d33c6d533f7cdafaa61ffafa00232497b8f91a957a76551b26df284a699d394b90444cd590b3ba409a4ae962ce5bad4e4bed2cb04f3d5db615c6bf9e60fb76da851c97ab0299cecadb8bf0bb8fbf7ef80ccfc3ffc1f9ed97f73f8d723fc0bae9697f2dddef08885682f729444d121a55d368ae2223b9cc989a318650b26a92884e842a79ee39d4e048146180a855583c21868831b115abdeb81161a288e8538f81824aeacea1d38c351609bea0b5de9961008d454942660d969d48a91eb3af3d1ac55242ccbef552d5bc3772bd4763ec05636f4ead4adf5550a899587b69185835b592a868ac595c6bdea7e6aa1ab71452266f09ad869ed1d8301027dc5538e6a668e202b7e658501b5121a59cad2826875e8a612d31664b584bf52db58044e8d1058301ac5517b1b4d49348cb9e89141d1535f114d04c7c896618b347f412124bc21c7d6c183aaac2fd00fca0fcf76999e6eb16de0f60d3dc0f77ba5e0edb6e8f75393caac0b89d2fba7f67df2e2b8cafe51bfd4753fc6751cfc375a36edec3012edf9de806d0afca977dcd3e4f47fd7d85d1a7ecdcf33f01493f328c040000',
+      '1f8b0800000000000013bd534d6fd4400cfd2f3e87ca9e19cf47ae8802125ccac705f5e08c3d346237596db215a8ea7f47d96e813b081f2cd97af63c8f9f1fe068879dfcb89e8f7b593fdb7119e7097aea6067f7b67babd0035fecc5d985cde5e7f0c990e05270e970ae8b177b71766173f9397cb2df751fea9dede5d7fbae039bbe8e93dd9c76b6fc4a83bbc22b840ef6b3dacb796ae357e81fce11f450e7fdc1d6711def6d83c8f74f93ce2fe7d3b4424ff8d8c1388deb28bb0fabacf646963be82171522e5abd12d758b2279492b18a702bd83470cccdbb589d271fa40c521d7161f4ce672909b6ae87d3ba40ffe501d61f878dc87e3e33d0f168757d227ef3f6f59b8ff0d8fd0fccbb57d7ff0c72dbc1b2da61fb2ddb66849a98bdc690587db166ea3414648748459090545b44d7b458c422a8313bf231604b01256d0b47f1de3b97868c41873050ab2a036aaa0326d6944b41546cd1a5ac924b76434d94b24721e7ea001d84125984ab2b3e1a33596eceb1a17164ef5d55df32c65c7c901a9b4b56a9127323f32459dbc682d8e7c82168d52115520eeab4faeccc4b73d1051d1073dac4c0c1f91282548cd90b3509294207a5c990bd844c2695843907175369542835978da311c6421689d538b3f92170226989b149dd066954824726e11a8310bb9c2abac11712f621bb80c41a9b8920d7489a82782c35d690526a08b71dd43babdf0ef3389d5578db411b27d9ddd872daaddb792cf3eede14faf578b26d9db29e16e89fd317f89f47f1d7a41ebbb3a22eb7173b38fdbe44ecc0be5b3d6d32fb38eeedfd023d05467cfc09ba1f352c8c040000',
       'hex'
     ),
     'gzip',
@@ -493,16 +506,16 @@ VALUES
     7,
     1,
     19200,
-    '1.0.0',
+    '2.0.0',
     1,
-    'e3ea8176f4a8faee813250796fd0d152fde4a79c129890e5d0c2312b8a95141a',
+    '6da9d6c49864052d1ab769b9157f9e49952b9fad882ff09ce3b5682feb2a6c57',
     decode(
-      '1f8b0800000000000203bd534d8b1c470cfd2f3ab74d7da84aaabe9a38362410d6762e660f5592cadb64a67b98e9596c96fdefa16767ed3df8e6101d1e483c490fa1f700473beceab7b7cb715fd7bfed789a9619463fc0ceee6df75e6184748d5717c00df8397d0ae7e1da709d70e9cbd7787501dc809fd3a7f8d1f741ee6c5f5feeb7f9cb34dbcd7967a7ef65f0afdd6b0703ec17b537cbdca72f303e5c32184196fdc1d6699dee6da3d4af9f665dde2ce77985d1bbc701a6795aa7bafbb0d6d5ded5d31d8c800ea5788ed66a726c25a32f2d2a952a9234283669dcb32473a1191255edce776667c45514b6a987f37a82f1f303acdf0e9b90fd7251a0d3d1647d12fee92f781cbe13ceb32e2ff39f34dcbcfffdddc7ff89f3c76f6fff33caed00a7d50edb796d3b0af8ed6e9c3a35438cbe91674b997acb810a898bc41955843996ae168cb03b140a2e69431f6100c9dc422ca59894a0b1516655562ea5b89e3cb596ad45a1aee85d2c3e213b8ec571442cdc08062822bd24f18296c9e7180b45448d3d4b68548bbaa8415812532c5c916a17d342da5d4c81130ce0eb657777b145134a443996aa186b705d51bb49ead48d506388de922bd24d2d3b09adb3c0003d07ac1a7b736c9abcc764de2c470ec1b1a3162a32d6e27b8e25ab671361d71a276d21070d308051abb9612244a28c214b47145f89ab26ef585d561fc83bb19c4b2b28cce2583dfad8a86d86b368953de58e957b35631f4372547257a73e85ae86958af850b8384bea24441f1ad7923cfa0ab703c89dc93f87659a2f9f7f3b409fe6babbb1d379b76e963c2dbb7b5318d7e3d9b68fa8ebf904e373f94a7f69c45f16f5385c9ef2ea771a2e267b76ff00f6d5e4bc7deac7696f7f9e60f42538f7f82f05c7d43600050000',
+      '1f8b0800000000000013bd534d8b1c470cfd2f756e1b4955aa8fbe9a38362410d61f17b3075595e46d32d33dccf42c36cbfe77d3b3b36b1f724b880e0f249eaa1ee2bd0777d4c34ebebf5d8e7b593febf1342db31b71703bbdd7ddfbee46c7d77a7581b0417e6e9f0ad05d17ae2f5cf6e2b55e5d206c909fdba7fab9f7a1dde95e5efea7c1e9fc759af5e6bcd3d3cbd8d16b780d6e70fba5eb9b65b6e9ab1b1f2e9d1b5d5bf6075da775bad78d22df3ecd7d79b39ce7d58d088f839be6699d64f7619555dfc9e9ce8d2e71ea5c7af31db9c5923d82940c4d84ad80f5c0319ba7d8c8a30f52aa34422e0c9e7c9692dcf6eae1bc9edcf8e5c1addf0f9b90fd7251d0a7a3b6f549f8a7bfdce3f04238cf7df9b5ff87859bf7bfbffbf83f71fef8eded7f46b91ddc69d5c3765edd8ee2ba70aa594d1823504c4d324a664998ad240c9233f4022912a68c14ba4ad18c66d562d0c66e70da02990f481d2bb4d0ac1694a224952210200408906b625f104bb266caa995d25ac8b9ca66180a5c7a250b99bab6125348190a63c6a0d6984b2746924e2d22b70aca1e3a5a35b28acade0d4ebc89a6c605227760338d4c857230ec1cc532f4da7d4ab90140d712112a11182636158d6e70959b0f1215221436026989a83115518a395016ecd40207d69c8362ab4c81cdabf6da63df5460344bc53cf65e082c48f5dc906a6ddeab4f50913143cf3513b26f8c2942828ec17ccaa4e60617bb941e5b28390660ea2835c5520b72b2a2a114a65a4c7ace6406a5a9af1c33995692d838b9dbc1b53b6d7f1f9669be38ff767036cdb2bbd1d379b76e913c2dbb7bed6e5c8f67dd1c21ebf9e4c6e7f195fe6b10ffb5a8c7e162ca6bded37009d973fa07a7dfb49d37a77e9cf6fae7c98d5808e0f1072b383bc900050000',
       'hex'
     ),
     'gzip',
     1280,
-    651,
+    654,
     TIMESTAMPTZ '2026-12-20T12:20:19.200Z',
     TIMESTAMPTZ '2026-12-20T12:20:19.200Z'
   ),
@@ -514,16 +527,16 @@ VALUES
     1,
     0,
     4200,
-    '1.0.0',
+    '2.0.0',
     1,
-    'd216141bc5625e32acc7443df128e4c0fa3110b54f489efe5c7b1af4360d9d91',
+    '89fae86fea86f7229fba37f24015b821d724ee346ae78bbd2b483f02451d8036',
     decode(
-      '1f8b0800000000000203a5513d6fec2010fc2f5b93080cb6316da4f79222cde5a389aec0b0e4506cb00c3e253add7f8ff0f95ed2bf2946dad5ceee68f604334e83fefa13e751e7579c938f01142330e01187070b0aea0d372b8942f25a5e40056c826dc3aa6b36dcac240ac96b79c18feec91c70d4bfef6378f70177cb80e95f1bd82dbda540608c16ef6270fe1dd469ad408189e384d9677fc432a23f5f828d7771091914a367023ef8ecf5f09475c67b9d0ea0a033ae6951c84ad2be478a8c73cab97595e88d34cef1baa35dcfdaca58d64bd722a786369dc4a6754d2b1894add39213a8b713e4afa91819e3eac0fa194dbe18df3dfcbd7f86f39e40ca3895e35824602bd630c17a5337558dbcd2c6b44270eb58255118ea34678cf6b5704276e8b0366dcfb413bca1b6b31d833d017340f331451f56177b02ce073dec302d432ef1a4381cd182caf382e5bece4b02756d6fe3bf43f96f5367b26670cd9ec0f2f3094a003fd12c2598673fe26302252a4acfdf5cdad1e38b020000',
+      '1f8b0800000000000013a551bb6ee33010fc97ad9980e24b94da00774991c67934810b3e963111491424ca4860f8df03ca7272fd4d31c02e767607b3279870ecccd79f34f526bfe234c734405b11e8f088dd838716e4869b9544217d2d2fa00236c1b661d5a90d372b8942fa5a5ef0ab7b7207eccdcf7d460087f738e06ee970fe6903bba5b71408f4c9e35d1a427c87f6b456d0824bfd8839e678c432623e5f069feed23264682b7a26108798a3e99eb2c9786fe643d130941cb5a8aa5a4adaa0d15eda8a72c735a2b4dc36d6f8e04c2395a0ca33a7b870568a100c6d980a50b68e4b9ea17d3b41fe1a8b913ead0e7c9cd0e58bf1ddc3dffb6738ef09cc19c7721c8b0474130c6a15d068156ac69a600daf0313b49256b3cad74c2072a10cd6da5acfacd03c502664e535e50af604dc01ddc798e2b0bad813087130dd0ee7a5cb259e397547f4d0e669c172dfe46586f6dadec6ff0de5bf4d9dc99ac1357b02cbef272801fc44b794609e638f8f33b482517afe06ccff459d8b020000',
       'hex'
     ),
     'gzip',
     651,
-    380,
+    381,
     TIMESTAMPTZ '2026-01-08T15:00:04.200Z',
     TIMESTAMPTZ '2026-01-08T15:00:04.200Z'
   )
@@ -611,6 +624,7 @@ INSERT INTO public.multiplayer_matches (
   time_limit_ms,
   allow_progress_tiebreak,
   status,
+  is_private,
   started_at,
   ended_at,
   retain_until,
@@ -628,6 +642,7 @@ VALUES
     180000,
     true,
     'finished',
+    false,
     TIMESTAMPTZ '2026-12-20T18:00:00Z',
     TIMESTAMPTZ '2026-12-20T18:01:30Z',
     NULL,
@@ -644,6 +659,7 @@ VALUES
     240000,
     false,
     'aborted',
+    false,
     TIMESTAMPTZ '2025-01-10T10:00:00Z',
     TIMESTAMPTZ '2025-01-10T10:05:00Z',
     NULL,

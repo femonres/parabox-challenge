@@ -9,7 +9,9 @@
 --          5. DB-01 (BYTEA limits), DB-02 (upsert_best_solution),
 --             DB-04 (RANK() shared ties + CONCURRENT refresh),
 --             DB-05 (daily_challenges trigger + auto_pool),
---             DB-06 (30-day aborted match retention & purge)
+--             DB-06 (30-day aborted match retention & purge),
+--             v2.0.0 schema_version / engine_rules_version parity
+--          6. multiplayer_matches.is_private default, partial index & RLS isolation
 -- Usage:   Runs inside BEGIN ... ROLLBACK so seed data stays untouched.
 --          Raises an exception (non-zero psql exit with ON_ERROR_STOP=1) on any failure.
 -- ============================================================================
@@ -325,7 +327,7 @@ BEGIN
     )
     VALUES (
       '77777777-7777-4777-8777-777777777705', v_alice, v_lv2, 1, 0, 1000,
-      '1.0.0', 1, repeat('a', 64), decode('1f8b0800', 'hex'), 'gzip', 10, 4
+      '2.0.0', 1, repeat('a', 64), decode('1f8b0800', 'hex'), 'gzip', 10, 4
     );
   EXCEPTION WHEN insufficient_privilege THEN
     v_blocked := true;
@@ -455,7 +457,7 @@ BEGIN
   BEGIN
     PERFORM * FROM public.upsert_best_solution(
       '77777777-7777-4777-8777-777777777705', v_alice, v_lv2, 1, 0, 1000,
-      '1.0.0', 1, repeat('a', 64), decode('1f8b0800', 'hex'), 'gzip', 10, 4
+      '2.0.0', 1, repeat('a', 64), decode('1f8b0800', 'hex'), 'gzip', 10, 4
     );
   EXCEPTION WHEN insufficient_privilege THEN
     v_blocked := true;
@@ -684,7 +686,7 @@ BEGIN
     )
     VALUES (
       v_att_db01, v_carol, v_lv2, 5, 0, 5000,
-      '1.0.0', 1, repeat('b', 64), decode('1f8b0800', 'hex'), 'gzip', 100, 999
+      '2.0.0', 1, repeat('b', 64), decode('1f8b0800', 'hex'), 'gzip', 100, 999
     );
   EXCEPTION WHEN check_violation THEN
     GET STACKED DIAGNOSTICS v_constraint = CONSTRAINT_NAME;
@@ -703,7 +705,7 @@ BEGIN
     )
     VALUES (
       v_att_db01, v_carol, v_lv2, 5, 0, 5000,
-      '1.0.0', 1, repeat('b', 64), decode('1f8b0800', 'hex'), 'gzip', 2097153, 4
+      '2.0.0', 1, repeat('b', 64), decode('1f8b0800', 'hex'), 'gzip', 2097153, 4
     );
   EXCEPTION WHEN check_violation THEN
     GET STACKED DIAGNOSTICS v_constraint = CONSTRAINT_NAME;
@@ -722,7 +724,7 @@ BEGIN
     )
     VALUES (
       v_att_db01, v_carol, v_lv2, 5, 0, 5000,
-      '1.0.0', 1, repeat('b', 64), decode(repeat('00', 524289), 'hex'), 'zstd', 1048576, 524289
+      '2.0.0', 1, repeat('b', 64), decode(repeat('00', 524289), 'hex'), 'zstd', 1048576, 524289
     );
   EXCEPTION WHEN check_violation THEN
     GET STACKED DIAGNOSTICS v_constraint = CONSTRAINT_NAME;
@@ -763,7 +765,7 @@ BEGIN
   -- Worse attempt must NOT overwrite
   SELECT * INTO v_upsert_rec FROM public.upsert_best_solution(
     v_att_worse, v_carol, v_lv1, 10, 2, 25000,
-    '1.0.0', 1, repeat('c', 64), decode('1f8b080000000000', 'hex'), 'gzip', 64, 8
+    '2.0.0', 1, repeat('c', 64), decode('1f8b080000000000', 'hex'), 'gzip', 64, 8
   );
   IF v_upsert_rec.improved IS DISTINCT FROM false OR v_upsert_rec.solution_id <> v_sol_carol THEN
     RAISE EXCEPTION 'TEST 5.5 FAILED: worse attempt should return (%, false), got (%, %)',
@@ -773,7 +775,7 @@ BEGIN
   -- Equal attempt must NOT overwrite
   SELECT * INTO v_upsert_rec FROM public.upsert_best_solution(
     v_att_tie, v_carol, v_lv1, 7, 1, 19200,
-    '1.0.0', 1, repeat('d', 64), decode('1f8b080000000000', 'hex'), 'gzip', 64, 8
+    '2.0.0', 1, repeat('d', 64), decode('1f8b080000000000', 'hex'), 'gzip', 64, 8
   );
   IF v_upsert_rec.improved IS DISTINCT FROM false OR v_upsert_rec.solution_id <> v_sol_carol THEN
     RAISE EXCEPTION 'TEST 5.5 FAILED: equal attempt should return (%, false), got (%, %)',
@@ -783,7 +785,7 @@ BEGIN
   -- Better attempt MUST update in-place preserving solutions.id
   SELECT * INTO v_upsert_rec FROM public.upsert_best_solution(
     v_att_better, v_carol, v_lv1, 6, 0, 12000,
-    '1.0.0', 1, repeat('e', 64), decode('1f8b080000000000', 'hex'), 'gzip', 64, 8
+    '2.0.0', 1, repeat('e', 64), decode('1f8b080000000000', 'hex'), 'gzip', 64, 8
   );
   IF v_upsert_rec.improved IS DISTINCT FROM true OR v_upsert_rec.solution_id <> v_sol_carol THEN
     RAISE EXCEPTION 'TEST 5.5 FAILED: better attempt should preserve id % with improved=true, got (%, %)',
@@ -840,7 +842,7 @@ BEGIN
   RETURNING id INTO v_pub_unverified_lvl;
 
   INSERT INTO public.level_versions (level_id, version_number, schema_version, definition, default_time_limit_ms)
-  VALUES (v_pub_unverified_lvl, 1, 1, '{}'::jsonb, 120000)
+  VALUES (v_pub_unverified_lvl, 1, 2, '{}'::jsonb, 120000)
   RETURNING id INTO v_pub_unverified_ver;
 
   v_blocked := false;
@@ -884,6 +886,18 @@ BEGIN
     RAISE EXCEPTION 'TEST 5.7 FAILED: recent aborted match retain_until not auto-set to +30 days (got %)', v_recent_retain;
   END IF;
 
+  -- Verify both seeded matches exist with is_private = false before purge
+  SELECT count(*) INTO v_count
+  FROM public.multiplayer_matches
+  WHERE id IN (
+    'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbb01',
+    'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbb02'
+  )
+    AND is_private = false;
+  IF v_count <> 2 THEN
+    RAISE EXCEPTION 'TEST 5.7 FAILED: expected both seeded multiplayer_matches with is_private = false (found %)', v_count;
+  END IF;
+
   SELECT public.purge_expired_aborted_matches(now()) INTO v_purged;
   IF v_purged <> 1 THEN
     RAISE EXCEPTION 'TEST 5.7 FAILED: expected purge_expired_aborted_matches() to delete 1 match, deleted %', v_purged;
@@ -912,8 +926,178 @@ BEGIN
     RAISE EXCEPTION 'TEST 5.7 FAILED: expected recent aborted and finished matches to remain (found %)', v_count;
   END IF;
 
+  -- === 5.8 v2.0.0 seed parity assertions (schema_version = 2, engine_rules_version = '2.0.0') ===
+  SELECT count(*) INTO v_count
+  FROM public.level_versions
+  WHERE id IN (v_lv1, v_lv2, v_lv3, v_lv4)
+    AND schema_version = 2
+    AND (definition ->> 'levelSchemaVersion')::integer = 2;
+  IF v_count <> 4 THEN
+    RAISE EXCEPTION 'TEST 5.8 FAILED: expected all 4 seeded level_versions at schema_version = 2 (found %)', v_count;
+  END IF;
+
+  SELECT count(*) INTO v_count
+  FROM public.solutions
+  WHERE id IN (
+    '88888888-8888-4888-8888-888888888801',
+    '88888888-8888-4888-8888-888888888802',
+    '88888888-8888-4888-8888-888888888803',
+    '88888888-8888-4888-8888-888888888804'
+  )
+    AND engine_rules_version = '2.0.0';
+  IF v_count <> 4 THEN
+    RAISE EXCEPTION 'TEST 5.8 FAILED: expected all 4 seeded solutions at engine_rules_version = 2.0.0 (found %)', v_count;
+  END IF;
+
   RESET ROLE;
-  RAISE NOTICE 'PASS [Test 5]: DB-01, DB-02, DB-03, DB-04, DB-05, and DB-06 verified successfully.';
+  RAISE NOTICE 'PASS [Test 5]: DB-01, DB-02, DB-03, DB-04, DB-05, DB-06, and v2.0.0 parity verified successfully.';
+END;
+$$;
+
+-- ----------------------------------------------------------------------------
+-- TEST 6: multiplayer_matches.is_private (default false, partial index & RLS)
+-- ----------------------------------------------------------------------------
+DO $$
+DECLARE
+  v_alice CONSTANT UUID := '11111111-1111-4111-8111-111111111111';
+  v_carol CONSTANT UUID := '33333333-3333-4333-8333-333333333333';
+  v_lv1   CONSTANT UUID := '66666666-6666-4666-8666-666666666601';
+
+  v_public_active_id UUID;
+  v_public_is_private BOOLEAN;
+  v_private_active_id UUID;
+  v_private_is_private BOOLEAN;
+  v_count INTEGER;
+  v_blocked BOOLEAN;
+  v_index_exists BOOLEAN;
+BEGIN
+  -- Verify partial index exists for active public room discovery
+  SELECT EXISTS (
+    SELECT 1
+    FROM pg_catalog.pg_indexes
+    WHERE schemaname = 'public'
+      AND tablename = 'multiplayer_matches'
+      AND indexname = 'multiplayer_matches_public_active_idx'
+  )
+  INTO v_index_exists;
+
+  IF NOT v_index_exists THEN
+    RAISE EXCEPTION 'TEST 6 FAILED: missing index public.multiplayer_matches_public_active_idx';
+  END IF;
+
+  -- As service_role: verify seeded matches have is_private = false, and create active public + private rooms
+  SET LOCAL ROLE service_role;
+
+  SELECT count(*) INTO v_count
+  FROM public.multiplayer_matches
+  WHERE id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbb01'
+    AND is_private = false;
+  IF v_count <> 1 THEN
+    RAISE EXCEPTION 'TEST 6 FAILED: seeded finished match expected is_private = false';
+  END IF;
+
+  -- Omit is_private to verify DEFAULT false
+  INSERT INTO public.multiplayer_matches (
+    room_id, level_version_id, mode, max_players, max_undo_count, time_limit_ms,
+    allow_progress_tiebreak, status
+  )
+  VALUES (
+    'room_test_public_active', v_lv1, 'first_to_solve', 4, 10, 180000,
+    true, 'waiting'
+  )
+  RETURNING id, is_private INTO v_public_active_id, v_public_is_private;
+
+  IF v_public_is_private IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'TEST 6 FAILED: is_private default expected false, got %', v_public_is_private;
+  END IF;
+
+  INSERT INTO public.multiplayer_match_participants (match_id, user_id, outcome)
+  VALUES (v_public_active_id, v_alice, 'aborted');
+
+  -- Explicit is_private = true active room
+  INSERT INTO public.multiplayer_matches (
+    room_id, level_version_id, mode, max_players, max_undo_count, time_limit_ms,
+    allow_progress_tiebreak, status, is_private
+  )
+  VALUES (
+    'room_test_private_active', v_lv1, 'competitive_moves', 4, 10, 180000,
+    true, 'waiting', true
+  )
+  RETURNING id, is_private INTO v_private_active_id, v_private_is_private;
+
+  IF v_private_is_private IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'TEST 6 FAILED: private room expected is_private = true, got %', v_private_is_private;
+  END IF;
+
+  INSERT INTO public.multiplayer_match_participants (match_id, user_id, outcome)
+  VALUES (v_private_active_id, v_alice, 'aborted');
+
+  -- As authenticated Alice (participant): sees BOTH active public and active private rooms, cannot mutate is_private
+  RESET ROLE;
+  SET LOCAL ROLE authenticated;
+  PERFORM set_config('request.jwt.claim.sub', v_alice::text, true);
+  PERFORM set_config('request.jwt.claims', json_build_object('sub', v_alice::text, 'role', 'authenticated')::text, true);
+
+  SELECT count(*) INTO v_count
+  FROM public.multiplayer_matches
+  WHERE id IN (v_public_active_id, v_private_active_id);
+  IF v_count <> 2 THEN
+    RAISE EXCEPTION 'TEST 6 FAILED: participant Alice should see both active public and private rooms (got %)', v_count;
+  END IF;
+
+  v_blocked := false;
+  BEGIN
+    UPDATE public.multiplayer_matches SET is_private = false WHERE id = v_private_active_id;
+  EXCEPTION WHEN insufficient_privilege THEN
+    v_blocked := true;
+  END;
+  IF NOT v_blocked THEN
+    RAISE EXCEPTION 'TEST 6 FAILED: authenticated client was allowed to UPDATE multiplayer_matches.is_private';
+  END IF;
+
+  -- As authenticated Carol (non-participant): discovers active public room, CANNOT see active private room or participants
+  PERFORM set_config('request.jwt.claim.sub', v_carol::text, true);
+  PERFORM set_config('request.jwt.claims', json_build_object('sub', v_carol::text, 'role', 'authenticated')::text, true);
+
+  SELECT count(*) INTO v_count
+  FROM public.multiplayer_matches
+  WHERE id = v_public_active_id;
+  IF v_count <> 1 THEN
+    RAISE EXCEPTION 'TEST 6 FAILED: authenticated Carol should discover active public room (got %)', v_count;
+  END IF;
+
+  SELECT count(*) INTO v_count
+  FROM public.multiplayer_matches
+  WHERE id = v_private_active_id;
+  IF v_count <> 0 THEN
+    RAISE EXCEPTION 'TEST 6 FAILED: private room (is_private = true) leaked to non-participant Carol (got %)', v_count;
+  END IF;
+
+  SELECT count(*) INTO v_count
+  FROM public.multiplayer_match_participants
+  WHERE match_id IN (v_public_active_id, v_private_active_id);
+  IF v_count <> 0 THEN
+    RAISE EXCEPTION 'TEST 6 FAILED: non-participant Carol saw multiplayer_match_participants rows (got %)', v_count;
+  END IF;
+
+  -- As anon: multiplayer_matches remains completely blocked
+  RESET ROLE;
+  SET LOCAL ROLE anon;
+  PERFORM set_config('request.jwt.claim.sub', '', true);
+  PERFORM set_config('request.jwt.claims', '', true);
+
+  v_blocked := false;
+  BEGIN
+    PERFORM 1 FROM public.multiplayer_matches WHERE id = v_public_active_id;
+  EXCEPTION WHEN insufficient_privilege THEN
+    v_blocked := true;
+  END;
+  IF NOT v_blocked THEN
+    RAISE EXCEPTION 'TEST 6 FAILED: anon was allowed to query active public room in multiplayer_matches';
+  END IF;
+
+  RESET ROLE;
+  RAISE NOTICE 'PASS [Test 6]: multiplayer_matches.is_private default, partial index, and private-room RLS verified.';
 END;
 $$;
 
