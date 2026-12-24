@@ -404,14 +404,36 @@ for (const backend of getConfiguredBackends()) {
       expect(room.phase).toBe('waiting');
       expect(room.maxPlayers).toBe(4);
       expect(room.playerCount).toBe(0);
+      expect(room.isPrivate).toBe(false);
 
-      // Discovery list includes newly created room
-      const listRes = await app.request('/api/v1/multiplayer/rooms?limit=50', {
+      // Create a private room (isPrivate: true) -> must NOT be exposed in GET /multiplayer/rooms
+      const createPrivateRoomRes = await app.request('/api/v1/multiplayer/rooms', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${aliceToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          levelVersionId: SEED_IDS.version1Id,
+          mode: 'first_to_solve',
+          maxPlayers: 2,
+          maxUndoCount: 10,
+          allowProgressTiebreak: false,
+          isPrivate: true,
+        }),
+      });
+      expect(createPrivateRoomRes.status).toBe(201);
+      const privateRoom = MultiplayerRoomSummarySchema.parse(await createPrivateRoomRes.json());
+      expect(privateRoom.isPrivate).toBe(true);
+
+      // Discovery list includes public room and excludes private room
+      const listRes = await app.request('/api/v1/multiplayer/rooms?limit=100', {
         headers: { Authorization: `Bearer ${aliceToken}` },
       });
       expect(listRes.status).toBe(200);
       const roomsPage = MultiplayerRoomsPageSchema.parse(await listRes.json());
       expect(roomsPage.items.some((r) => r.roomId === room.roomId)).toBe(true);
+      expect(roomsPage.items.some((r) => r.roomId === privateRoom.roomId)).toBe(false);
     });
   });
 }

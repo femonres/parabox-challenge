@@ -18,7 +18,7 @@ describe('history-undo-reset.spec.ts — GR-08, GE-02 (EC-28, EC-29, memory & O(
     makeLevel({
       spaces: [
         makeSpace('root', 7, 5, {
-          goals: [makeGoal('g-1', 5, 2, 'box')],
+          goals: [makeGoal('g-1', 5, 2, 'box'), makeGoal('g-p', 6, 4, 'player')],
         }),
       ],
       entities: [makePlayer('root', 1, 2), makeSolidBox('box-1', 'root', 4, 2)],
@@ -85,7 +85,11 @@ describe('history-undo-reset.spec.ts — GR-08, GE-02 (EC-28, EC-29, memory & O(
 
     // Post-victory in normal mode: move rejected (ALREADY_SOLVED), undo/reset allowed locally
     const solveLevel = makeLevel({
-      spaces: [makeSpace('root', 5, 3, { goals: [makeGoal('g-1', 3, 1, 'box')] })],
+      spaces: [
+        makeSpace('root', 5, 3, {
+          goals: [makeGoal('g-1', 3, 1, 'box'), makeGoal('g-p', 2, 1, 'player')],
+        }),
+      ],
       entities: [makePlayer('root', 1, 1), makeSolidBox('b1', 'root', 2, 1)],
     });
     const sInit = createInitialState(solveLevel, { mode: 'normal' });
@@ -156,7 +160,11 @@ describe('history-undo-reset.spec.ts — GR-08, GE-02 (EC-28, EC-29, memory & O(
 
     // Post-victory in competitive mode: move, undo, reset all rejected with ALREADY_SOLVED
     const solveLevel = makeLevel({
-      spaces: [makeSpace('root', 5, 3, { goals: [makeGoal('g-1', 3, 1, 'box')] })],
+      spaces: [
+        makeSpace('root', 5, 3, {
+          goals: [makeGoal('g-1', 3, 1, 'box'), makeGoal('g-p', 2, 1, 'player')],
+        }),
+      ],
       entities: [makePlayer('root', 1, 1), makeSolidBox('b1', 'root', 2, 1)],
     });
     const csInit = createInitialState(solveLevel, { mode: 'competitive' });

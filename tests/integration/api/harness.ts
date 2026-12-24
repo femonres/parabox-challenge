@@ -1,8 +1,9 @@
-import type {
-  LevelCategory,
-  LevelDefinition,
-  ReplayCompressionCodec,
-  SolvabilityStatus,
+import {
+  CURRENT_LEVEL_SCHEMA_VERSION,
+  type LevelCategory,
+  type LevelDefinition,
+  type ReplayCompressionCodec,
+  type SolvabilityStatus,
 } from '@parabox/shared';
 import {
   InMemoryApiRepository,
@@ -22,9 +23,15 @@ export type ApiAppInstance = ReturnType<typeof createApiApp>;
 export const QA_JWT_SECRET = 'qa-integration-test-only-hs256-secret-0123456789';
 export const DEFAULT_QA_CLOCK_ISO = '2026-12-23T12:00:00.000Z';
 
+function resolveTestDatabaseUrl(): string | undefined {
+  const url = (
+    process.env['PARABOX_TEST_DATABASE_URL'] ?? process.env['TEST_DATABASE_URL']
+  )?.trim();
+  return url && url.length > 0 ? url : undefined;
+}
+
 export function getConfiguredBackends(): ReadonlyArray<ApiTestBackend> {
-  const dbUrl = process.env['TEST_DATABASE_URL']?.trim();
-  return dbUrl && dbUrl.length > 0 ? ['in-memory', 'postgres'] : ['in-memory'];
+  return resolveTestDatabaseUrl() !== undefined ? ['in-memory', 'postgres'] : ['in-memory'];
 }
 
 export interface ApiHarnessOptions {
@@ -58,9 +65,11 @@ export function createApiTestHarness(
   let pgRepo: PostgresApiRepository | null = null;
 
   if (backend === 'postgres') {
-    const dbUrl = process.env['TEST_DATABASE_URL']?.trim();
+    const dbUrl = resolveTestDatabaseUrl();
     if (!dbUrl) {
-      throw new Error('TEST_DATABASE_URL must be set when creating a postgres test harness');
+      throw new Error(
+        'PARABOX_TEST_DATABASE_URL (or TEST_DATABASE_URL) must be set when creating a postgres test harness',
+      );
     }
     pgRepo = new PostgresApiRepository(dbUrl);
     repository = pgRepo;
@@ -124,7 +133,7 @@ export function buildPushPuzzleDefinition(
 ): LevelDefinition {
   return {
     levelId,
-    levelSchemaVersion: 1,
+    levelSchemaVersion: CURRENT_LEVEL_SCHEMA_VERSION,
     title: `QA Puzzle ${levelId}`,
     category,
     solvabilityStatus,
@@ -141,6 +150,13 @@ export function buildPushPuzzleDefinition(
             goalId: 'goal-box-1',
             position: { x: 3, y: 2 },
             kind: 'box',
+            requiredColor: null,
+            required: true,
+          },
+          {
+            goalId: 'goal-player-1',
+            position: { x: 2, y: 2 },
+            kind: 'player',
             requiredColor: null,
             required: true,
           },

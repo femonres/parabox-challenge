@@ -82,7 +82,7 @@ describe('movement.spec.ts — GR-01, GR-02 (EC-01..EC-05, EC-36)', () => {
     const level = makeLevel({
       spaces: [
         makeSpace('root', 7, 3, {
-          goals: [makeGoal('g-1', 6, 1, 'box')],
+          goals: [makeGoal('g-1', 6, 1, 'box'), makeGoal('g-p', 6, 2, 'player')],
         }),
       ],
       entities: [
@@ -170,7 +170,7 @@ describe('movement.spec.ts — GR-01, GR-02 (EC-01..EC-05, EC-36)', () => {
     const level = makeLevel({
       spaces: [
         makeSpace('root', 5, 3, {
-          goals: [makeGoal('g-1', 3, 1, 'box')],
+          goals: [makeGoal('g-1', 3, 1, 'box'), makeGoal('g-p', 2, 1, 'player')],
           specialTiles: [
             {
               tileId: 'tile-1',

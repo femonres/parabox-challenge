@@ -1,6 +1,6 @@
 import { gzipSync, zstdCompressSync } from 'node:zlib';
 import { afterEach, describe, expect, it } from 'vitest';
-import { API_PAYLOAD_LIMITS, ApiErrorResponseSchema } from '@parabox/shared';
+import { API_PAYLOAD_LIMITS, ApiErrorResponseSchema, ENGINE_RULES_VERSION, HealthResponseSchema } from '@parabox/shared';
 import { SEED_IDS, decompressReplayPayload, signJwtForTests } from '@parabox/api';
 import {
   buildPushPuzzleDefinition,
@@ -282,6 +282,9 @@ describe('API Security, Boundary JWT Auth, Rate Limiting (API-03), Compression/Z
     });
     expect(allowedGet.status).toBe(200);
     expect(allowedGet.headers.get('Access-Control-Allow-Origin')).toBe('http://127.0.0.1:4173');
+    expect(HealthResponseSchema.parse(await allowedGet.json()).engineRulesVersion).toBe(
+      ENGINE_RULES_VERSION,
+    );
 
     const allowedPreflight = await app.request('/api/v1/levels', {
       method: 'OPTIONS',

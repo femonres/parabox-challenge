@@ -9,7 +9,7 @@
   ],
   "level": {
     "levelId": "lvl-gf-04",
-    "levelSchemaVersion": 1,
+    "levelSchemaVersion": 2,
     "title": "GF-04 Recursive Exit & Nested Chained Exit",
     "category": "official",
     "solvabilityStatus": "verified",
@@ -51,6 +51,46 @@
         "height": 5,
         "walls": [
           {
+            "x": 0,
+            "y": 0
+          },
+          {
+            "x": 1,
+            "y": 0
+          },
+          {
+            "x": 3,
+            "y": 0
+          },
+          {
+            "x": 4,
+            "y": 0
+          },
+          {
+            "x": 0,
+            "y": 4
+          },
+          {
+            "x": 1,
+            "y": 4
+          },
+          {
+            "x": 3,
+            "y": 4
+          },
+          {
+            "x": 4,
+            "y": 4
+          },
+          {
+            "x": 0,
+            "y": 1
+          },
+          {
+            "x": 0,
+            "y": 3
+          },
+          {
             "x": 4,
             "y": 3
           }
@@ -62,7 +102,24 @@
         "spaceId": "s-b",
         "width": 3,
         "height": 3,
-        "walls": [],
+        "walls": [
+          {
+            "x": 0,
+            "y": 0
+          },
+          {
+            "x": 2,
+            "y": 0
+          },
+          {
+            "x": 0,
+            "y": 2
+          },
+          {
+            "x": 2,
+            "y": 2
+          }
+        ],
         "goals": [],
         "specialTiles": []
       }
@@ -78,12 +135,6 @@
         },
         "instanceId": "inst-a",
         "targetSpaceId": "s-a",
-        "openings": {
-          "UP": true,
-          "DOWN": true,
-          "LEFT": true,
-          "RIGHT": true
-        },
         "color": null
       },
       {
@@ -105,12 +156,6 @@
         },
         "instanceId": "inst-b",
         "targetSpaceId": "s-b",
-        "openings": {
-          "UP": true,
-          "DOWN": true,
-          "LEFT": true,
-          "RIGHT": true
-        },
         "color": null,
         "initialContainmentStack": [
           "inst-a"
@@ -135,7 +180,7 @@
     "mode": "normal"
   },
   "expectedWarnings": [],
-  "initialStateHash": "69d469415be64a7dfb04149dd68927ebe6cb6cb543a01804a21745820d5a422d",
+  "initialStateHash": "9a0ea6d03ab1561515dbf8c60d39a8b8e43b5ee8077f743a110a31a178cc23e8",
   "inputs": [
     {
       "type": "move",
@@ -156,30 +201,6 @@
     {
       "type": "move",
       "direction": "DOWN"
-    },
-    {
-      "type": "move",
-      "direction": "DOWN"
-    },
-    {
-      "type": "move",
-      "direction": "DOWN"
-    },
-    {
-      "type": "move",
-      "direction": "LEFT"
-    },
-    {
-      "type": "move",
-      "direction": "UP"
-    },
-    {
-      "type": "move",
-      "direction": "UP"
-    },
-    {
-      "type": "move",
-      "direction": "RIGHT"
     },
     {
       "type": "move",
@@ -256,54 +277,6 @@
       "accepted": true,
       "countsAsValidMove": true,
       "eventTypes": [
-        "entity_moved"
-      ]
-    },
-    {
-      "inputIndex": 8,
-      "accepted": true,
-      "countsAsValidMove": true,
-      "eventTypes": [
-        "entity_moved"
-      ]
-    },
-    {
-      "inputIndex": 9,
-      "accepted": true,
-      "countsAsValidMove": true,
-      "eventTypes": [
-        "entity_moved"
-      ]
-    },
-    {
-      "inputIndex": 10,
-      "accepted": true,
-      "countsAsValidMove": true,
-      "eventTypes": [
-        "entity_moved"
-      ]
-    },
-    {
-      "inputIndex": 11,
-      "accepted": true,
-      "countsAsValidMove": true,
-      "eventTypes": [
-        "entity_moved"
-      ]
-    },
-    {
-      "inputIndex": 12,
-      "accepted": true,
-      "countsAsValidMove": true,
-      "eventTypes": [
-        "entity_moved"
-      ]
-    },
-    {
-      "inputIndex": 13,
-      "accepted": true,
-      "countsAsValidMove": true,
-      "eventTypes": [
         "entity_moved",
         "exited_box",
         "exited_box",
@@ -314,39 +287,33 @@
     }
   ],
   "stepHashes": [
-    "e0d0c2a779156c9ec5849aa11928f8e127e7b70d9b6dd3aa10cd839c6afadaf0",
-    "175a00cec95c13fa02be5a37da6d4dca685b4b7ba0d132731acb289d159a08c3",
-    "04bfc4863d6724c26033563fbdb8e735ab48872389d96c32d51385e828df65fc",
-    "56158b367b035d90193a45a9b47684ff73b82130f6164ca199f5bc7d7382e22f",
-    "1d421adae53f0bcb5111520ee100df8cb69dfa3c5d23ce2382d64fbb92e5a581",
-    "e2f365ac1c920315d6c4d1009df383791e2bea034ff8428e043abfdb39957204",
-    "a1ad6f9696756ac8e1528cec91384aefe0aae1a7535e1d2a71ec917825fe8d3d",
-    "d1f02cf12e48b5538a543cad866e28403742bd969927eb4b27b28defa594192d",
-    "bebf365473c4e760f9ed10867b59aa2a45072e7ef6e35c63053303ddf61b0f12",
-    "94ac6bc006923fa8ced4a626fa2efa6e922e625805beeec1a617a0c9d3c59566",
-    "a077f3de3d31076494c8c5093f886cc275cb4060e8798c12dff2a7fc6509380a",
-    "1f0485de8b3f448033c29a18597646f52f58a11adff8b62428229e62b4e78cbd",
-    "2a2544720cad0aec0f13142ba15bcc445622f653e4ba2e6228fa75181a462d75",
-    "0e0713402ac2214430a90bc841d04fb63c4d60c67d75eb129818f9b92204e9a9"
+    "769629b4d06ae7faba4ca8fd1e3d2788c48f513e99a8bb55a7fe5a6061ab097e",
+    "97d69eee527430bce5b3cf1039ed315584098623c04ab4a01c6870366580f3c5",
+    "f883ab3ad293f9ba11619214d9952006276c02ad419a9751c16ef13046f1f316",
+    "7e53a87e765f43c8bbaed46f1e19fe34053db9672e062a91131f0e6c03a4b9ed",
+    "4d0fb9c93426c7bbe07930d0cf931050ebf13453fd8aee067b020ba8afaa40e9",
+    "58ac32ac0808b46d4d5af959c3f2634aefa2c9400aaae202871785ed645db4b5",
+    "b0001cbd4d71607ae91d9f618b8f607476c5d2fc8c334aaf091d485bd3c4041b",
+    "27f49803a8f218c277e30239bda1cbbcf6f0686fc3ec0bb0e952020428104b72"
   ],
   "checkpoints": [],
   "finalResult": {
     "solved": true,
     "status": "solved",
-    "finalStateHash": "0e0713402ac2214430a90bc841d04fb63c4d60c67d75eb129818f9b92204e9a9"
+    "finalStateHash": "27f49803a8f218c277e30239bda1cbbcf6f0686fc3ec0bb0e952020428104b72"
   },
-  "moveCount": 14,
+  "moveCount": 8,
   "undoCount": 0,
   "progressBps": 10000,
   "replayPayload": {
     "replayFormatVersion": 1,
     "levelId": "lvl-gf-04",
-    "levelSchemaVersion": 1,
-    "engineRulesVersion": "1.0.0",
+    "levelSchemaVersion": 2,
+    "engineRulesVersion": "2.0.0",
     "modeConfig": {
       "mode": "normal"
     },
-    "initialStateHash": "69d469415be64a7dfb04149dd68927ebe6cb6cb543a01804a21745820d5a422d",
+    "initialStateHash": "9a0ea6d03ab1561515dbf8c60d39a8b8e43b5ee8077f743a110a31a178cc23e8",
     "inputs": [
       {
         "type": "move",
@@ -374,30 +341,6 @@
       },
       {
         "type": "move",
-        "direction": "DOWN"
-      },
-      {
-        "type": "move",
-        "direction": "LEFT"
-      },
-      {
-        "type": "move",
-        "direction": "UP"
-      },
-      {
-        "type": "move",
-        "direction": "UP"
-      },
-      {
-        "type": "move",
-        "direction": "RIGHT"
-      },
-      {
-        "type": "move",
-        "direction": "DOWN"
-      },
-      {
-        "type": "move",
         "direction": "RIGHT"
       },
       {
@@ -406,28 +349,22 @@
       }
     ],
     "stepHashes": [
-      "e0d0c2a779156c9ec5849aa11928f8e127e7b70d9b6dd3aa10cd839c6afadaf0",
-      "175a00cec95c13fa02be5a37da6d4dca685b4b7ba0d132731acb289d159a08c3",
-      "04bfc4863d6724c26033563fbdb8e735ab48872389d96c32d51385e828df65fc",
-      "56158b367b035d90193a45a9b47684ff73b82130f6164ca199f5bc7d7382e22f",
-      "1d421adae53f0bcb5111520ee100df8cb69dfa3c5d23ce2382d64fbb92e5a581",
-      "e2f365ac1c920315d6c4d1009df383791e2bea034ff8428e043abfdb39957204",
-      "a1ad6f9696756ac8e1528cec91384aefe0aae1a7535e1d2a71ec917825fe8d3d",
-      "d1f02cf12e48b5538a543cad866e28403742bd969927eb4b27b28defa594192d",
-      "bebf365473c4e760f9ed10867b59aa2a45072e7ef6e35c63053303ddf61b0f12",
-      "94ac6bc006923fa8ced4a626fa2efa6e922e625805beeec1a617a0c9d3c59566",
-      "a077f3de3d31076494c8c5093f886cc275cb4060e8798c12dff2a7fc6509380a",
-      "1f0485de8b3f448033c29a18597646f52f58a11adff8b62428229e62b4e78cbd",
-      "2a2544720cad0aec0f13142ba15bcc445622f653e4ba2e6228fa75181a462d75",
-      "0e0713402ac2214430a90bc841d04fb63c4d60c67d75eb129818f9b92204e9a9"
+      "769629b4d06ae7faba4ca8fd1e3d2788c48f513e99a8bb55a7fe5a6061ab097e",
+      "97d69eee527430bce5b3cf1039ed315584098623c04ab4a01c6870366580f3c5",
+      "f883ab3ad293f9ba11619214d9952006276c02ad419a9751c16ef13046f1f316",
+      "7e53a87e765f43c8bbaed46f1e19fe34053db9672e062a91131f0e6c03a4b9ed",
+      "4d0fb9c93426c7bbe07930d0cf931050ebf13453fd8aee067b020ba8afaa40e9",
+      "58ac32ac0808b46d4d5af959c3f2634aefa2c9400aaae202871785ed645db4b5",
+      "b0001cbd4d71607ae91d9f618b8f607476c5d2fc8c334aaf091d485bd3c4041b",
+      "27f49803a8f218c277e30239bda1cbbcf6f0686fc3ec0bb0e952020428104b72"
     ],
     "checkpoints": [],
     "finalResult": {
       "solved": true,
       "status": "solved",
-      "finalStateHash": "0e0713402ac2214430a90bc841d04fb63c4d60c67d75eb129818f9b92204e9a9"
+      "finalStateHash": "27f49803a8f218c277e30239bda1cbbcf6f0686fc3ec0bb0e952020428104b72"
     },
-    "moveCount": 14,
+    "moveCount": 8,
     "undoCount": 0,
     "executionTimeMs": 1234
   }

@@ -1,28 +1,63 @@
-import type {
-  ColorId,
-  EngineLimits,
-  EntityDefinition,
-  GoalDefinition,
-  GridPos,
-  LevelCategory,
-  LevelDefinition,
-  Openings,
-  SolvabilityStatus,
-  SpaceDefinition,
-  SpecialTileDefinition,
+import {
+  CURRENT_LEVEL_SCHEMA_VERSION,
+  type ColorId,
+  type Direction,
+  type EngineLimits,
+  type EntityDefinition,
+  type GoalDefinition,
+  type GridPos,
+  type LevelCategory,
+  type LevelDefinition,
+  type SolvabilityStatus,
+  type SpaceDefinition,
+  type SpecialTileDefinition,
 } from '@parabox/shared';
+import { getBorderCellsForSide, getCentralOpeningCell } from '@parabox/game-engine';
 
-export function makeOpenings(partial?: Partial<Openings>): Openings {
-  return {
-    UP: partial?.UP ?? false,
-    DOWN: partial?.DOWN ?? false,
-    LEFT: partial?.LEFT ?? false,
-    RIGHT: partial?.RIGHT ?? false,
+/**
+ * Generates perimeter walls for `width x height`, leaving open either:
+ * - central cells of `openSides` (when the side length is odd), or
+ * - explicit coordinates in `openCells`.
+ */
+export function makePerimeterWalls(
+  width: number,
+  height: number,
+  options: {
+    readonly openSides?: ReadonlyArray<Direction>;
+    readonly openCells?: ReadonlyArray<GridPos>;
+    readonly extraWalls?: ReadonlyArray<GridPos>;
+  } = {},
+): GridPos[] {
+  const openSet = new Set<string>();
+  for (const side of options.openSides ?? []) {
+    const center = getCentralOpeningCell(width, height, side);
+    if (center) {
+      openSet.add(`${center.x}:${center.y}`);
+    }
+  }
+  for (const cell of options.openCells ?? []) {
+    openSet.add(`${cell.x}:${cell.y}`);
+  }
+
+  const wallSet = new Set<string>();
+  const walls: GridPos[] = [];
+  const pushWall = (x: number, y: number): void => {
+    const key = `${x}:${y}`;
+    if (!openSet.has(key) && !wallSet.has(key)) {
+      wallSet.add(key);
+      walls.push({ x, y });
+    }
   };
-}
 
-export function allOpenings(): Openings {
-  return { UP: true, DOWN: true, LEFT: true, RIGHT: true };
+  for (const side of ['UP', 'DOWN', 'LEFT', 'RIGHT'] as const) {
+    for (const cell of getBorderCellsForSide(width, height, side)) {
+      pushWall(cell.x, cell.y);
+    }
+  }
+  for (const extra of options.extraWalls ?? []) {
+    pushWall(extra.x, extra.y);
+  }
+  return walls;
 }
 
 export function makeSpace(
@@ -33,6 +68,7 @@ export function makeSpace(
     readonly walls?: ReadonlyArray<GridPos>;
     readonly goals?: ReadonlyArray<GoalDefinition>;
     readonly specialTiles?: ReadonlyArray<SpecialTileDefinition>;
+    readonly themeColor?: ColorId | null;
   },
 ): SpaceDefinition {
   return {
@@ -42,6 +78,7 @@ export function makeSpace(
     walls: options?.walls ? [...options.walls] : [],
     goals: options?.goals ? [...options.goals] : [],
     specialTiles: options?.specialTiles ? [...options.specialTiles] : [],
+    ...(options?.themeColor !== undefined ? { themeColor: options.themeColor } : {}),
   };
 }
 
@@ -129,10 +166,10 @@ export function makeContainerBox(
   x: number,
   y: number,
   targetSpaceId: string,
-  openings: Openings,
   options?: {
     readonly kind?: 'container_box' | 'recursive_box';
     readonly color?: ColorId | null;
+    readonly immovable?: boolean;
     readonly initialContainmentStack?: ReadonlyArray<string>;
   },
 ): EntityDefinition {
@@ -143,8 +180,8 @@ export function makeContainerBox(
     position: { x, y },
     instanceId,
     targetSpaceId,
-    openings,
     color: options?.color ?? null,
+    ...(options?.immovable !== undefined ? { immovable: options.immovable } : {}),
     ...(options?.initialContainmentStack !== undefined
       ? { initialContainmentStack: [...options.initialContainmentStack] }
       : {}),
@@ -165,7 +202,7 @@ export function makeLevel(params: {
 }): LevelDefinition {
   return {
     levelId: params.levelId ?? 'lvl-test',
-    levelSchemaVersion: params.levelSchemaVersion ?? 1,
+    levelSchemaVersion: params.levelSchemaVersion ?? CURRENT_LEVEL_SCHEMA_VERSION,
     title: params.title ?? 'Test Level',
     category: params.category ?? 'official',
     solvabilityStatus: params.solvabilityStatus ?? 'verified',

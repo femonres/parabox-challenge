@@ -10,7 +10,7 @@
   ],
   "level": {
     "levelId": "lvl-gf-05",
-    "levelSchemaVersion": 1,
+    "levelSchemaVersion": 2,
     "title": "GF-05 Shared Spaces LIFO",
     "category": "official",
     "solvabilityStatus": "verified",
@@ -59,7 +59,56 @@
         "spaceId": "s-shared",
         "width": 5,
         "height": 5,
-        "walls": [],
+        "walls": [
+          {
+            "x": 0,
+            "y": 0
+          },
+          {
+            "x": 1,
+            "y": 0
+          },
+          {
+            "x": 3,
+            "y": 0
+          },
+          {
+            "x": 4,
+            "y": 0
+          },
+          {
+            "x": 0,
+            "y": 4
+          },
+          {
+            "x": 1,
+            "y": 4
+          },
+          {
+            "x": 3,
+            "y": 4
+          },
+          {
+            "x": 4,
+            "y": 4
+          },
+          {
+            "x": 0,
+            "y": 1
+          },
+          {
+            "x": 0,
+            "y": 3
+          },
+          {
+            "x": 4,
+            "y": 1
+          },
+          {
+            "x": 4,
+            "y": 3
+          }
+        ],
         "goals": [],
         "specialTiles": []
       }
@@ -84,12 +133,6 @@
         },
         "instanceId": "I_1",
         "targetSpaceId": "s-shared",
-        "openings": {
-          "UP": true,
-          "DOWN": true,
-          "LEFT": true,
-          "RIGHT": true
-        },
         "color": null
       },
       {
@@ -102,12 +145,6 @@
         },
         "instanceId": "I_2",
         "targetSpaceId": "s-shared",
-        "openings": {
-          "UP": true,
-          "DOWN": true,
-          "LEFT": true,
-          "RIGHT": true
-        },
         "color": null
       },
       {
@@ -139,7 +176,7 @@
   "expectedWarnings": [
     "SHARED_SPACE_SPAWN_WITHOUT_STACK"
   ],
-  "initialStateHash": "cdede57da4e8adbba6247b1dd7809854ae7658c57518b8a953905f8a34aaa364",
+  "initialStateHash": "e4703a5a60d48ce866da79f86fe56066a78ccfc8c997802d639ede99911a6225",
   "inputs": [
     {
       "type": "move",
@@ -297,24 +334,24 @@
     }
   ],
   "stepHashes": [
-    "652a3c51073d267dd1ace84c9cf9c1af1165f5046ddf2129a75de1c2151f1f92",
-    "f1b9966e6e9c4b7a8fb27f71c6874f2bb8e66676fb398c8e3b29d8a517ab8f4f",
-    "2b3ca2a9e412b3b820595a428175b25bc9d7788c22b72ae23fecdcad599ffeb4",
-    "6fdc950719e48a1ba9a9924cf43e3826a1a9bf4b7a36605b77dbe6c260854870",
-    "d7d1ee1a6363095a83461f6dd3c0b0eb540d8225a71b510445f049473c14c3b5",
-    "e15c52dc5c17ee6f896bdf779700386381abe9b33b5f9b5646d8787d32914ec8",
-    "fe280d9d33e908bb32104868882a2511183f6e90f03f681ba7175f99be8da25f",
-    "565cc6845ba1b6fdf49d04eeb0f017dd0389c73b7587febb732c064968468682",
-    "a9afa558ead49fe806933ea640dc59cc2fc41837114752331eb5a94997fbaaf8",
-    "b63202183ed36d10acf1e0452e69f1793a699a7530ecbc084403573940d2300c",
-    "6faeb9c15e765db5b376f03517e8fc15514a32ca07e8ff7541c255eb1cfd9746",
-    "e0fc8ab7d3bc31b13251008ce1700652ae230ebb9a62df78b2dce35209be705f"
+    "5c4197d0113bc36b55c58aadf1d843eb1e79695a986bf5192c404a471a1663de",
+    "718807ea320218d447a27a138131fa0739f25462a9e8a2b812801f5fa14fba0f",
+    "d7ea25a95031d8b315fee1ee520dedf973e147b7e4be3d5fffdb8a93457b8529",
+    "2c17232d39c3fe01d761d68a5e612aeb644e0ab023885dcca34e00bcb34e2df3",
+    "48377ba6e0e307aae0f19e29965a3a67c17773c34d70af68ec5d96eaad0d6eee",
+    "4ed95964f9cf491de06830c1d5cde7dd6ba8c205fdb5d77140d5bbc36749bbad",
+    "137c44e59decd21c49a38faf7ae0d67c2d62be169915583d5a7e4b1208b54d4a",
+    "e0f626af8087429ff4f079f239fa3768e12ce93e525eee7df4f3643234408374",
+    "7f8dd5021528f814e2145b067f7f76e83df506784029344b98882d4376909162",
+    "eba4fd0e745ffd6e6c98084ece66cbcfdf4ef960e18ae574ccd53725e49730e4",
+    "43fe8856d7b3f03555b7725be79f5e227ee962cd5f5062fa141464eb5ac17bd6",
+    "71fe47bfbb91f291b27554b372b4f80ae2f5a2019163d5e59068f59911563380"
   ],
   "checkpoints": [],
   "finalResult": {
     "solved": true,
     "status": "solved",
-    "finalStateHash": "e0fc8ab7d3bc31b13251008ce1700652ae230ebb9a62df78b2dce35209be705f"
+    "finalStateHash": "71fe47bfbb91f291b27554b372b4f80ae2f5a2019163d5e59068f59911563380"
   },
   "moveCount": 12,
   "undoCount": 0,
@@ -322,12 +359,12 @@
   "replayPayload": {
     "replayFormatVersion": 1,
     "levelId": "lvl-gf-05",
-    "levelSchemaVersion": 1,
-    "engineRulesVersion": "1.0.0",
+    "levelSchemaVersion": 2,
+    "engineRulesVersion": "2.0.0",
     "modeConfig": {
       "mode": "normal"
     },
-    "initialStateHash": "cdede57da4e8adbba6247b1dd7809854ae7658c57518b8a953905f8a34aaa364",
+    "initialStateHash": "e4703a5a60d48ce866da79f86fe56066a78ccfc8c997802d639ede99911a6225",
     "inputs": [
       {
         "type": "move",
@@ -379,24 +416,24 @@
       }
     ],
     "stepHashes": [
-      "652a3c51073d267dd1ace84c9cf9c1af1165f5046ddf2129a75de1c2151f1f92",
-      "f1b9966e6e9c4b7a8fb27f71c6874f2bb8e66676fb398c8e3b29d8a517ab8f4f",
-      "2b3ca2a9e412b3b820595a428175b25bc9d7788c22b72ae23fecdcad599ffeb4",
-      "6fdc950719e48a1ba9a9924cf43e3826a1a9bf4b7a36605b77dbe6c260854870",
-      "d7d1ee1a6363095a83461f6dd3c0b0eb540d8225a71b510445f049473c14c3b5",
-      "e15c52dc5c17ee6f896bdf779700386381abe9b33b5f9b5646d8787d32914ec8",
-      "fe280d9d33e908bb32104868882a2511183f6e90f03f681ba7175f99be8da25f",
-      "565cc6845ba1b6fdf49d04eeb0f017dd0389c73b7587febb732c064968468682",
-      "a9afa558ead49fe806933ea640dc59cc2fc41837114752331eb5a94997fbaaf8",
-      "b63202183ed36d10acf1e0452e69f1793a699a7530ecbc084403573940d2300c",
-      "6faeb9c15e765db5b376f03517e8fc15514a32ca07e8ff7541c255eb1cfd9746",
-      "e0fc8ab7d3bc31b13251008ce1700652ae230ebb9a62df78b2dce35209be705f"
+      "5c4197d0113bc36b55c58aadf1d843eb1e79695a986bf5192c404a471a1663de",
+      "718807ea320218d447a27a138131fa0739f25462a9e8a2b812801f5fa14fba0f",
+      "d7ea25a95031d8b315fee1ee520dedf973e147b7e4be3d5fffdb8a93457b8529",
+      "2c17232d39c3fe01d761d68a5e612aeb644e0ab023885dcca34e00bcb34e2df3",
+      "48377ba6e0e307aae0f19e29965a3a67c17773c34d70af68ec5d96eaad0d6eee",
+      "4ed95964f9cf491de06830c1d5cde7dd6ba8c205fdb5d77140d5bbc36749bbad",
+      "137c44e59decd21c49a38faf7ae0d67c2d62be169915583d5a7e4b1208b54d4a",
+      "e0f626af8087429ff4f079f239fa3768e12ce93e525eee7df4f3643234408374",
+      "7f8dd5021528f814e2145b067f7f76e83df506784029344b98882d4376909162",
+      "eba4fd0e745ffd6e6c98084ece66cbcfdf4ef960e18ae574ccd53725e49730e4",
+      "43fe8856d7b3f03555b7725be79f5e227ee962cd5f5062fa141464eb5ac17bd6",
+      "71fe47bfbb91f291b27554b372b4f80ae2f5a2019163d5e59068f59911563380"
     ],
     "checkpoints": [],
     "finalResult": {
       "solved": true,
       "status": "solved",
-      "finalStateHash": "e0fc8ab7d3bc31b13251008ce1700652ae230ebb9a62df78b2dce35209be705f"
+      "finalStateHash": "71fe47bfbb91f291b27554b372b4f80ae2f5a2019163d5e59068f59911563380"
     },
     "moveCount": 12,
     "undoCount": 0,

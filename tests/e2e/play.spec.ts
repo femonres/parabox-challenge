@@ -42,7 +42,15 @@ test.describe('Play View — Phaser 3 rendering, PV-01 touch controls, GR-08 mod
     await expect(readyBtn).toHaveAttribute('aria-pressed', 'false');
     await expect(readyBtn).toHaveAttribute('data-ready', 'false');
 
-    // Exercise all 4 PV-01 directional buttons + undo + reset
+    // Toggle WebAudio mute button in header
+    const muteBtn = page.getByTestId('audio-mute-btn');
+    await expect(muteBtn).toHaveAttribute('aria-pressed', 'false');
+    await muteBtn.click();
+    await expect(muteBtn).toHaveAttribute('aria-pressed', 'true');
+    await muteBtn.click();
+    await expect(muteBtn).toHaveAttribute('aria-pressed', 'false');
+
+    // Exercise all 4 PV-01 directional buttons + undo + peek-out + reset
     await page.getByTestId('touch-up').click();
     await expect(stage).toHaveAttribute('data-player-pos', '1,1');
     await expect(page.getByTestId('hud-moves')).toHaveText('1');
@@ -60,10 +68,20 @@ test.describe('Play View — Phaser 3 rendering, PV-01 touch controls, GR-08 mod
     await expect(page.getByTestId('hud-undos')).toHaveText('1');
     await expect(page.getByTestId('hud-moves')).toHaveText('3');
 
+    await expect(page.getByTestId('peek-out-btn')).toHaveCount(0);
     await page.getByTestId('touch-right').click();
     await expect(stage).toHaveAttribute('data-active-space', 'inner');
     await expect(stage).toHaveAttribute('data-containment-depth', '1');
     await expect(page.getByTestId('hud-last-event')).toContainText('entered_box');
+
+    const peekOutBtn = page.getByTestId('peek-out-btn');
+    await expect(peekOutBtn).toBeVisible();
+    await expect(stage).toHaveAttribute('data-peek-out', 'false');
+    await peekOutBtn.click();
+    await expect(peekOutBtn).toHaveAttribute('aria-pressed', 'true');
+    await expect(stage).toHaveAttribute('data-peek-out', 'true');
+    await peekOutBtn.click();
+    await expect(stage).toHaveAttribute('data-peek-out', 'false');
 
     await page.getByTestId('touch-reset').click();
     await expect(stage).toHaveAttribute('data-active-space', 'root');
@@ -105,7 +123,7 @@ test.describe('Play View — Phaser 3 rendering, PV-01 touch controls, GR-08 mod
     await expect(page.getByTestId('hud-depth')).toHaveText('0');
     await expect(page.getByTestId('hud-last-event')).toContainText('exited_box');
 
-    // 7. Move UP onto root player goal -> solved
+    // 7. Move UP onto root player goal -> solved + celebration overlay
     await page.getByTestId('touch-up').click();
     await expect(stage).toHaveAttribute('data-engine-status', 'solved');
     await expect(page.getByTestId('hud-status')).toHaveText('solved');
@@ -113,6 +131,10 @@ test.describe('Play View — Phaser 3 rendering, PV-01 touch controls, GR-08 mod
     await expect(page.getByTestId('hud-goals')).toHaveText('2/2');
     await expect(page.getByTestId('hud-progress')).toHaveText('100%');
     await expect(page.getByTestId('hud-last-event')).toContainText('level_solved');
+
+    await expect(page.getByTestId('victory-overlay')).toBeVisible();
+    await page.getByTestId('victory-stay-btn').click();
+    await expect(page.getByTestId('victory-overlay')).toBeHidden();
 
     // Open recorded replay directly in Replay View
     await page.getByTestId('open-replay-btn').click();

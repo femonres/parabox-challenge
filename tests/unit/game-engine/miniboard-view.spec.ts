@@ -118,7 +118,7 @@ describe('miniboard-view.spec.ts — MP-02 (EC-35: reconstruction, self-containm
     const level = makeLevel({
       spaces: [
         makeSpace('root', 12, 8, {
-          goals: [makeGoal('g-1', 11, 7, 'box')],
+          goals: [makeGoal('g-1', 11, 7, 'box'), makeGoal('g-p', 10, 7, 'player')],
         }),
       ],
       entities: [makePlayer('root', 0, 0), ...boxes],

@@ -1,0 +1,412 @@
+{
+  "fixtureFormatVersion": 1,
+  "fixtureId": "GF-12",
+  "title": "Transferencia directa Caja->Caja (exit A -> enter B) y contenedor immovable",
+  "coveredScenarios": [
+    "EC-41",
+    "EC-42"
+  ],
+  "level": {
+    "levelId": "lvl-gf-12",
+    "levelSchemaVersion": 2,
+    "title": "GF-12 Direct Transfer & Immovable Container",
+    "category": "official",
+    "solvabilityStatus": "verified",
+    "defaultTimeLimitMs": 120000,
+    "rootSpaceId": "root",
+    "spaces": [
+      {
+        "spaceId": "root",
+        "width": 6,
+        "height": 5,
+        "themeColor": "slate",
+        "walls": [],
+        "goals": [
+          {
+            "goalId": "g-root-player",
+            "position": {
+              "x": 3,
+              "y": 1
+            },
+            "kind": "player",
+            "requiredColor": null,
+            "required": true
+          }
+        ],
+        "specialTiles": []
+      },
+      {
+        "spaceId": "spaceA",
+        "width": 3,
+        "height": 3,
+        "themeColor": "blue",
+        "walls": [
+          {
+            "x": 0,
+            "y": 0
+          },
+          {
+            "x": 1,
+            "y": 0
+          },
+          {
+            "x": 2,
+            "y": 0
+          },
+          {
+            "x": 0,
+            "y": 2
+          },
+          {
+            "x": 1,
+            "y": 2
+          },
+          {
+            "x": 2,
+            "y": 2
+          }
+        ],
+        "goals": [],
+        "specialTiles": []
+      },
+      {
+        "spaceId": "spaceB",
+        "width": 5,
+        "height": 5,
+        "themeColor": "emerald",
+        "walls": [
+          {
+            "x": 0,
+            "y": 0
+          },
+          {
+            "x": 1,
+            "y": 0
+          },
+          {
+            "x": 3,
+            "y": 0
+          },
+          {
+            "x": 4,
+            "y": 0
+          },
+          {
+            "x": 0,
+            "y": 4
+          },
+          {
+            "x": 1,
+            "y": 4
+          },
+          {
+            "x": 2,
+            "y": 4
+          },
+          {
+            "x": 3,
+            "y": 4
+          },
+          {
+            "x": 4,
+            "y": 4
+          },
+          {
+            "x": 0,
+            "y": 1
+          },
+          {
+            "x": 0,
+            "y": 3
+          },
+          {
+            "x": 4,
+            "y": 1
+          },
+          {
+            "x": 4,
+            "y": 2
+          },
+          {
+            "x": 4,
+            "y": 3
+          }
+        ],
+        "goals": [
+          {
+            "goalId": "g-b-box",
+            "position": {
+              "x": 2,
+              "y": 2
+            },
+            "kind": "box",
+            "requiredColor": null,
+            "required": true
+          }
+        ],
+        "specialTiles": []
+      }
+    ],
+    "entities": [
+      {
+        "entityId": "player-1",
+        "kind": "player",
+        "spaceId": "root",
+        "position": {
+          "x": 1,
+          "y": 2
+        }
+      },
+      {
+        "entityId": "box-a",
+        "kind": "container_box",
+        "spaceId": "root",
+        "position": {
+          "x": 2,
+          "y": 2
+        },
+        "instanceId": "I_A",
+        "targetSpaceId": "spaceA",
+        "color": "blue",
+        "immovable": true
+      },
+      {
+        "entityId": "box-b",
+        "kind": "container_box",
+        "spaceId": "root",
+        "position": {
+          "x": 3,
+          "y": 2
+        },
+        "instanceId": "I_B",
+        "targetSpaceId": "spaceB",
+        "color": "emerald",
+        "immovable": true
+      },
+      {
+        "entityId": "inner-crate",
+        "kind": "solid_box",
+        "spaceId": "spaceB",
+        "position": {
+          "x": 1,
+          "y": 2
+        },
+        "initialContainmentStack": [
+          "I_B"
+        ]
+      }
+    ]
+  },
+  "modeConfig": {
+    "mode": "competitive",
+    "maxUndoCount": 10
+  },
+  "expectedWarnings": [],
+  "initialStateHash": "74a4d044e97e4a1ce4bd8761539b1461b64a877f2eb897b15d039a182f135e44",
+  "inputs": [
+    {
+      "type": "move",
+      "direction": "RIGHT"
+    },
+    {
+      "type": "move",
+      "direction": "RIGHT"
+    },
+    {
+      "type": "move",
+      "direction": "RIGHT"
+    },
+    {
+      "type": "move",
+      "direction": "RIGHT"
+    },
+    {
+      "type": "move",
+      "direction": "RIGHT"
+    },
+    {
+      "type": "move",
+      "direction": "UP"
+    },
+    {
+      "type": "move",
+      "direction": "RIGHT"
+    },
+    {
+      "type": "move",
+      "direction": "UP"
+    },
+    {
+      "type": "move",
+      "direction": "UP"
+    }
+  ],
+  "expectedStepEvents": [
+    {
+      "inputIndex": 0,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entered_box"
+      ]
+    },
+    {
+      "inputIndex": 1,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 2,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 3,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "exited_box",
+        "entered_box"
+      ]
+    },
+    {
+      "inputIndex": 4,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved",
+        "entity_moved",
+        "goal_state_changed"
+      ]
+    },
+    {
+      "inputIndex": 5,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 6,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 7,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 8,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "exited_box",
+        "goal_state_changed",
+        "level_solved"
+      ]
+    }
+  ],
+  "stepHashes": [
+    "b294841cc420047c589e1bf2955b86d0e8bbf440c0df9ed587f316fcfa0d180f",
+    "d65cb5ebcf704af97e4ac7916e27ae71ebc7000e12f6187aac9a9e1ddd790e77",
+    "d95711b7ce7ba2ced96fb9019bfd3bbd436c6d75863467f1a0da06e658f23ccb",
+    "9f5b3c1b5fbd619d1d374e97fee69fc009d9619d4b7d045e9faab5202efe2021",
+    "f668ce8860bd144cb8cb3a50f8db3966e48e87739e16ca111c32386dadfe4c70",
+    "337e0da99f28108176658cf2b5523300889d225ccbfba1e8feb5267dd85a745e",
+    "0ca41ed7dac2bc5b1cdb837f77f93ea6fac735e8f4087d243894bb8694809f54",
+    "084bf74aa6586af75ff54e2fee94a4a5aae8d3a6edcebc2a9638ee99c613dc6e",
+    "4b9d88a6314ca2ea2f210aa0138c07be66a18ff65a2950f32cbc77223a46f127"
+  ],
+  "checkpoints": [],
+  "finalResult": {
+    "solved": true,
+    "status": "solved",
+    "finalStateHash": "4b9d88a6314ca2ea2f210aa0138c07be66a18ff65a2950f32cbc77223a46f127"
+  },
+  "moveCount": 9,
+  "undoCount": 0,
+  "progressBps": 10000,
+  "replayPayload": {
+    "replayFormatVersion": 1,
+    "levelId": "lvl-gf-12",
+    "levelSchemaVersion": 2,
+    "engineRulesVersion": "2.0.0",
+    "modeConfig": {
+      "mode": "competitive",
+      "maxUndoCount": 10
+    },
+    "initialStateHash": "74a4d044e97e4a1ce4bd8761539b1461b64a877f2eb897b15d039a182f135e44",
+    "inputs": [
+      {
+        "type": "move",
+        "direction": "RIGHT"
+      },
+      {
+        "type": "move",
+        "direction": "RIGHT"
+      },
+      {
+        "type": "move",
+        "direction": "RIGHT"
+      },
+      {
+        "type": "move",
+        "direction": "RIGHT"
+      },
+      {
+        "type": "move",
+        "direction": "RIGHT"
+      },
+      {
+        "type": "move",
+        "direction": "UP"
+      },
+      {
+        "type": "move",
+        "direction": "RIGHT"
+      },
+      {
+        "type": "move",
+        "direction": "UP"
+      },
+      {
+        "type": "move",
+        "direction": "UP"
+      }
+    ],
+    "stepHashes": [
+      "b294841cc420047c589e1bf2955b86d0e8bbf440c0df9ed587f316fcfa0d180f",
+      "d65cb5ebcf704af97e4ac7916e27ae71ebc7000e12f6187aac9a9e1ddd790e77",
+      "d95711b7ce7ba2ced96fb9019bfd3bbd436c6d75863467f1a0da06e658f23ccb",
+      "9f5b3c1b5fbd619d1d374e97fee69fc009d9619d4b7d045e9faab5202efe2021",
+      "f668ce8860bd144cb8cb3a50f8db3966e48e87739e16ca111c32386dadfe4c70",
+      "337e0da99f28108176658cf2b5523300889d225ccbfba1e8feb5267dd85a745e",
+      "0ca41ed7dac2bc5b1cdb837f77f93ea6fac735e8f4087d243894bb8694809f54",
+      "084bf74aa6586af75ff54e2fee94a4a5aae8d3a6edcebc2a9638ee99c613dc6e",
+      "4b9d88a6314ca2ea2f210aa0138c07be66a18ff65a2950f32cbc77223a46f127"
+    ],
+    "checkpoints": [],
+    "finalResult": {
+      "solved": true,
+      "status": "solved",
+      "finalStateHash": "4b9d88a6314ca2ea2f210aa0138c07be66a18ff65a2950f32cbc77223a46f127"
+    },
+    "moveCount": 9,
+    "undoCount": 0,
+    "executionTimeMs": 3100
+  }
+}

@@ -37,10 +37,10 @@ test.describe('Editor View — cell painting, undo/redo, JSON serialization, GR-
     await redoBtn.click();
     await expect(cell).toHaveAttribute('data-wall', 'true');
 
-    // Export canonical JSON, mutate title, and re-import
+    // Export canonical v2 JSON, mutate title, and re-import
     await page.getByTestId('editor-export-json').click();
     const jsonTextarea = page.getByTestId('editor-json-textarea');
-    await expect(jsonTextarea).toHaveValue(/"levelSchemaVersion": 1/);
+    await expect(jsonTextarea).toHaveValue(/"levelSchemaVersion": 2/);
     const exportedJson = await jsonTextarea.inputValue();
     expect(exportedJson).toContain('"Basic Push"');
 
@@ -51,28 +51,59 @@ test.describe('Editor View — cell painting, undo/redo, JSON serialization, GR-
     await expect(titleInput).toHaveValue('Imported Puzzle');
   });
 
-  test('enforces GR-09 rule #4 (EVEN_SIDE_WITH_OPENING) and blocks invalid Playtest', async ({
+  test('inspects derived perimeter openings, supports themeColor/immovable, generates certified procedural bases, and enforces v2 Rules #4 and #5', async ({
     page,
   }) => {
     await gotoApp(page);
     await page.getByTestId('nav-editor').click();
     await expect(page.getByTestId('editor-grid')).toBeVisible();
 
-    await page.getByTestId('editor-template-select').selectOption('recursive_container');
+    await page.getByTestId('editor-template-select').selectOption('multi_opening_swallow');
+    const inspector = page.getByTestId('editor-perimeter-inspector');
+    await expect(inspector).toContainText('UP · Exit Only');
+    await expect(inspector).toContainText('LEFT · Entry + Exit');
+    await expect(inspector).toContainText('RIGHT · Entry + Exit');
+    await expect(inspector).toContainText('DOWN · Closed');
+
+    const immovableCheckbox = page.getByTestId('inspector-immovable-checkbox');
+    await expect(immovableCheckbox).not.toBeChecked();
+    await immovableCheckbox.click();
+    await expect(immovableCheckbox).toBeChecked();
+
+    const themeSelect = page.getByTestId('editor-space-theme-select');
+    await themeSelect.selectOption('indigo');
+    await expect(themeSelect).toHaveValue('indigo');
+
     const spaceList = page.getByTestId('editor-space-list');
     const innerSpaceBtn = spaceList.getByTestId('editor-space-inner');
     await innerSpaceBtn.click();
     await expect(innerSpaceBtn).toHaveAttribute('aria-pressed', 'true');
 
-    const heightInput = page.getByTestId('editor-space-height');
-    await expect(heightInput).toHaveValue('5');
-    await heightInput.fill('4');
-    await page.getByTestId('editor-resize-btn').click();
+    // Seal all openings on space "inner" -> Rule #4 NO_OPEN_BORDER_CELLS blocks publish & Playtest
+    await page.getByTestId('editor-tool-wall').click();
+    await page.getByTestId('editor-cell-1-0').click();
+    await page.getByTestId('editor-cell-3-0').click();
+    await page.getByTestId('editor-cell-0-2').click();
+    await page.getByTestId('editor-cell-4-2').click();
 
     const validationPanel = page.getByTestId('editor-validation-panel');
-    await expect(validationPanel).toContainText('EVEN_SIDE_WITH_OPENING');
+    await expect(validationPanel).toContainText('NO_OPEN_BORDER_CELLS');
     await expect(page.getByTestId('editor-validation-status')).toContainText('NOT PUBLISHABLE');
     await expect(page.getByTestId('editor-playtest-btn')).toBeDisabled();
+
+    // Erase required Player Goal on basic_push -> Rule #5 MISSING_REQUIRED_PLAYER_GOAL
+    await page.getByTestId('editor-template-select').selectOption('basic_push');
+    await page.getByTestId('editor-tool-erase').click();
+    await page.getByTestId('editor-cell-2-2').click();
+    await expect(validationPanel).toContainText('MISSING_REQUIRED_PLAYER_GOAL');
+    await expect(page.getByTestId('editor-validation-status')).toContainText('NOT PUBLISHABLE');
+
+    // Generate certified procedural base
+    await page.getByTestId('editor-generate-procedural-btn').click();
+    await expect(page.getByTestId('editor-title-input')).toHaveValue(/Procedural Base/);
+    await expect(page.getByTestId('editor-validation-status')).toHaveText('PUBLISHABLE');
+    await expect(validationPanel).toContainText('verified');
+    await expectNoHorizontalOverflow(page);
   });
 
   test('completes Playtest verification flow to unlock competitive publication', async ({

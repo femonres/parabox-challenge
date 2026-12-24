@@ -1,0 +1,304 @@
+{
+  "fixtureFormatVersion": 1,
+  "fixtureId": "GF-11",
+  "title": "Multi-opening 5x5 con huecos (1,0)/(3,0) + muro central (2,0) y Eat/Swallow (cause: swallowed)",
+  "coveredScenarios": [
+    "EC-37",
+    "EC-39"
+  ],
+  "level": {
+    "levelId": "lvl-gf-11",
+    "levelSchemaVersion": 2,
+    "title": "GF-11 Multi-Opening & Eat/Swallow",
+    "category": "official",
+    "solvabilityStatus": "verified",
+    "defaultTimeLimitMs": 120000,
+    "rootSpaceId": "root",
+    "spaces": [
+      {
+        "spaceId": "root",
+        "width": 5,
+        "height": 5,
+        "themeColor": "slate",
+        "walls": [
+          {
+            "x": 3,
+            "y": 2
+          }
+        ],
+        "goals": [
+          {
+            "goalId": "g-root-player",
+            "position": {
+              "x": 2,
+              "y": 1
+            },
+            "kind": "player",
+            "requiredColor": null,
+            "required": true
+          }
+        ],
+        "specialTiles": []
+      },
+      {
+        "spaceId": "inner",
+        "width": 5,
+        "height": 5,
+        "themeColor": "amber",
+        "walls": [
+          {
+            "x": 0,
+            "y": 0
+          },
+          {
+            "x": 2,
+            "y": 0
+          },
+          {
+            "x": 4,
+            "y": 0
+          },
+          {
+            "x": 0,
+            "y": 4
+          },
+          {
+            "x": 1,
+            "y": 4
+          },
+          {
+            "x": 2,
+            "y": 4
+          },
+          {
+            "x": 3,
+            "y": 4
+          },
+          {
+            "x": 4,
+            "y": 4
+          },
+          {
+            "x": 0,
+            "y": 1
+          },
+          {
+            "x": 0,
+            "y": 3
+          },
+          {
+            "x": 4,
+            "y": 1
+          },
+          {
+            "x": 4,
+            "y": 3
+          }
+        ],
+        "goals": [
+          {
+            "goalId": "g-inner-box",
+            "position": {
+              "x": 4,
+              "y": 2
+            },
+            "kind": "box",
+            "requiredColor": null,
+            "required": true
+          }
+        ],
+        "specialTiles": []
+      }
+    ],
+    "entities": [
+      {
+        "entityId": "player-1",
+        "kind": "player",
+        "spaceId": "root",
+        "position": {
+          "x": 0,
+          "y": 2
+        }
+      },
+      {
+        "entityId": "eater-1",
+        "kind": "container_box",
+        "spaceId": "root",
+        "position": {
+          "x": 1,
+          "y": 2
+        },
+        "instanceId": "I_EAT",
+        "targetSpaceId": "inner",
+        "color": "amber"
+      },
+      {
+        "entityId": "prey-1",
+        "kind": "solid_box",
+        "spaceId": "root",
+        "position": {
+          "x": 2,
+          "y": 2
+        }
+      }
+    ]
+  },
+  "modeConfig": {
+    "mode": "competitive",
+    "maxUndoCount": 10
+  },
+  "expectedWarnings": [],
+  "initialStateHash": "208d7cc1b9f94ae4dc1c6febd5f19509693fe08e4bef6add32dbadc275d836f5",
+  "inputs": [
+    {
+      "type": "move",
+      "direction": "RIGHT"
+    },
+    {
+      "type": "move",
+      "direction": "RIGHT"
+    },
+    {
+      "type": "move",
+      "direction": "RIGHT"
+    },
+    {
+      "type": "move",
+      "direction": "UP"
+    },
+    {
+      "type": "move",
+      "direction": "UP"
+    },
+    {
+      "type": "move",
+      "direction": "UP"
+    }
+  ],
+  "expectedStepEvents": [
+    {
+      "inputIndex": 0,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entered_box",
+        "entity_moved",
+        "entity_moved",
+        "goal_state_changed"
+      ]
+    },
+    {
+      "inputIndex": 1,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entered_box"
+      ]
+    },
+    {
+      "inputIndex": 2,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 3,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 4,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 5,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "exited_box",
+        "goal_state_changed",
+        "level_solved"
+      ]
+    }
+  ],
+  "stepHashes": [
+    "98bae9ba74dc976c601ae5da55e9cc1fd1eaa38ce831798b3f83af87658a78e1",
+    "b8c7a3f5f6c0a6c3c43c18af56762270dc907adda5509ec4d09e9aab4abf9e40",
+    "97501c2fdd489e4bd44d245bbc07f7267e7e2959def7f5f23af0e1f190a3eccb",
+    "e3479dd87040669c6dca235b0220b40053141c6a2d300e6a37e494167364361f",
+    "7c7fbfaa280dd826586b7a8ea437ae9b6fa80cbf2cb99983c3300b6467a3cefb",
+    "ddde6df78936c09c453fc780aea5415233446b0110ff0968b3e8514268269a1a"
+  ],
+  "checkpoints": [],
+  "finalResult": {
+    "solved": true,
+    "status": "solved",
+    "finalStateHash": "ddde6df78936c09c453fc780aea5415233446b0110ff0968b3e8514268269a1a"
+  },
+  "moveCount": 6,
+  "undoCount": 0,
+  "progressBps": 10000,
+  "replayPayload": {
+    "replayFormatVersion": 1,
+    "levelId": "lvl-gf-11",
+    "levelSchemaVersion": 2,
+    "engineRulesVersion": "2.0.0",
+    "modeConfig": {
+      "mode": "competitive",
+      "maxUndoCount": 10
+    },
+    "initialStateHash": "208d7cc1b9f94ae4dc1c6febd5f19509693fe08e4bef6add32dbadc275d836f5",
+    "inputs": [
+      {
+        "type": "move",
+        "direction": "RIGHT"
+      },
+      {
+        "type": "move",
+        "direction": "RIGHT"
+      },
+      {
+        "type": "move",
+        "direction": "RIGHT"
+      },
+      {
+        "type": "move",
+        "direction": "UP"
+      },
+      {
+        "type": "move",
+        "direction": "UP"
+      },
+      {
+        "type": "move",
+        "direction": "UP"
+      }
+    ],
+    "stepHashes": [
+      "98bae9ba74dc976c601ae5da55e9cc1fd1eaa38ce831798b3f83af87658a78e1",
+      "b8c7a3f5f6c0a6c3c43c18af56762270dc907adda5509ec4d09e9aab4abf9e40",
+      "97501c2fdd489e4bd44d245bbc07f7267e7e2959def7f5f23af0e1f190a3eccb",
+      "e3479dd87040669c6dca235b0220b40053141c6a2d300e6a37e494167364361f",
+      "7c7fbfaa280dd826586b7a8ea437ae9b6fa80cbf2cb99983c3300b6467a3cefb",
+      "ddde6df78936c09c453fc780aea5415233446b0110ff0968b3e8514268269a1a"
+    ],
+    "checkpoints": [],
+    "finalResult": {
+      "solved": true,
+      "status": "solved",
+      "finalStateHash": "ddde6df78936c09c453fc780aea5415233446b0110ff0968b3e8514268269a1a"
+    },
+    "moveCount": 6,
+    "undoCount": 0,
+    "executionTimeMs": 2400
+  }
+}

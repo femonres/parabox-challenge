@@ -42,7 +42,7 @@ describe('hash-sha256.spec.ts — GE-01, GR-12 (NIST FIPS 180-4, EC-32, binary o
       spaces: [
         makeSpace('root', 6, 3, {
           walls: [{ x: 0, y: 1 }],
-          goals: [makeGoal('g-1', 4, 1, 'box')],
+          goals: [makeGoal('g-1', 4, 1, 'box'), makeGoal('g-p', 5, 2, 'player')],
         }),
       ],
       entities: [makePlayer('root', 1, 1), makeSolidBox('b1', 'root', 2, 1)],
@@ -93,7 +93,11 @@ describe('hash-sha256.spec.ts — GE-01, GR-12 (NIST FIPS 180-4, EC-32, binary o
       category: 'official',
       solvabilityStatus: 'verified',
       defaultTimeLimitMs: 60_000,
-      spaces: [makeSpace('root', 5, 3, { goals: [makeGoal('g-1', 3, 1, 'box')] })],
+      spaces: [
+        makeSpace('root', 5, 3, {
+          goals: [makeGoal('g-1', 3, 1, 'box'), makeGoal('g-p', 4, 2, 'player')],
+        }),
+      ],
       entities: [makePlayer('root', 1, 1), makeSolidBox('b1', 'root', 2, 1)],
     });
 

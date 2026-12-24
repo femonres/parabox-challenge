@@ -26,7 +26,10 @@ import gf07 from './fixtures/GF-07-modes-undo-reset.fixture.json' with { type: '
 import gf08 from './fixtures/GF-08-long-competitive-55moves.fixture.json' with { type: 'json' };
 import gf09 from './fixtures/GF-09-long-normal-reset-52moves.fixture.json' with { type: 'json' };
 import gf10 from './fixtures/GF-10-miniboard-projection.fixture.json' with { type: 'json' };
+import gf11 from './fixtures/GF-11-multi-opening-swallow.fixture.json' with { type: 'json' };
+import gf12 from './fixtures/GF-12-direct-transfer-immovable.fixture.json' with { type: 'json' };
 import { deepFreeze } from './helpers/deep-freeze.js';
+import { makeGoal, makeLevel, makePerimeterWalls, makePlayer, makeSpace } from './helpers/level-builders.js';
 
 interface GoldenFixture {
   readonly fixtureFormatVersion: number;
@@ -68,10 +71,12 @@ const FIXTURES: ReadonlyArray<GoldenFixture> = [
   gf08,
   gf09,
   gf10,
+  gf11,
+  gf12,
 ] as unknown as ReadonlyArray<GoldenFixture>;
 
-describe('golden-fixtures.spec.ts — Integral execution & Zod validation of GF-01..GF-10', () => {
-  it('covers all 10 golden fixtures GF-01..GF-10 with explicit long fixtures GF-08 & GF-09', () => {
+describe('golden-fixtures.spec.ts — Integral execution & Zod validation of GF-01..GF-12 (v2.0.0)', () => {
+  it('covers all 12 golden fixtures GF-01..GF-12 including v2.0.0 GF-11 & GF-12 and long fixtures GF-08 & GF-09', () => {
     expect(FIXTURES.map((f) => f.fixtureId)).toEqual([
       'GF-01',
       'GF-02',
@@ -83,6 +88,8 @@ describe('golden-fixtures.spec.ts — Integral execution & Zod validation of GF-
       'GF-08',
       'GF-09',
       'GF-10',
+      'GF-11',
+      'GF-12',
     ]);
 
     // Verify GF-08 long competitive invariants
@@ -101,6 +108,65 @@ describe('golden-fixtures.spec.ts — Integral execution & Zod validation of GF-
     expect(f09.checkpoints.map((c) => c.moveSeq)).toEqual([25, 50]);
     expect(f09.checkpoints[0]?.moveCount).toBe(11);
     expect(f09.checkpoints[1]?.moveCount).toBe(36);
+
+    // Verify GF-11 Eat/Swallow (cause: 'swallowed') and lateral exit through (1,0) with central (2,0) walled
+    const f11 = FIXTURES[10]!;
+    const init11 = createInitialState(f11.level, f11.modeConfig);
+    expect(init11.ok).toBe(true);
+    if (init11.ok) {
+      const swallowStep = step(deepFreeze(init11.state), f11.inputs[0]!);
+      expect(swallowStep.accepted).toBe(true);
+      expect(swallowStep.events[0]).toMatchObject({
+        type: 'entered_box',
+        entityId: 'prey-1',
+        cause: 'swallowed',
+      });
+    }
+
+    // Verify GF-12 Direct Box->Box transfer (exit A -> enter B) and immovable BLOCKED_BY_IMMOVABLE
+    const f12 = FIXTURES[11]!;
+    const init12 = createInitialState(f12.level, f12.modeConfig);
+    expect(init12.ok).toBe(true);
+    if (init12.ok) {
+      let s = init12.state;
+      for (let i = 0; i < 3; i += 1) {
+        s = step(deepFreeze(s), f12.inputs[i]!).nextState;
+      }
+      const transferStep = step(deepFreeze(s), f12.inputs[3]!);
+      expect(transferStep.accepted).toBe(true);
+      expect(transferStep.events.map((e) => e.type)).toEqual(['exited_box', 'entered_box']);
+      expect(transferStep.events[0]).toMatchObject({ type: 'exited_box', containerInstanceId: 'I_A' });
+      expect(transferStep.events[1]).toMatchObject({ type: 'entered_box', containerInstanceId: 'I_B' });
+
+      // Pushing an immovable container with closed entry face yields BLOCKED_BY_IMMOVABLE
+      const immovableProbe = makeLevel({
+        levelId: 'gf-12-immovable-probe',
+        spaces: [
+          makeSpace('root', 5, 5, { goals: [makeGoal('gp', 4, 4, 'player')] }),
+          makeSpace('imm-closed', 3, 3, { walls: makePerimeterWalls(3, 3, { openSides: ['UP'] }) }),
+        ],
+        entities: [
+          makePlayer('root', 1, 2),
+          {
+            entityId: 'imm-box',
+            kind: 'container_box',
+            spaceId: 'root',
+            position: { x: 2, y: 2 },
+            instanceId: 'I_IMM',
+            targetSpaceId: 'imm-closed',
+            color: null,
+            immovable: true,
+          },
+        ],
+      });
+      const immInit = createInitialState(immovableProbe, { mode: 'normal' });
+      expect(immInit.ok).toBe(true);
+      if (immInit.ok) {
+        const blocked = step(deepFreeze(immInit.state), { type: 'move', direction: 'RIGHT' });
+        expect(blocked.accepted).toBe(false);
+        expect(blocked.rejectedReason).toBe('BLOCKED_BY_IMMOVABLE');
+      }
+    }
   });
 
   it.each(FIXTURES)('$fixtureId: passes Zod schemas, validateLevel, step-by-step execution and verifyReplay', (fixture) => {

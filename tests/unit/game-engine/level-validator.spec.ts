@@ -1,21 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import { validateLevel } from '@parabox/game-engine';
 import {
-  allOpenings,
   makeColoredBox,
   makeContainerBox,
   makeGoal,
   makeLevel,
-  makeOpenings,
+  makePerimeterWalls,
   makePlayer,
   makeSolidBox,
   makeSpace,
 } from './helpers/level-builders.js';
 
-describe('level-validator.spec.ts — GR-09, GR-03, GR-06 (EC-33, EC-34, 7 rules & 3 warnings)', () => {
+describe('level-validator.spec.ts — GR-09, GR-03, GR-06 (EC-33, EC-34, v2.0.0 rules & warnings)', () => {
   it('EC-33 Rule 1: rejects 0 players and 2 players with PLAYER_COUNT_INVALID', () => {
     const noPlayer = makeLevel({
-      spaces: [makeSpace('root', 5, 5, { goals: [makeGoal('g1', 1, 1, 'box')] })],
+      spaces: [
+        makeSpace('root', 5, 5, {
+          goals: [makeGoal('g1', 1, 1, 'box'), makeGoal('gp', 4, 4, 'player')],
+        }),
+      ],
       entities: [makeSolidBox('b1', 'root', 2, 2)],
     });
     const r0 = validateLevel(noPlayer);
@@ -40,7 +43,7 @@ describe('level-validator.spec.ts — GR-09, GR-03, GR-06 (EC-33, EC-34, 7 rules
       spaces: [makeSpace('root', 5, 5, { goals: [makeGoal('g1', 4, 4, 'player')] })],
       entities: [
         makePlayer('missing-space', 1, 1, { initialContainmentStack: ['missing-inst'] }),
-        makeContainerBox('c1', 'I_1', 'root', 2, 2, 'missing-target', allOpenings()),
+        makeContainerBox('c1', 'I_1', 'root', 2, 2, 'missing-target'),
       ],
     });
     const res = validateLevel(dangling);
@@ -55,16 +58,16 @@ describe('level-validator.spec.ts — GR-09, GR-03, GR-06 (EC-33, EC-34, 7 rules
         makeSpace('root', 5, 5, {
           walls: [
             { x: 1, y: 1 },
-            { x: 1, y: 1 }, // duplicate wall
-            { x: 9, y: 9 }, // out of bounds wall
+            { x: 1, y: 1 },
+            { x: 9, y: 9 },
           ],
-          goals: [makeGoal('g1', 4, 4, 'box')],
+          goals: [makeGoal('g1', 4, 4, 'box'), makeGoal('gp', 0, 0, 'player')],
         }),
       ],
       entities: [
-        makePlayer('root', 1, 1), // on wall!
+        makePlayer('root', 1, 1),
         makeSolidBox('b1', 'root', 2, 2),
-        makeSolidBox('b1', 'root', 2, 2), // duplicate entityId AND overlap!
+        makeSolidBox('b1', 'root', 2, 2),
       ],
     });
     const res = validateLevel(invalid);
@@ -76,40 +79,47 @@ describe('level-validator.spec.ts — GR-09, GR-03, GR-06 (EC-33, EC-34, 7 rules
     expect(res.errors.some((e) => e.rule === 1 && e.code === 'PLAYER_POSITION_INVALID')).toBe(true);
   });
 
-  it('EC-33 Rule 4: rejects 0 openings and even-side openings (4x5 with UP), and emits OPENING_BLOCKED_BY_WALL warning', () => {
-    const badOpenings = makeLevel({
+  it('EC-33 Rule 4 (v2.0.0): rejects fully walled target space (NO_OPEN_BORDER_CELLS) and warns on exit-only openings (CONTAINER_EXIT_ONLY_NO_CENTRAL_ENTRY)', () => {
+    const sealed = makeLevel({
       spaces: [
         makeSpace('root', 5, 5, { goals: [makeGoal('g1', 4, 4, 'player')] }),
-        makeSpace('even-w', 4, 5),
+        makeSpace('sealed', 5, 5, { walls: makePerimeterWalls(5, 5) }),
       ],
       entities: [
         makePlayer('root', 1, 1),
-        makeContainerBox('c-zero', 'I_0', 'root', 2, 2, 'even-w', makeOpenings()),
-        makeContainerBox('c-even', 'I_E', 'root', 3, 2, 'even-w', makeOpenings({ UP: true })),
+        makeContainerBox('c-sealed', 'I_S', 'root', 2, 2, 'sealed'),
       ],
     });
-    const rBad = validateLevel(badOpenings);
-    expect(rBad.valid).toBe(false);
-    expect(rBad.errors.some((e) => e.rule === 4 && e.code === 'OPENING_COUNT_INVALID')).toBe(true);
-    expect(rBad.errors.some((e) => e.rule === 4 && e.code === 'EVEN_SIDE_WITH_OPENING')).toBe(true);
+    const rSealed = validateLevel(sealed);
+    expect(rSealed.valid).toBe(false);
+    expect(rSealed.errors.some((e) => e.rule === 4 && e.code === 'NO_OPEN_BORDER_CELLS')).toBe(true);
 
-    // Warning OPENING_BLOCKED_BY_WALL (valid: true!)
-    const blockedOpening = makeLevel({
+    // 5x5 with lateral gaps (1,0) & (3,0) and central (2,0) walled -> valid with warning CONTAINER_EXIT_ONLY_NO_CENTRAL_ENTRY
+    const exitOnly = makeLevel({
       spaces: [
         makeSpace('root', 5, 5, { goals: [makeGoal('g1', 4, 4, 'player')] }),
-        makeSpace('s-inner', 5, 5, { walls: [{ x: 0, y: 2 }] }),
+        makeSpace('s-exit-only', 5, 5, {
+          walls: makePerimeterWalls(5, 5, {
+            openCells: [
+              { x: 1, y: 0 },
+              { x: 3, y: 0 },
+            ],
+          }),
+        }),
       ],
       entities: [
         makePlayer('root', 1, 1),
-        makeContainerBox('c1', 'I_1', 'root', 2, 2, 's-inner', makeOpenings({ LEFT: true })),
+        makeContainerBox('c-exit', 'I_E', 'root', 2, 2, 's-exit-only'),
       ],
     });
-    const rWarn = validateLevel(blockedOpening);
+    const rWarn = validateLevel(exitOnly);
     expect(rWarn.valid).toBe(true);
-    expect(rWarn.warnings.some((w) => w.rule === 4 && w.code === 'OPENING_BLOCKED_BY_WALL')).toBe(true);
+    expect(
+      rWarn.warnings.some((w) => w.rule === 4 && w.code === 'CONTAINER_EXIT_ONLY_NO_CENTRAL_ENTRY'),
+    ).toBe(true);
   });
 
-  it('EC-33 Rule 5: rejects 0 required goals, missing/incompatible colors and conflicting required goals on same cell', () => {
+  it('EC-33 Rule 5 (v2.0.0): enforces mandatory single Player Goal, color compatibility, and non-conflicting required goals', () => {
     const noRequired = makeLevel({
       spaces: [
         makeSpace('root', 5, 5, {
@@ -119,6 +129,37 @@ describe('level-validator.spec.ts — GR-09, GR-03, GR-06 (EC-33, EC-34, 7 rules
       entities: [makePlayer('root', 1, 1)],
     });
     expect(validateLevel(noRequired).errors.some((e) => e.rule === 5 && e.code === 'NO_REQUIRED_GOALS')).toBe(true);
+
+    const missingPlayerGoal = makeLevel({
+      spaces: [
+        makeSpace('root', 5, 5, {
+          goals: [makeGoal('g-box', 3, 2, 'box', { required: true })],
+        }),
+      ],
+      entities: [makePlayer('root', 1, 2), makeSolidBox('b1', 'root', 2, 2)],
+    });
+    expect(
+      validateLevel(missingPlayerGoal).errors.some(
+        (e) => e.rule === 5 && e.code === 'MISSING_REQUIRED_PLAYER_GOAL',
+      ),
+    ).toBe(true);
+
+    const multiplePlayerGoals = makeLevel({
+      spaces: [
+        makeSpace('root', 5, 5, {
+          goals: [
+            makeGoal('gp-1', 3, 2, 'player', { required: true }),
+            makeGoal('gp-2', 4, 2, 'player', { required: true }),
+          ],
+        }),
+      ],
+      entities: [makePlayer('root', 1, 2)],
+    });
+    expect(
+      validateLevel(multiplePlayerGoals).errors.some(
+        (e) => e.rule === 5 && e.code === 'MULTIPLE_REQUIRED_PLAYER_GOALS',
+      ),
+    ).toBe(true);
 
     const badGoals = makeLevel({
       spaces: [
@@ -141,26 +182,27 @@ describe('level-validator.spec.ts — GR-09, GR-03, GR-06 (EC-33, EC-34, 7 rules
   });
 
   it('EC-33 Rule 6: enforces EngineLimits (33x10, >64 spaces, 257 entities/space, acyclic depth 17) & initialContainmentStack chain', () => {
-    // 33x10 grid size exceeded
     const oversized = makeLevel({
       spaces: [makeSpace('root', 33, 10, { goals: [makeGoal('g1', 5, 5, 'player')] })],
       entities: [makePlayer('root', 1, 1)],
     });
     expect(validateLevel(oversized).errors.some((e) => e.rule === 6 && e.code === 'GRID_SIZE_EXCEEDED')).toBe(true);
 
-    // 257 entities in one space
     const manyBoxes = Array.from({ length: 256 }, (_, i) =>
       makeSolidBox(`b-${i}`, 'root', (i + 1) % 32, Math.floor((i + 1) / 32)),
     );
     const crowded = makeLevel({
-      spaces: [makeSpace('root', 32, 32, { goals: [makeGoal('g1', 31, 31, 'box')] })],
+      spaces: [
+        makeSpace('root', 32, 32, {
+          goals: [makeGoal('g1', 31, 31, 'box'), makeGoal('gp', 30, 31, 'player')],
+        }),
+      ],
       entities: [makePlayer('root', 0, 0), ...manyBoxes],
     });
     expect(
       validateLevel(crowded).errors.some((e) => e.rule === 6 && e.code === 'ENTITIES_PER_SPACE_EXCEEDED'),
     ).toBe(true);
 
-    // 65 spaces exceeded
     const spaces65 = Array.from({ length: 65 }, (_, i) =>
       makeSpace(`s-${i}`, 3, 3, {
         goals: i === 0 ? [makeGoal('g1', 2, 2, 'player')] : [],
@@ -175,14 +217,14 @@ describe('level-validator.spec.ts — GR-09, GR-03, GR-06 (EC-33, EC-34, 7 rules
       validateLevel(tooManySpaces).errors.some((e) => e.rule === 6 && e.code === 'SPACE_COUNT_EXCEEDED'),
     ).toBe(true);
 
-    // Acyclic containment depth 17 (> 16)
     const deepSpaces = Array.from({ length: 18 }, (_, i) =>
       makeSpace(`d-${i}`, 3, 3, {
+        walls: i > 0 ? makePerimeterWalls(3, 3, { openSides: ['LEFT'] }) : [],
         goals: i === 0 ? [makeGoal('g1', 2, 2, 'player')] : [],
       }),
     );
     const deepContainers = Array.from({ length: 17 }, (_, i) =>
-      makeContainerBox(`c-${i}`, `I_${i}`, `d-${i}`, 1, 1, `d-${i + 1}`, makeOpenings({ LEFT: true })),
+      makeContainerBox(`c-${i}`, `I_${i}`, `d-${i}`, 1, 1, `d-${i + 1}`),
     );
     const tooDeep = makeLevel({
       rootSpaceId: 'd-0',
@@ -193,17 +235,15 @@ describe('level-validator.spec.ts — GR-09, GR-03, GR-06 (EC-33, EC-34, 7 rules
     expect(deepRes.valid).toBe(false);
     expect(deepRes.errors.some((e) => e.rule === 6 && e.code === 'MAX_DEPTH_EXCEEDED')).toBe(true);
 
-    // Inconsistent initialContainmentStack chain
     const badChain = makeLevel({
       spaces: [
         makeSpace('root', 5, 5, { goals: [makeGoal('g1', 4, 4, 'player')] }),
-        makeSpace('s-a', 3, 3),
-        makeSpace('s-b', 3, 3),
+        makeSpace('s-a', 3, 3, { walls: makePerimeterWalls(3, 3, { openSides: ['LEFT'] }) }),
+        makeSpace('s-b', 3, 3, { walls: makePerimeterWalls(3, 3, { openSides: ['LEFT'] }) }),
       ],
       entities: [
-        makeContainerBox('ca', 'I_A', 'root', 1, 1, 's-a', makeOpenings({ LEFT: true })),
-        makeContainerBox('cb', 'I_B', 'root', 2, 1, 's-b', makeOpenings({ LEFT: true })),
-        // Player is in s-b, so stack [I_A] (which targets s-a) is inconsistent!
+        makeContainerBox('ca', 'I_A', 'root', 1, 1, 's-a'),
+        makeContainerBox('cb', 'I_B', 'root', 2, 1, 's-b'),
         makePlayer('s-b', 1, 1, { initialContainmentStack: ['I_A'] }),
       ],
     });
@@ -216,21 +256,16 @@ describe('level-validator.spec.ts — GR-09, GR-03, GR-06 (EC-33, EC-34, 7 rules
     const cyclicAndWarnings = makeLevel({
       rootSpaceId: 's-a',
       spaces: [
-        // Goal already satisfied at start -> ALREADY_SOLVED_AT_START!
         makeSpace('s-a', 5, 5, { goals: [makeGoal('g1', 2, 2, 'player')] }),
-        makeSpace('s-b', 5, 5),
+        makeSpace('s-b', 5, 5, {
+          walls: makePerimeterWalls(5, 5, { openSides: ['UP', 'DOWN', 'LEFT', 'RIGHT'] }),
+        }),
       ],
       entities: [
         makePlayer('s-a', 2, 2),
-        makeContainerBox('ca-to-b', 'I_AB', 's-a', 1, 1, 's-b', allOpenings(), {
-          kind: 'recursive_box',
-        }),
-        makeContainerBox('cb-to-a-1', 'I_BA_1', 's-b', 1, 1, 's-a', allOpenings(), {
-          kind: 'recursive_box',
-        }),
-        makeContainerBox('cb-to-a-2', 'I_BA_2', 's-b', 3, 1, 's-a', allOpenings(), {
-          kind: 'recursive_box',
-        }),
+        makeContainerBox('ca-to-b', 'I_AB', 's-a', 1, 1, 's-b', { kind: 'recursive_box' }),
+        makeContainerBox('cb-to-a-1', 'I_BA_1', 's-b', 1, 1, 's-a', { kind: 'recursive_box' }),
+        makeContainerBox('cb-to-a-2', 'I_BA_2', 's-b', 3, 1, 's-a', { kind: 'recursive_box' }),
       ],
     });
 

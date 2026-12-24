@@ -159,6 +159,7 @@ test.describe('Hub View — offline safety and end-to-end Web ↔ Hono API integ
 
     await expect(page.getByTestId('hud-status')).toHaveText('solved');
     await expect(page.getByTestId('hud-moves')).toHaveText('6');
+    await expect(page.getByTestId('victory-overlay')).toBeVisible();
 
     const submitBtn = page.getByTestId('submit-solution-btn');
     await expect(submitBtn).toBeEnabled();

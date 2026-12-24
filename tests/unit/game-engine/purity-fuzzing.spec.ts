@@ -15,11 +15,10 @@ import type { Direction, EngineAction, EntityDefinition, LevelDefinition } from 
 import { assertStateMapsUnchanged, deepFreeze, snapshotEngineStateMaps } from './helpers/deep-freeze.js';
 import { createDeterministicPrng, type DeterministicPrng } from './helpers/deterministic-prng.js';
 import {
-  allOpenings,
   makeContainerBox,
   makeGoal,
   makeLevel,
-  makeOpenings,
+  makePerimeterWalls,
   makePlayer,
   makeSolidBox,
   makeSpace,
@@ -148,7 +147,7 @@ function buildFuzzedLevel(prng: DeterministicPrng, seedIndex: number): LevelDefi
 
   const entities: EntityDefinition[] = [
     makePlayer('root', pPos.x, pPos.y),
-    makeContainerBox('c-1', 'I_1', 'root', c1Pos.x, c1Pos.y, 's-inner', allOpenings(), {
+    makeContainerBox('c-1', 'I_1', 'root', c1Pos.x, c1Pos.y, 's-inner', {
       kind: useCycle ? 'recursive_box' : 'container_box',
     }),
     makeSolidBox('b-1', 'root', b1Pos.x, b1Pos.y),
@@ -157,7 +156,7 @@ function buildFuzzedLevel(prng: DeterministicPrng, seedIndex: number): LevelDefi
 
   if (useCycle) {
     entities.push(
-      makeContainerBox('c-rec', 'I_R', 's-inner', 1, 1, 'root', makeOpenings({ LEFT: true, RIGHT: true }), {
+      makeContainerBox('c-rec', 'I_R', 's-inner', 1, 1, 'root', {
         kind: 'recursive_box',
         initialContainmentStack: ['I_1'],
       }),
@@ -172,9 +171,16 @@ function buildFuzzedLevel(prng: DeterministicPrng, seedIndex: number): LevelDefi
     spaces: [
       makeSpace('root', rootWidth, rootHeight, {
         walls: wallsRoot,
-        goals: [makeGoal('g-fuzz', goalPos.x, goalPos.y, 'box', { required: true })],
+        goals: [
+          makeGoal('g-fuzz', goalPos.x, goalPos.y, 'box', { required: true }),
+          makeGoal('g-fuzz-player', 0, 2, 'player', { required: true }),
+        ],
       }),
-      makeSpace('s-inner', innerWidth, innerHeight),
+      makeSpace('s-inner', innerWidth, innerHeight, {
+        walls: makePerimeterWalls(innerWidth, innerHeight, {
+          openSides: ['UP', 'DOWN', 'LEFT', 'RIGHT'],
+        }),
+      }),
     ],
     entities,
   });

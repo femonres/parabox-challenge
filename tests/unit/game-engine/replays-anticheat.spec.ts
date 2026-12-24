@@ -48,7 +48,7 @@ describe('replays-anticheat.spec.ts — GR-12 (EC-30, EC-31 & all 16 ReplayFailu
     // 2. INCOMPATIBLE_ENGINE_VERSION
     {
       const r = cloneReplay(gf08.replayPayload);
-      const tampered = { ...r, engineRulesVersion: '2.0.0' };
+      const tampered = { ...r, engineRulesVersion: '1.0.0' };
       const res = verifyReplay(gf08.level, tampered);
       expect(res).toEqual({ valid: false, reason: 'INCOMPATIBLE_ENGINE_VERSION' });
       if (!res.valid) observedReasons.add(res.reason);

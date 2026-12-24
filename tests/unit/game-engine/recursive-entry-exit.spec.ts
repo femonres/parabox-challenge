@@ -2,11 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { createInitialState, step } from '@parabox/game-engine';
 import { deepFreeze } from './helpers/deep-freeze.js';
 import {
-  allOpenings,
   makeContainerBox,
   makeGoal,
   makeLevel,
-  makeOpenings,
+  makePerimeterWalls,
   makePlayer,
   makeSolidBox,
   makeSpace,
@@ -17,11 +16,13 @@ describe('recursive-entry-exit.spec.ts — GR-03, GR-04, §11a (EC-06..EC-11, EC
     const level = makeLevel({
       spaces: [
         makeSpace('root', 6, 3, { goals: [makeGoal('g-1', 5, 2, 'player')] }),
-        makeSpace('s-b', 3, 3),
+        makeSpace('s-b', 3, 3, {
+          walls: makePerimeterWalls(3, 3, { openSides: ['LEFT'] }),
+        }),
       ],
       entities: [
         makePlayer('root', 1, 1),
-        makeContainerBox('box-b', 'I_B', 'root', 2, 1, 's-b', makeOpenings({ LEFT: true })),
+        makeContainerBox('box-b', 'I_B', 'root', 2, 1, 's-b'),
       ],
     });
 
@@ -45,11 +46,13 @@ describe('recursive-entry-exit.spec.ts — GR-03, GR-04, §11a (EC-06..EC-11, EC
           walls: [{ x: 3, y: 1 }],
           goals: [makeGoal('g-1', 0, 2, 'player')],
         }),
-        makeSpace('s-b', 5, 5),
+        makeSpace('s-b', 5, 5, {
+          walls: makePerimeterWalls(5, 5, { openSides: ['LEFT'] }),
+        }),
       ],
       entities: [
         makePlayer('root', 1, 1),
-        makeContainerBox('box-b', 'I_B', 'root', 2, 1, 's-b', makeOpenings({ LEFT: true })),
+        makeContainerBox('box-b', 'I_B', 'root', 2, 1, 's-b'),
       ],
     });
 
@@ -74,11 +77,13 @@ describe('recursive-entry-exit.spec.ts — GR-03, GR-04, §11a (EC-06..EC-11, EC
           walls: [{ x: 3, y: 1 }],
           goals: [makeGoal('g-1', 4, 2, 'player')],
         }),
-        makeSpace('s-b', 5, 5),
+        makeSpace('s-b', 5, 5, {
+          walls: makePerimeterWalls(5, 5, { openSides: ['LEFT'] }),
+        }),
       ],
       entities: [
         makePlayer('root', 1, 1),
-        makeContainerBox('box-b', 'I_B', 'root', 2, 1, 's-b', makeOpenings({ LEFT: true })),
+        makeContainerBox('box-b', 'I_B', 'root', 2, 1, 's-b'),
       ],
     });
 
@@ -114,13 +119,15 @@ describe('recursive-entry-exit.spec.ts — GR-03, GR-04, §11a (EC-06..EC-11, EC
       spaces: [
         makeSpace('root', 5, 3, {
           walls: [{ x: 3, y: 1 }],
-          goals: [makeGoal('g-1', 1, 2, 'box')],
+          goals: [makeGoal('g-1', 1, 2, 'box'), makeGoal('g-p', 4, 2, 'player')],
         }),
-        makeSpace('s-b', 5, 5),
+        makeSpace('s-b', 5, 5, {
+          walls: makePerimeterWalls(5, 5, { openSides: ['LEFT'] }),
+        }),
       ],
       entities: [
         makePlayer('root', 1, 1),
-        makeContainerBox('box-b', 'I_B', 'root', 2, 1, 's-b', makeOpenings({ LEFT: true })),
+        makeContainerBox('box-b', 'I_B', 'root', 2, 1, 's-b'),
         makeSolidBox('inner-c', 's-b', 0, 2, ['I_B']),
       ],
     });
@@ -145,12 +152,15 @@ describe('recursive-entry-exit.spec.ts — GR-03, GR-04, §11a (EC-06..EC-11, EC
           goals: [makeGoal('g-1', 4, 2, 'player')],
         }),
         makeSpace('s-b', 5, 5, {
-          walls: [{ x: 1, y: 2 }],
+          walls: makePerimeterWalls(5, 5, {
+            openSides: ['LEFT'],
+            extraWalls: [{ x: 1, y: 2 }],
+          }),
         }),
       ],
       entities: [
         makePlayer('root', 1, 1),
-        makeContainerBox('box-b', 'I_B', 'root', 2, 1, 's-b', makeOpenings({ LEFT: true })),
+        makeContainerBox('box-b', 'I_B', 'root', 2, 1, 's-b'),
         makeSolidBox('inner-c', 's-b', 0, 2, ['I_B']),
       ],
     });
@@ -173,11 +183,13 @@ describe('recursive-entry-exit.spec.ts — GR-03, GR-04, §11a (EC-06..EC-11, EC
           walls: [{ x: 3, y: 1 }],
           goals: [makeGoal('g-1', 4, 2, 'player')],
         }),
-        makeSpace('s-b', 5, 5),
+        makeSpace('s-b', 5, 5, {
+          walls: makePerimeterWalls(5, 5, { openSides: ['RIGHT'] }),
+        }),
       ],
       entities: [
         makePlayer('root', 1, 1),
-        makeContainerBox('box-b', 'I_B', 'root', 2, 1, 's-b', makeOpenings({ RIGHT: true })),
+        makeContainerBox('box-b', 'I_B', 'root', 2, 1, 's-b'),
       ],
     });
 
@@ -199,12 +211,14 @@ describe('recursive-entry-exit.spec.ts — GR-03, GR-04, §11a (EC-06..EC-11, EC
           walls: [{ x: 4, y: 1 }],
           goals: [makeGoal('g-1', 5, 2, 'player')],
         }),
-        makeSpace('s-b', 3, 3),
+        makeSpace('s-b', 3, 3, {
+          walls: makePerimeterWalls(3, 3, { openSides: ['UP', 'DOWN', 'LEFT', 'RIGHT'] }),
+        }),
       ],
       entities: [
         makePlayer('root', 1, 1),
         makeSolidBox('box-s', 'root', 2, 1),
-        makeContainerBox('box-b', 'I_B', 'root', 3, 1, 's-b', allOpenings()),
+        makeContainerBox('box-b', 'I_B', 'root', 3, 1, 's-b'),
       ],
     });
 
@@ -227,10 +241,12 @@ describe('recursive-entry-exit.spec.ts — GR-03, GR-04, §11a (EC-06..EC-11, EC
     const level = makeLevel({
       spaces: [
         makeSpace('root', 5, 3, { goals: [makeGoal('g-1', 3, 1, 'player')] }),
-        makeSpace('s-b', 5, 5),
+        makeSpace('s-b', 5, 5, {
+          walls: makePerimeterWalls(5, 5, { openSides: ['RIGHT'] }),
+        }),
       ],
       entities: [
-        makeContainerBox('box-b', 'I_B', 'root', 2, 1, 's-b', makeOpenings({ RIGHT: true })),
+        makeContainerBox('box-b', 'I_B', 'root', 2, 1, 's-b'),
         makePlayer('s-b', 4, 2, { initialContainmentStack: ['I_B'] }),
       ],
     });
@@ -252,14 +268,16 @@ describe('recursive-entry-exit.spec.ts — GR-03, GR-04, §11a (EC-06..EC-11, EC
     });
   });
 
-  it('EC-14: rejects exit from non-central side cell (4, 0) in 5x5 space', () => {
+  it('EC-14 (v2.0.0 Option A): exits container B from non-central open border cell (4, 0) in 5x5 space', () => {
     const level = makeLevel({
       spaces: [
         makeSpace('root', 5, 3, { goals: [makeGoal('g-1', 4, 2, 'player')] }),
-        makeSpace('s-b', 5, 5),
+        makeSpace('s-b', 5, 5, {
+          walls: makePerimeterWalls(5, 5, { openCells: [{ x: 4, y: 0 }] }),
+        }),
       ],
       entities: [
-        makeContainerBox('box-b', 'I_B', 'root', 2, 1, 's-b', makeOpenings({ RIGHT: true })),
+        makeContainerBox('box-b', 'I_B', 'root', 2, 1, 's-b'),
         makePlayer('s-b', 4, 0, { initialContainmentStack: ['I_B'] }),
       ],
     });
@@ -268,22 +286,24 @@ describe('recursive-entry-exit.spec.ts — GR-03, GR-04, §11a (EC-06..EC-11, EC
     expect(init.ok).toBe(true);
     if (!init.ok) return;
 
-    const s0 = deepFreeze(init.state);
-    const res = step(s0, { type: 'move', direction: 'RIGHT' });
-    expect(res.accepted).toBe(false);
-    expect(res.rejectedReason).toBe('OPENING_NOT_CENTERED_OR_EVEN_SIDE');
-    expect(res.nextState).toBe(s0);
+    const res = step(deepFreeze(init.state), { type: 'move', direction: 'RIGHT' });
+    expect(res.accepted).toBe(true);
+    expect(res.nextState.entities.get('player-1')?.spaceId).toBe('root');
+    expect(res.nextState.entities.get('player-1')?.position).toEqual({ x: 3, y: 1 });
+    expect(res.events[0]).toMatchObject({ type: 'exited_box', exitSide: 'RIGHT' });
   });
 
-  it('EC-15: rejects exit when parent container has no opening on exitSide (OPENING_MISSING)', () => {
+  it('EC-15 (v2.0.0 Option A): rejects exit toward walled border cell with BLOCKED_BY_WALL', () => {
     const level = makeLevel({
       spaces: [
         makeSpace('root', 5, 3, { goals: [makeGoal('g-1', 4, 2, 'player')] }),
-        makeSpace('s-b', 5, 5),
+        makeSpace('s-b', 3, 3, {
+          walls: makePerimeterWalls(3, 3, { openSides: ['LEFT'] }),
+        }),
       ],
       entities: [
-        makeContainerBox('box-b', 'I_B', 'root', 2, 1, 's-b', makeOpenings({ LEFT: true })),
-        makePlayer('s-b', 4, 2, { initialContainmentStack: ['I_B'] }),
+        makeContainerBox('box-b', 'I_B', 'root', 2, 1, 's-b'),
+        makePlayer('s-b', 1, 1, { initialContainmentStack: ['I_B'] }),
       ],
     });
 
@@ -294,7 +314,7 @@ describe('recursive-entry-exit.spec.ts — GR-03, GR-04, §11a (EC-06..EC-11, EC
     const s0 = deepFreeze(init.state);
     const res = step(s0, { type: 'move', direction: 'RIGHT' });
     expect(res.accepted).toBe(false);
-    expect(res.rejectedReason).toBe('OPENING_MISSING');
+    expect(res.rejectedReason).toBe('BLOCKED_BY_WALL');
     expect(res.nextState).toBe(s0);
   });
 
@@ -305,10 +325,12 @@ describe('recursive-entry-exit.spec.ts — GR-03, GR-04, §11a (EC-06..EC-11, EC
           walls: [{ x: 3, y: 1 }],
           goals: [makeGoal('g-1', 4, 2, 'player')],
         }),
-        makeSpace('s-b', 5, 5),
+        makeSpace('s-b', 5, 5, {
+          walls: makePerimeterWalls(5, 5, { openSides: ['RIGHT'] }),
+        }),
       ],
       entities: [
-        makeContainerBox('box-b', 'I_B', 'root', 2, 1, 's-b', makeOpenings({ RIGHT: true })),
+        makeContainerBox('box-b', 'I_B', 'root', 2, 1, 's-b'),
         makePlayer('s-b', 4, 2, { initialContainmentStack: ['I_B'] }),
       ],
     });
@@ -325,14 +347,17 @@ describe('recursive-entry-exit.spec.ts — GR-03, GR-04, §11a (EC-06..EC-11, EC
   });
 
   it('EC-17 (§11a): pushes outer box C atomically on exit (subcase A), and cancels atomically if C is blocked (subcase B)', () => {
-    // Subcase A: outer box C can move from (3,1) to (4,1).
     const levelA = makeLevel({
       spaces: [
-        makeSpace('root', 6, 3, { goals: [makeGoal('g-1', 4, 1, 'box')] }),
-        makeSpace('s-b', 3, 3),
+        makeSpace('root', 6, 3, {
+          goals: [makeGoal('g-1', 4, 1, 'box'), makeGoal('g-p', 3, 1, 'player')],
+        }),
+        makeSpace('s-b', 3, 3, {
+          walls: makePerimeterWalls(3, 3, { openSides: ['RIGHT'] }),
+        }),
       ],
       entities: [
-        makeContainerBox('box-b', 'I_B', 'root', 2, 1, 's-b', makeOpenings({ RIGHT: true })),
+        makeContainerBox('box-b', 'I_B', 'root', 2, 1, 's-b'),
         makeSolidBox('box-c', 'root', 3, 1),
         makePlayer('s-b', 2, 1, { initialContainmentStack: ['I_B'] }),
       ],
@@ -350,17 +375,18 @@ describe('recursive-entry-exit.spec.ts — GR-03, GR-04, §11a (EC-06..EC-11, EC
     expect(resA.nextState.entities.get('player-1')?.containmentStack).toEqual([]);
     expect(resA.events.slice(0, 2).map((e) => e.type)).toEqual(['entity_moved', 'exited_box']);
 
-    // Subcase B: outer box C is blocked by Wall at (4,1) -> atomic cancellation.
     const levelB = makeLevel({
       spaces: [
         makeSpace('root', 6, 3, {
           walls: [{ x: 4, y: 1 }],
-          goals: [makeGoal('g-1', 5, 2, 'box')],
+          goals: [makeGoal('g-1', 5, 2, 'box'), makeGoal('g-p', 5, 1, 'player')],
         }),
-        makeSpace('s-b', 3, 3),
+        makeSpace('s-b', 3, 3, {
+          walls: makePerimeterWalls(3, 3, { openSides: ['RIGHT'] }),
+        }),
       ],
       entities: [
-        makeContainerBox('box-b', 'I_B', 'root', 2, 1, 's-b', makeOpenings({ RIGHT: true })),
+        makeContainerBox('box-b', 'I_B', 'root', 2, 1, 's-b'),
         makeSolidBox('box-c', 'root', 3, 1),
         makePlayer('s-b', 2, 1, { initialContainmentStack: ['I_B'] }),
       ],
@@ -381,12 +407,16 @@ describe('recursive-entry-exit.spec.ts — GR-03, GR-04, §11a (EC-06..EC-11, EC
     const level = makeLevel({
       spaces: [
         makeSpace('root', 5, 3, { goals: [makeGoal('g-1', 2, 1, 'player')] }),
-        makeSpace('s-a', 5, 5),
-        makeSpace('s-b', 3, 3),
+        makeSpace('s-a', 5, 5, {
+          walls: makePerimeterWalls(5, 5, { openSides: ['RIGHT'] }),
+        }),
+        makeSpace('s-b', 3, 3, {
+          walls: makePerimeterWalls(3, 3, { openSides: ['RIGHT'] }),
+        }),
       ],
       entities: [
-        makeContainerBox('box-a', 'I_A', 'root', 1, 1, 's-a', makeOpenings({ RIGHT: true })),
-        makeContainerBox('box-b', 'I_B', 's-a', 4, 2, 's-b', makeOpenings({ RIGHT: true }), {
+        makeContainerBox('box-a', 'I_A', 'root', 1, 1, 's-a'),
+        makeContainerBox('box-b', 'I_B', 's-a', 4, 2, 's-b', {
           initialContainmentStack: ['I_A'],
         }),
         makePlayer('s-b', 2, 1, { initialContainmentStack: ['I_A', 'I_B'] }),

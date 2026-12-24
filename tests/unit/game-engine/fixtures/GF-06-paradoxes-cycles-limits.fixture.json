@@ -8,7 +8,7 @@
   ],
   "level": {
     "levelId": "lvl-gf-06",
-    "levelSchemaVersion": 1,
+    "levelSchemaVersion": 2,
     "title": "GF-06 Paradoxes & Mutual Cycles",
     "category": "official",
     "solvabilityStatus": "verified",
@@ -47,7 +47,64 @@
         "spaceId": "s-b",
         "width": 5,
         "height": 5,
-        "walls": [],
+        "walls": [
+          {
+            "x": 0,
+            "y": 0
+          },
+          {
+            "x": 1,
+            "y": 0
+          },
+          {
+            "x": 2,
+            "y": 0
+          },
+          {
+            "x": 3,
+            "y": 0
+          },
+          {
+            "x": 4,
+            "y": 0
+          },
+          {
+            "x": 0,
+            "y": 4
+          },
+          {
+            "x": 1,
+            "y": 4
+          },
+          {
+            "x": 2,
+            "y": 4
+          },
+          {
+            "x": 3,
+            "y": 4
+          },
+          {
+            "x": 4,
+            "y": 4
+          },
+          {
+            "x": 0,
+            "y": 1
+          },
+          {
+            "x": 0,
+            "y": 3
+          },
+          {
+            "x": 4,
+            "y": 1
+          },
+          {
+            "x": 4,
+            "y": 3
+          }
+        ],
         "goals": [
           {
             "goalId": "g-b",
@@ -66,7 +123,56 @@
         "spaceId": "s-a",
         "width": 5,
         "height": 5,
-        "walls": [],
+        "walls": [
+          {
+            "x": 0,
+            "y": 0
+          },
+          {
+            "x": 1,
+            "y": 0
+          },
+          {
+            "x": 3,
+            "y": 0
+          },
+          {
+            "x": 4,
+            "y": 0
+          },
+          {
+            "x": 0,
+            "y": 4
+          },
+          {
+            "x": 1,
+            "y": 4
+          },
+          {
+            "x": 3,
+            "y": 4
+          },
+          {
+            "x": 4,
+            "y": 4
+          },
+          {
+            "x": 0,
+            "y": 1
+          },
+          {
+            "x": 0,
+            "y": 3
+          },
+          {
+            "x": 4,
+            "y": 1
+          },
+          {
+            "x": 4,
+            "y": 3
+          }
+        ],
         "goals": [],
         "specialTiles": []
       }
@@ -91,12 +197,6 @@
         },
         "instanceId": "I_R",
         "targetSpaceId": "s-root",
-        "openings": {
-          "UP": false,
-          "DOWN": false,
-          "LEFT": true,
-          "RIGHT": false
-        },
         "color": null
       },
       {
@@ -109,12 +209,6 @@
         },
         "instanceId": "I_B",
         "targetSpaceId": "s-b",
-        "openings": {
-          "UP": false,
-          "DOWN": false,
-          "LEFT": true,
-          "RIGHT": true
-        },
         "color": null
       },
       {
@@ -123,16 +217,10 @@
         "spaceId": "s-b",
         "position": {
           "x": 1,
-          "y": 0
+          "y": 1
         },
         "instanceId": "I_A",
         "targetSpaceId": "s-a",
-        "openings": {
-          "UP": true,
-          "DOWN": true,
-          "LEFT": true,
-          "RIGHT": true
-        },
         "color": null,
         "initialContainmentStack": [
           "I_B"
@@ -144,16 +232,10 @@
         "spaceId": "s-a",
         "position": {
           "x": 1,
-          "y": 0
+          "y": 1
         },
         "instanceId": "I_AB",
         "targetSpaceId": "s-b",
-        "openings": {
-          "UP": true,
-          "DOWN": true,
-          "LEFT": true,
-          "RIGHT": true
-        },
         "color": null,
         "initialContainmentStack": [
           "I_B",
@@ -178,7 +260,7 @@
     "mode": "normal"
   },
   "expectedWarnings": [],
-  "initialStateHash": "aa072ade7f8c2fc7590c37ce67880413d16e8f92bb75dc7d8508b05b996705fc",
+  "initialStateHash": "f0c69620512d7196c848423b349a4ae0b0fa3b8eabc24bbaa855b4087882c27c",
   "inputs": [
     {
       "type": "move",
@@ -311,22 +393,22 @@
     }
   ],
   "stepHashes": [
-    "a7db79bd8b9c32e9651a4deab87b6ca10f01f54283b8789790bcefce2df47201",
-    "c911b2044f3bcd2e9fdd52a63c68d409ed6708b5bcaac5cc960642cbd9865eac",
-    "1105297a5715f47e0685a3a6578938acf23ec3fbc286dfdeb1ddc79b17045487",
-    "c0e3b3c68eb163760611ea218cd8f6b6ca25d0f97a02bf1b9d5a7201c11486ec",
-    "83da39f303bfd400832c2a041852cc2ccb44c2c6d4b3539a77b45d52b72ddfaa",
-    "2c325e90d7b5860a5173e8069d417c369aaff5f2cf097487daf8480455c919ae",
-    "b1c65e51005d8e8f329ab4269472ede84738a026cdb01597a2d26ef3535006a0",
-    "bf3c6fd09b36ec72055a9b941dbb341137cc71e839aadc9572d94d9a395c9882",
-    "648e41e972bc52e3da7b3a0c0d085794acc60bbf63f79a12ef05f75431e488da",
-    "51acafb83b69d129794dfe23fc90327e761224d03ce77d681f0de42a29beb265"
+    "a244505ce8000be70dbee8886992072727aece5a8afa129f4a82a26bab35291a",
+    "801379aedfa9006aed685c85375a2a15f85220db4e1a052a4a796d047f059e28",
+    "8ff32f925fe11ec441d3ed6e00add1e219ecf1eb2a77ad4af216e7c35029cfd2",
+    "6ecd85fc7332741a83f5a002001e105a7d7a8264664b968b609ffc3a2eea3667",
+    "034c2a7f272f99f0c5ec7dabead866cd4ec2856b5e95c819c3ab68b426d82255",
+    "604cd07ac6bfeaefb2f20c3813bebe8071d781ad96e72971af0779e70d521777",
+    "e48e8b670cd04c44125ac08e077c5e536f5daeb1069215bac22a86a8a99d3cc3",
+    "a8f04e3a1217161ab732d116ee330868fe079df8d1a29591c40116018b6d7a18",
+    "cb57d3daaec9eeda59b895a6c969e0666c22f0dd2aa3abedfdbde346f5ad1549",
+    "b9d2ead0e69b6e419a7bf89e5709251acce2dd5f558b69c47c03540be912d8b5"
   ],
   "checkpoints": [],
   "finalResult": {
     "solved": true,
     "status": "solved",
-    "finalStateHash": "51acafb83b69d129794dfe23fc90327e761224d03ce77d681f0de42a29beb265"
+    "finalStateHash": "b9d2ead0e69b6e419a7bf89e5709251acce2dd5f558b69c47c03540be912d8b5"
   },
   "moveCount": 10,
   "undoCount": 0,
@@ -334,12 +416,12 @@
   "replayPayload": {
     "replayFormatVersion": 1,
     "levelId": "lvl-gf-06",
-    "levelSchemaVersion": 1,
-    "engineRulesVersion": "1.0.0",
+    "levelSchemaVersion": 2,
+    "engineRulesVersion": "2.0.0",
     "modeConfig": {
       "mode": "normal"
     },
-    "initialStateHash": "aa072ade7f8c2fc7590c37ce67880413d16e8f92bb75dc7d8508b05b996705fc",
+    "initialStateHash": "f0c69620512d7196c848423b349a4ae0b0fa3b8eabc24bbaa855b4087882c27c",
     "inputs": [
       {
         "type": "move",
@@ -383,22 +465,22 @@
       }
     ],
     "stepHashes": [
-      "a7db79bd8b9c32e9651a4deab87b6ca10f01f54283b8789790bcefce2df47201",
-      "c911b2044f3bcd2e9fdd52a63c68d409ed6708b5bcaac5cc960642cbd9865eac",
-      "1105297a5715f47e0685a3a6578938acf23ec3fbc286dfdeb1ddc79b17045487",
-      "c0e3b3c68eb163760611ea218cd8f6b6ca25d0f97a02bf1b9d5a7201c11486ec",
-      "83da39f303bfd400832c2a041852cc2ccb44c2c6d4b3539a77b45d52b72ddfaa",
-      "2c325e90d7b5860a5173e8069d417c369aaff5f2cf097487daf8480455c919ae",
-      "b1c65e51005d8e8f329ab4269472ede84738a026cdb01597a2d26ef3535006a0",
-      "bf3c6fd09b36ec72055a9b941dbb341137cc71e839aadc9572d94d9a395c9882",
-      "648e41e972bc52e3da7b3a0c0d085794acc60bbf63f79a12ef05f75431e488da",
-      "51acafb83b69d129794dfe23fc90327e761224d03ce77d681f0de42a29beb265"
+      "a244505ce8000be70dbee8886992072727aece5a8afa129f4a82a26bab35291a",
+      "801379aedfa9006aed685c85375a2a15f85220db4e1a052a4a796d047f059e28",
+      "8ff32f925fe11ec441d3ed6e00add1e219ecf1eb2a77ad4af216e7c35029cfd2",
+      "6ecd85fc7332741a83f5a002001e105a7d7a8264664b968b609ffc3a2eea3667",
+      "034c2a7f272f99f0c5ec7dabead866cd4ec2856b5e95c819c3ab68b426d82255",
+      "604cd07ac6bfeaefb2f20c3813bebe8071d781ad96e72971af0779e70d521777",
+      "e48e8b670cd04c44125ac08e077c5e536f5daeb1069215bac22a86a8a99d3cc3",
+      "a8f04e3a1217161ab732d116ee330868fe079df8d1a29591c40116018b6d7a18",
+      "cb57d3daaec9eeda59b895a6c969e0666c22f0dd2aa3abedfdbde346f5ad1549",
+      "b9d2ead0e69b6e419a7bf89e5709251acce2dd5f558b69c47c03540be912d8b5"
     ],
     "checkpoints": [],
     "finalResult": {
       "solved": true,
       "status": "solved",
-      "finalStateHash": "51acafb83b69d129794dfe23fc90327e761224d03ce77d681f0de42a29beb265"
+      "finalStateHash": "b9d2ead0e69b6e419a7bf89e5709251acce2dd5f558b69c47c03540be912d8b5"
     },
     "moveCount": 10,
     "undoCount": 0,
