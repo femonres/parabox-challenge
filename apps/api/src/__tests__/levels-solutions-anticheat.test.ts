@@ -27,10 +27,11 @@ function makeSimpleLevel(
   levelId: string,
   category: LevelDefinition['category'],
   solvabilityStatus: LevelDefinition['solvabilityStatus'] = 'unverified',
+  includePlayerGoal = true,
 ): LevelDefinition {
   return {
     levelId,
-    levelSchemaVersion: 1,
+    levelSchemaVersion: 2,
     title: `Test Level ${levelId}`,
     category,
     solvabilityStatus,
@@ -41,6 +42,7 @@ function makeSimpleLevel(
         spaceId: 'root',
         width: 5,
         height: 5,
+        themeColor: 'slate',
         walls: [],
         goals: [
           {
@@ -50,6 +52,17 @@ function makeSimpleLevel(
             requiredColor: null,
             required: true,
           },
+          ...(includePlayerGoal
+            ? [
+                {
+                  goalId: 'g_player',
+                  position: { x: 2, y: 2 },
+                  kind: 'player' as const,
+                  requiredColor: null,
+                  required: true,
+                },
+              ]
+            : []),
         ],
         specialTiles: [],
       },
@@ -265,6 +278,38 @@ describe('levels CRUD, publication GR-09, attempts, solutions, and anti-cheat', 
     expect(kOk.level.competitiveEnabled).toBe(true);
   });
 
+  it('rejects publishing a level without a required Player Goal (v2.0.0 GR-07/GR-09)', async () => {
+    const { app, token } = createHarness();
+    const aliceToken = await token(SEED_IDS.aliceId);
+
+    const noPlayerGoalDef = makeSimpleLevel('pub-no-player-goal', 'community', 'unverified', false);
+    const nCreate = LevelDetailResponseSchema.parse(
+      await (
+        await app.request('/api/v1/levels', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${aliceToken}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            title: 'No Player Goal',
+            visibility: 'public',
+            definition: noPlayerGoalDef,
+          }),
+        })
+      ).json(),
+    );
+    const nFailRes = await app.request(`/api/v1/levels/${nCreate.level.id}/publish`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${aliceToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ markAuthorTested: true }),
+    });
+    expect(nFailRes.status).toBe(422);
+    const nFailErr = ApiErrorResponseSchema.parse(await nFailRes.json());
+    expect(nFailErr.error.code).toBe('LEVEL_VALIDATION_FAILED');
+    const structuralErrors = nFailErr.error.details?.['structuralErrors'] as Array<{
+      code?: string;
+    }>;
+    expect(structuralErrors.some((e) => e.code === 'MISSING_REQUIRED_PLAYER_GOAL')).toBe(true);
+  });
+
   it('verifies solutions in plain JSON, gzip, and zstd, uses server clock (GR-10), preserves solutionId (DB-02), and rejects cheating', async () => {
     const { app, repo, token, advanceMs } = createHarness();
     const carolToken = await token(SEED_IDS.carolId);
@@ -373,10 +418,12 @@ describe('levels CRUD, publication GR-09, attempts, solutions, and anti-cheat', 
     expect(submit3.improved).toBe(true);
     expect(submit3.durationMs).toBe(2500);
 
-    // 4. Read back replay via GET /solutions/:id/replay and verify against game-engine
+    // 4. Read back replay via GET /solutions/:id/replay and verify against game-engine v2.0.0
     const replayRes = await app.request(`/api/v1/solutions/${submit3.solutionId}/replay`);
     expect(replayRes.status).toBe(200);
     const replayDto = ReplayResponseSchema.parse(await replayRes.json());
+    expect(replayDto.replayPayload.engineRulesVersion).toBe('2.0.0');
+    expect(replayDto.replayPayload.levelSchemaVersion).toBe(2);
     expect(verifyReplay(level1Detail.definition, replayDto.replayPayload).valid).toBe(true);
 
     // 5. Anti-cheat: STEP_HASH_MISMATCH

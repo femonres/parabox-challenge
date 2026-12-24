@@ -1060,9 +1060,10 @@ export class InMemoryApiRepository implements ApiRepository {
     const active: StoredMultiplayerMatchRecord[] = [];
     for (const match of this.matches.values()) {
       if (
-        match.status === 'waiting' ||
-        match.status === 'countdown' ||
-        match.status === 'playing'
+        match.isPrivate === false &&
+        (match.status === 'waiting' ||
+          match.status === 'countdown' ||
+          match.status === 'playing')
       ) {
         active.push(match);
       }

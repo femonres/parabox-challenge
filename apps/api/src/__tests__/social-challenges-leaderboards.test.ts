@@ -433,6 +433,22 @@ describe('profiles, friends, private/daily challenges, leaderboards, and multipl
     expect(room.phase).toBe('waiting');
     expect(repo.getMultiplayerMatchByRoomIdForTests(room.roomId)?.timeLimitMs).toBe(240000);
 
+    // Create a private room -> persisted as isPrivate: true, excluded from public discovery
+    const createPrivateRoomRes = await app.request('/api/v1/multiplayer/rooms', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${aliceToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        levelVersionId: SEED_IDS.version1Id,
+        mode: 'first_to_solve',
+        maxPlayers: 4,
+        isPrivate: true,
+      }),
+    });
+    expect(createPrivateRoomRes.status).toBe(201);
+    const privateRoom = MultiplayerRoomSummarySchema.parse(await createPrivateRoomRes.json());
+    expect(privateRoom.isPrivate).toBe(true);
+    expect(repo.getMultiplayerMatchByRoomIdForTests(privateRoom.roomId)?.isPrivate).toBe(true);
+
     const listedRooms = MultiplayerRoomsPageSchema.parse(
       await (
         await app.request('/api/v1/multiplayer/rooms', {
@@ -441,5 +457,6 @@ describe('profiles, friends, private/daily challenges, leaderboards, and multipl
       ).json(),
     );
     expect(listedRooms.items.map((r) => r.roomId)).toEqual([room.roomId]);
+    expect(listedRooms.items.map((r) => r.roomId)).not.toContain(privateRoom.roomId);
   });
 });

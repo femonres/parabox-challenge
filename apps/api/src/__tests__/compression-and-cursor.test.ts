@@ -14,7 +14,7 @@ import {
 
 const SIMPLE_LEVEL: LevelDefinition = {
   levelId: 'comp-test-level',
-  levelSchemaVersion: 1,
+  levelSchemaVersion: 2,
   title: 'Compression Test Level',
   category: 'official',
   solvabilityStatus: 'verified',
@@ -25,12 +25,20 @@ const SIMPLE_LEVEL: LevelDefinition = {
       spaceId: 'root',
       width: 5,
       height: 5,
+      themeColor: 'slate',
       walls: [],
       goals: [
         {
           goalId: 'g1',
           position: { x: 3, y: 2 },
           kind: 'box',
+          requiredColor: null,
+          required: true,
+        },
+        {
+          goalId: 'g_player',
+          position: { x: 2, y: 2 },
+          kind: 'player',
           requiredColor: null,
           required: true,
         },

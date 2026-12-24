@@ -1503,8 +1503,6 @@ export class PostgresApiRepository implements ApiRepository {
   }
 
   // --- Multiplayer Rooms ---
-  // Note: public.multiplayer_matches does not currently define an `is_private` column;
-  // discovered database rooms expose `isPrivate: false` until a schema migration adds it.
 
   public async listActiveRooms(filter: ListRoomsFilter): Promise<RoomDiscoveryRow[]> {
     const params: unknown[] = [];
@@ -1522,14 +1520,16 @@ export class PostgresApiRepository implements ApiRepository {
       status: MultiplayerPhase;
       player_count: string;
       max_players: number;
+      is_private: boolean;
       created_at: string;
     }>(
       `SELECT m.room_id, m.level_version_id, m.mode, m.status,
-              COUNT(mmp.id) AS player_count, m.max_players,
+              COUNT(mmp.id) AS player_count, m.max_players, m.is_private,
               ${TS_UTC('m.created_at')} AS created_at
        FROM public.multiplayer_matches m
        LEFT JOIN public.multiplayer_match_participants mmp ON mmp.match_id = m.id
        WHERE m.status IN ('waiting', 'countdown', 'playing')
+         AND m.is_private = false
          ${cursorSql}
        GROUP BY m.id
        ORDER BY m.created_at DESC, m.room_id DESC
@@ -1544,7 +1544,7 @@ export class PostgresApiRepository implements ApiRepository {
       phase: r.status,
       playerCount: Number(r.player_count),
       maxPlayers: r.max_players,
-      isPrivate: false,
+      isPrivate: r.is_private,
       createdAt: r.created_at,
     }));
   }
@@ -1559,6 +1559,7 @@ export class PostgresApiRepository implements ApiRepository {
       max_undo_count: number;
       time_limit_ms: number;
       allow_progress_tiebreak: boolean;
+      is_private: boolean;
       status: MultiplayerPhase;
       started_at: string | null;
       ended_at: string | null;
@@ -1568,11 +1569,11 @@ export class PostgresApiRepository implements ApiRepository {
     }>(
       `INSERT INTO public.multiplayer_matches (
          room_id, level_version_id, mode, max_players, max_undo_count,
-         time_limit_ms, allow_progress_tiebreak, status, created_at, updated_at
+         time_limit_ms, allow_progress_tiebreak, is_private, status, created_at, updated_at
        )
-       VALUES ($1, $2::uuid, $3, $4, $5, $6, $7, 'waiting', $8::timestamptz, $8::timestamptz)
+       VALUES ($1, $2::uuid, $3, $4, $5, $6, $7, $8, 'waiting', $9::timestamptz, $9::timestamptz)
        RETURNING id, room_id, level_version_id, mode, max_players, max_undo_count,
-                 time_limit_ms, allow_progress_tiebreak, status,
+                 time_limit_ms, allow_progress_tiebreak, is_private, status,
                  ${TS_UTC_NULLABLE('started_at')} AS started_at,
                  ${TS_UTC_NULLABLE('ended_at')} AS ended_at,
                  ${TS_UTC_NULLABLE('retain_until')} AS retain_until,
@@ -1586,6 +1587,7 @@ export class PostgresApiRepository implements ApiRepository {
         input.maxUndoCount,
         input.timeLimitMs,
         input.allowProgressTiebreak,
+        input.isPrivate,
         input.nowIso,
       ],
     );
@@ -1600,7 +1602,7 @@ export class PostgresApiRepository implements ApiRepository {
       timeLimitMs: r.time_limit_ms,
       allowProgressTiebreak: r.allow_progress_tiebreak,
       status: r.status,
-      isPrivate: input.isPrivate,
+      isPrivate: r.is_private,
       startedAt: r.started_at,
       endedAt: r.ended_at,
       retainUntil: r.retain_until,

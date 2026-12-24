@@ -106,12 +106,12 @@ function buildSeededSolution(params: {
 }
 
 /**
- * Builds deterministic in-memory fixtures matching `supabase/seed.sql` identically.
+ * Builds deterministic in-memory fixtures matching `supabase/seed.sql` (v2.0.0) identically.
  */
 export function createSeedDataset(): SeedDataset {
   const level1Def: LevelDefinition = {
     levelId: SEED_IDS.level1Id,
-    levelSchemaVersion: 1,
+    levelSchemaVersion: 2,
     title: 'Intro Recursive Push',
     category: 'official',
     solvabilityStatus: 'verified',
@@ -122,6 +122,7 @@ export function createSeedDataset(): SeedDataset {
         spaceId: 'root',
         width: 5,
         height: 5,
+        themeColor: 'slate',
         walls: [
           { x: 0, y: 0 }, { x: 1, y: 0 }, { x: 2, y: 0 }, { x: 3, y: 0 }, { x: 4, y: 0 },
           { x: 0, y: 4 }, { x: 1, y: 4 }, { x: 2, y: 4 }, { x: 3, y: 4 }, { x: 4, y: 4 },
@@ -136,6 +137,7 @@ export function createSeedDataset(): SeedDataset {
         spaceId: 'inner_a',
         width: 3,
         height: 3,
+        themeColor: 'cyan',
         walls: [
           { x: 0, y: 0 }, { x: 1, y: 0 }, { x: 2, y: 0 },
           { x: 0, y: 2 }, { x: 1, y: 2 }, { x: 2, y: 2 },
@@ -156,7 +158,6 @@ export function createSeedDataset(): SeedDataset {
         position: { x: 3, y: 2 },
         instanceId: 'inst_inner_a_1',
         targetSpaceId: 'inner_a',
-        openings: { UP: false, DOWN: false, LEFT: true, RIGHT: false },
         color: null,
       },
     ],
@@ -164,7 +165,7 @@ export function createSeedDataset(): SeedDataset {
 
   const level2Def: LevelDefinition = {
     levelId: SEED_IDS.level2Id,
-    levelSchemaVersion: 1,
+    levelSchemaVersion: 2,
     title: 'Twin Containers',
     category: 'competitive',
     solvabilityStatus: 'verified',
@@ -175,11 +176,13 @@ export function createSeedDataset(): SeedDataset {
         spaceId: 'root',
         width: 5,
         height: 5,
+        themeColor: 'slate',
         walls: [
           { x: 0, y: 0 }, { x: 4, y: 0 }, { x: 0, y: 4 }, { x: 4, y: 4 },
         ],
         goals: [
           { goalId: 'g_blue_root', position: { x: 3, y: 3 }, kind: 'colored', requiredColor: 'blue', required: true },
+          { goalId: 'g_player_root', position: { x: 1, y: 3 }, kind: 'player', requiredColor: null, required: true },
         ],
         specialTiles: [],
       },
@@ -187,7 +190,12 @@ export function createSeedDataset(): SeedDataset {
         spaceId: 'vault_blue',
         width: 3,
         height: 3,
-        walls: [],
+        themeColor: 'blue',
+        walls: [
+          { x: 0, y: 0 }, { x: 1, y: 0 }, { x: 2, y: 0 },
+          { x: 2, y: 1 },
+          { x: 0, y: 2 }, { x: 1, y: 2 }, { x: 2, y: 2 },
+        ],
         goals: [
           { goalId: 'g_box_vault', position: { x: 1, y: 1 }, kind: 'box', requiredColor: null, required: true },
         ],
@@ -204,7 +212,6 @@ export function createSeedDataset(): SeedDataset {
         position: { x: 3, y: 1 },
         instanceId: 'inst_vault_1',
         targetSpaceId: 'vault_blue',
-        openings: { UP: false, DOWN: false, LEFT: true, RIGHT: false },
         color: 'blue',
       },
       { entityId: 'box_inner', kind: 'solid_box', spaceId: 'vault_blue', position: { x: 0, y: 1 } },
@@ -213,7 +220,7 @@ export function createSeedDataset(): SeedDataset {
 
   const level3Def: LevelDefinition = {
     levelId: SEED_IDS.level3Id,
-    levelSchemaVersion: 1,
+    levelSchemaVersion: 2,
     title: 'Friends Sandbox Draft',
     category: 'community',
     solvabilityStatus: 'unverified',
@@ -224,9 +231,11 @@ export function createSeedDataset(): SeedDataset {
         spaceId: 'root',
         width: 5,
         height: 5,
+        themeColor: 'slate',
         walls: [{ x: 2, y: 0 }, { x: 2, y: 4 }],
         goals: [
           { goalId: 'g_box_1', position: { x: 3, y: 2 }, kind: 'box', requiredColor: null, required: true },
+          { goalId: 'g_player_1', position: { x: 2, y: 2 }, kind: 'player', requiredColor: null, required: true },
         ],
         specialTiles: [],
       },
@@ -239,7 +248,7 @@ export function createSeedDataset(): SeedDataset {
 
   const level4Def: LevelDefinition = {
     levelId: SEED_IDS.level4ArchivedId,
-    levelSchemaVersion: 1,
+    levelSchemaVersion: 2,
     title: 'Legacy Vault Puzzle',
     category: 'official',
     solvabilityStatus: 'verified',
@@ -250,9 +259,11 @@ export function createSeedDataset(): SeedDataset {
         spaceId: 'root',
         width: 5,
         height: 5,
+        themeColor: 'slate',
         walls: [{ x: 4, y: 2 }],
         goals: [
           { goalId: 'g_box_legacy', position: { x: 3, y: 2 }, kind: 'box', requiredColor: null, required: true },
+          { goalId: 'g_player_legacy', position: { x: 2, y: 2 }, kind: 'player', requiredColor: null, required: true },
         ],
         specialTiles: [],
       },
@@ -365,7 +376,7 @@ export function createSeedDataset(): SeedDataset {
       id: SEED_IDS.version1Id,
       levelId: SEED_IDS.level1Id,
       versionNumber: 1,
-      schemaVersion: 1,
+      schemaVersion: 2,
       definition: level1Def,
       defaultTimeLimitMs: 180000,
       validationWarnings: [],
@@ -375,7 +386,7 @@ export function createSeedDataset(): SeedDataset {
       id: SEED_IDS.version2Id,
       levelId: SEED_IDS.level2Id,
       versionNumber: 1,
-      schemaVersion: 1,
+      schemaVersion: 2,
       definition: level2Def,
       defaultTimeLimitMs: 240000,
       validationWarnings: [],
@@ -385,7 +396,7 @@ export function createSeedDataset(): SeedDataset {
       id: SEED_IDS.version3Id,
       levelId: SEED_IDS.level3Id,
       versionNumber: 1,
-      schemaVersion: 1,
+      schemaVersion: 2,
       definition: level3Def,
       defaultTimeLimitMs: 300000,
       validationWarnings: [],
@@ -395,7 +406,7 @@ export function createSeedDataset(): SeedDataset {
       id: SEED_IDS.version4ArchivedId,
       levelId: SEED_IDS.level4ArchivedId,
       versionNumber: 1,
-      schemaVersion: 1,
+      schemaVersion: 2,
       definition: level4Def,
       defaultTimeLimitMs: 180000,
       validationWarnings: [],

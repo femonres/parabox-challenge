@@ -60,7 +60,7 @@ describe('auth, rate limiting, CORS, and standard error envelopes', () => {
     expect(HealthResponseSchema.parse(json)).toMatchObject({
       status: 'ok',
       service: 'parabox-api',
-      engineRulesVersion: '1.0.0',
+      engineRulesVersion: '2.0.0',
     });
 
     // Disallowed origin must not reflect Access-Control-Allow-Origin
