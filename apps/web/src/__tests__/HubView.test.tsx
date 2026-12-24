@@ -66,7 +66,7 @@ function createApiRouterMock() {
         status: 'ok',
         service: 'parabox-api',
         version: '0.1.0',
-        engineRulesVersion: '1.0.0',
+        engineRulesVersion: '2.0.0',
       });
     }
 

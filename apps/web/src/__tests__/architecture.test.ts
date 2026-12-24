@@ -46,6 +46,13 @@ describe('Architectural separation — React vs Phaser 3 (ADR-0005)', () => {
     }
   });
 
+  it('RecursiveBoardScene implements live Droste recursion up to MAX_VISUAL_DEPTH = 4 without visitedSpaces early cutoff', () => {
+    const sceneContent = fs.readFileSync(path.join(PHASER_DIR, 'RecursiveBoardScene.ts'), 'utf8');
+    expect(sceneContent).toContain('MAX_VISUAL_DEPTH = 4');
+    expect(sceneContent).toContain('inspectSpaceOpenings');
+    expect(sceneContent).not.toContain('visitedSpaces');
+  });
+
   it('production TypeScript files under src/** contain zero explicit any annotations', () => {
     const prodFiles = collectSourceFiles(SRC_DIR);
     expect(prodFiles.length).toBeGreaterThanOrEqual(8);

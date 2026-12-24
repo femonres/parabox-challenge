@@ -16,6 +16,7 @@ import {
   type EngineState,
 } from '@parabox/game-engine';
 import { createStarterTemplates } from '@parabox/level-editor';
+import { ALL_CAMPAIGN_LEVELS } from '../data/campaign';
 import { CURATED_LEVELS } from '../data/catalog';
 import { SAMPLE_REPLAYS } from '../data/sampleReplays';
 import { GameBoard } from './GameBoard';
@@ -285,6 +286,7 @@ export function ReplayView({
       ...recordedReplays.map((r) => r.level),
       ...extraLevels,
       ...CURATED_LEVELS.map((c) => c.level),
+      ...ALL_CAMPAIGN_LEVELS.map((c) => c.level),
       ...starterLevels,
     ];
     const matchedLevel =
@@ -358,6 +360,7 @@ export function ReplayView({
         <GameBoard
           state={activeFrame.state}
           events={animateTransition ? activeFrame.events : []}
+          level={activeLevel}
           readOnly
         />
 

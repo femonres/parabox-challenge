@@ -19,10 +19,18 @@ import {
   type ReplayRecorderState,
 } from '@parabox/game-engine';
 import { formatApiError, type ParaboxApiClient } from '../api/paraboxApiClient';
+import { playSoundForEvents } from '../audio/soundSynth';
+import {
+  computeCampaignStars,
+  getNextCampaignLevel,
+  type CampaignLevelEntry,
+} from '../data/campaign';
 import { CURATED_LEVELS, findCatalogLevel } from '../data/catalog';
 import { GameBoard } from './GameBoard';
 import type { AsyncAttemptLaunch } from './HubView';
 import { TouchControls } from './TouchControls';
+
+const AUTO_ADVANCE_MS = 2_800;
 
 export interface PlaytestSession {
   readonly id: number;
@@ -33,14 +41,29 @@ export interface AsyncAttemptSession extends AsyncAttemptLaunch {
   readonly id: number;
 }
 
+export interface CampaignPlaySession {
+  readonly id: number;
+  readonly kind: 'campaign' | 'procedural';
+  readonly campaignLevelId?: string;
+  readonly worldTitle: string;
+  readonly stageLabel: string;
+  readonly parMoves: number;
+  readonly level: LevelDefinition;
+}
+
 export interface PlayViewProps {
   readonly playtest: PlaytestSession | null;
   readonly asyncAttempt: AsyncAttemptSession | null;
+  readonly campaignSession: CampaignPlaySession | null;
   readonly apiClient: ParaboxApiClient;
   readonly onExitPlaytest: () => void;
   readonly onClearPlaytest: () => void;
   readonly onExitAsyncAttempt: () => void;
   readonly onClearAsyncAttempt: () => void;
+  readonly onExitCampaign: () => void;
+  readonly onClearCampaign: () => void;
+  readonly onCampaignSolved: (campaignLevelId: string, moves: number, parMoves: number) => void;
+  readonly onAdvanceCampaignLevel: (nextEntry: CampaignLevelEntry) => void;
   readonly onPlaytestSolved: (level: LevelDefinition, replay: ReplayPayload) => void;
   readonly onOpenReplay: (level: LevelDefinition, replay: ReplayPayload, label: string) => void;
 }
@@ -51,6 +74,7 @@ interface PlaySessionState {
   readonly state: EngineState;
   readonly recorder: ReplayRecorderState;
   readonly lastEvents: ReadonlyArray<EngineEvent>;
+  readonly actionSeq: number;
   readonly startedAtMs: number;
   readonly capturedSolvedReplay: ReplayPayload | null;
   readonly initError: string | null;
@@ -77,7 +101,6 @@ function createSession(
   const modeConfig = buildModeConfig(mode, options?.maxUndoCount);
   const init = createInitialState(level, modeConfig);
   if (!init.ok) {
-    // Fallback to first curated level only if an invalid custom level somehow reached PlayView
     const fallbackLevel = CURATED_LEVELS[0]!.level;
     const fallbackInit = createInitialState(fallbackLevel, modeConfig);
     if (!fallbackInit.ok) {
@@ -89,6 +112,7 @@ function createSession(
       state: fallbackInit.state,
       recorder: createReplayRecorder(fallbackInit.state),
       lastEvents: [],
+      actionSeq: 0,
       startedAtMs: Date.now(),
       capturedSolvedReplay: null,
       initError: `Failed to initialize "${level.title}": ${init.errors.map((e) => e.code).join(', ')}`,
@@ -103,6 +127,7 @@ function createSession(
       ...(options?.levelVersionId !== undefined ? { levelVersionId: options.levelVersionId } : {}),
     }),
     lastEvents: [],
+    actionSeq: 0,
     startedAtMs: Date.now(),
     capturedSolvedReplay: null,
     initError: null,
@@ -120,6 +145,10 @@ function formatLastEvent(events: ReadonlyArray<EngineEvent>): string {
   const rejected = events.find((e) => e.type === 'action_rejected');
   if (rejected && rejected.type === 'action_rejected') {
     return `action_rejected (${rejected.reason})`;
+  }
+  const swallowed = events.find((e) => e.type === 'entered_box' && e.cause === 'swallowed');
+  if (swallowed && swallowed.type === 'entered_box') {
+    return `entered_box [swallowed] (${swallowed.fromSpaceId} → ${swallowed.toSpaceId})`;
   }
   const entered = events.find((e) => e.type === 'entered_box');
   if (entered && entered.type === 'entered_box') {
@@ -147,11 +176,16 @@ function formatLastEvent(events: ReadonlyArray<EngineEvent>): string {
 export function PlayView({
   playtest,
   asyncAttempt,
+  campaignSession,
   apiClient,
   onExitPlaytest,
   onClearPlaytest,
   onExitAsyncAttempt,
   onClearAsyncAttempt,
+  onExitCampaign,
+  onClearCampaign,
+  onCampaignSolved,
+  onAdvanceCampaignLevel,
   onPlaytestSolved,
   onOpenReplay,
 }: PlayViewProps) {
@@ -160,6 +194,8 @@ export function PlayView({
   const [isSubmittingSolution, setIsSubmittingSolution] = useState<boolean>(false);
   const [submitResult, setSubmitResult] = useState<SubmitSolutionResponse | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [victoryDismissed, setVictoryDismissed] = useState<boolean>(false);
+  const [countdownMs, setCountdownMs] = useState<number | null>(null);
 
   const [session, setSession] = useState<PlaySessionState>(() => {
     if (asyncAttempt) {
@@ -167,6 +203,9 @@ export function PlayView({
         maxUndoCount: asyncAttempt.attempt?.maxUndoCount,
         levelVersionId: asyncAttempt.levelVersionId,
       });
+    }
+    if (campaignSession) {
+      return createSession(campaignSession.level, 'normal');
     }
     if (playtest) {
       return createSession(
@@ -178,27 +217,33 @@ export function PlayView({
   });
 
   const lastNotifiedPlaytestRef = useRef<ReplayPayload | null>(null);
+  const lastNotifiedCampaignSolveRef = useRef<number | null>(null);
   const lastPlaytestIdRef = useRef<number | null>(playtest?.id ?? null);
   const lastAsyncIdRef = useRef<number | null>(asyncAttempt?.id ?? null);
+  const lastCampaignIdRef = useRef<number | null>(campaignSession?.id ?? null);
 
   // Sync whenever a new playtest session is launched from Editor View.
   useEffect(() => {
     if (playtest && playtest.id !== lastPlaytestIdRef.current) {
       lastPlaytestIdRef.current = playtest.id;
       lastNotifiedPlaytestRef.current = null;
+      setVictoryDismissed(false);
+      setCountdownMs(null);
       const defaultMode: EngineMode =
         playtest.level.category === 'competitive' ? 'competitive' : 'normal';
       setSession(createSession(playtest.level, defaultMode));
-    } else if (!playtest && lastPlaytestIdRef.current !== null && !asyncAttempt) {
+    } else if (!playtest && lastPlaytestIdRef.current !== null && !asyncAttempt && !campaignSession) {
       lastPlaytestIdRef.current = null;
       lastNotifiedPlaytestRef.current = null;
+      setVictoryDismissed(false);
+      setCountdownMs(null);
       const catalogEntry = findCatalogLevel(selectedCatalogId) ?? CURATED_LEVELS[0]!;
       setSession((prev) => createSession(catalogEntry.level, prev.mode));
     } else if (!playtest) {
       lastPlaytestIdRef.current = null;
       lastNotifiedPlaytestRef.current = null;
     }
-  }, [playtest, asyncAttempt, selectedCatalogId]);
+  }, [playtest, asyncAttempt, campaignSession, selectedCatalogId]);
 
   // Sync whenever a new async ranked attempt is launched from Hub View.
   useEffect(() => {
@@ -207,34 +252,145 @@ export function PlayView({
       setSubmitResult(null);
       setSubmitError(null);
       setIsSubmittingSolution(false);
+      setVictoryDismissed(false);
+      setCountdownMs(null);
       setSession(
         createSession(asyncAttempt.definition, asyncAttempt.attempt?.mode ?? 'competitive', {
           maxUndoCount: asyncAttempt.attempt?.maxUndoCount,
           levelVersionId: asyncAttempt.levelVersionId,
         }),
       );
-    } else if (!asyncAttempt && lastAsyncIdRef.current !== null && !playtest) {
+    } else if (!asyncAttempt && lastAsyncIdRef.current !== null && !playtest && !campaignSession) {
       lastAsyncIdRef.current = null;
       setSubmitResult(null);
       setSubmitError(null);
+      setVictoryDismissed(false);
+      setCountdownMs(null);
       const catalogEntry = findCatalogLevel(selectedCatalogId) ?? CURATED_LEVELS[0]!;
       setSession((prev) => createSession(catalogEntry.level, prev.mode));
     } else if (!asyncAttempt) {
       lastAsyncIdRef.current = null;
     }
-  }, [asyncAttempt, playtest, selectedCatalogId]);
+  }, [asyncAttempt, playtest, campaignSession, selectedCatalogId]);
+
+  // Sync whenever a new campaign or procedural session is launched from Campaign View.
+  useEffect(() => {
+    if (campaignSession && campaignSession.id !== lastCampaignIdRef.current) {
+      lastCampaignIdRef.current = campaignSession.id;
+      lastNotifiedCampaignSolveRef.current = null;
+      setVictoryDismissed(false);
+      setCountdownMs(null);
+      setSession(createSession(campaignSession.level, 'normal'));
+    } else if (!campaignSession && lastCampaignIdRef.current !== null && !playtest && !asyncAttempt) {
+      lastCampaignIdRef.current = null;
+      lastNotifiedCampaignSolveRef.current = null;
+      setVictoryDismissed(false);
+      setCountdownMs(null);
+      const catalogEntry = findCatalogLevel(selectedCatalogId) ?? CURATED_LEVELS[0]!;
+      setSession((prev) => createSession(catalogEntry.level, prev.mode));
+    } else if (!campaignSession) {
+      lastCampaignIdRef.current = null;
+      lastNotifiedCampaignSolveRef.current = null;
+    }
+  }, [campaignSession, playtest, asyncAttempt, selectedCatalogId]);
+
+  // Play procedural Web Audio feedback after each dispatched action.
+  useEffect(() => {
+    if (session.actionSeq > 0 && session.lastEvents.length > 0) {
+      playSoundForEvents(session.lastEvents);
+    }
+  }, [session.actionSeq, session.lastEvents]);
 
   // Notify Editor View cleanly after React commits a solved playtest replay.
   useEffect(() => {
     if (
       playtest &&
+      session.level.levelId === playtest.level.levelId &&
       session.capturedSolvedReplay !== null &&
       session.capturedSolvedReplay !== lastNotifiedPlaytestRef.current
     ) {
       lastNotifiedPlaytestRef.current = session.capturedSolvedReplay;
       onPlaytestSolved(playtest.level, session.capturedSolvedReplay);
     }
-  }, [playtest, session.capturedSolvedReplay, onPlaytestSolved]);
+  }, [playtest, session.level.levelId, session.capturedSolvedReplay, onPlaytestSolved]);
+
+  // Record campaign solve progress cleanly after React commits solved state.
+  useEffect(() => {
+    if (
+      campaignSession &&
+      campaignSession.kind === 'campaign' &&
+      campaignSession.campaignLevelId !== undefined &&
+      session.level.levelId === campaignSession.level.levelId &&
+      session.state.status === 'solved' &&
+      lastNotifiedCampaignSolveRef.current !== campaignSession.id
+    ) {
+      lastNotifiedCampaignSolveRef.current = campaignSession.id;
+      onCampaignSolved(
+        campaignSession.campaignLevelId,
+        session.state.moveCount,
+        campaignSession.parMoves,
+      );
+    }
+  }, [
+    campaignSession,
+    session.level.levelId,
+    session.state.status,
+    session.state.moveCount,
+    onCampaignSolved,
+  ]);
+
+  const nextCampaignLevel = useMemo(() => {
+    if (campaignSession?.kind === 'campaign' && campaignSession.campaignLevelId) {
+      return getNextCampaignLevel(campaignSession.campaignLevelId) ?? null;
+    }
+    return null;
+  }, [campaignSession]);
+
+  const nextCatalogEntry = useMemo(() => {
+    if (playtest || asyncAttempt || campaignSession) {
+      return null;
+    }
+    const idx = CURATED_LEVELS.findIndex((c) => c.id === selectedCatalogId);
+    if (idx === -1 || idx + 1 >= CURATED_LEVELS.length) {
+      return null;
+    }
+    return CURATED_LEVELS[idx + 1] ?? null;
+  }, [playtest, asyncAttempt, campaignSession, selectedCatalogId]);
+
+  // Auto-advance timer: strictly enabled ONLY in Campaign progression when next level exists
+  // (never during Playtest, Ranked Async Attempt, or Quick Play catalog).
+  const autoAdvanceEligible =
+    campaignSession !== null &&
+    campaignSession.kind === 'campaign' &&
+    session.level.levelId === campaignSession.level.levelId &&
+    nextCampaignLevel !== null &&
+    !playtest &&
+    !asyncAttempt &&
+    session.state.status === 'solved' &&
+    !victoryDismissed;
+
+  useEffect(() => {
+    if (!autoAdvanceEligible || !nextCampaignLevel) {
+      setCountdownMs(null);
+      return;
+    }
+
+    const startedAt = Date.now();
+    setCountdownMs(AUTO_ADVANCE_MS);
+
+    const interval = window.setInterval(() => {
+      const remaining = Math.max(0, AUTO_ADVANCE_MS - (Date.now() - startedAt));
+      setCountdownMs(remaining);
+      if (remaining <= 0) {
+        window.clearInterval(interval);
+        onAdvanceCampaignLevel(nextCampaignLevel);
+      }
+    }, 100);
+
+    return () => {
+      window.clearInterval(interval);
+    };
+  }, [autoAdvanceEligible, nextCampaignLevel, onAdvanceCampaignLevel]);
 
   const handleAction = useCallback((action: EngineAction) => {
     setSession((prev) => {
@@ -253,9 +409,14 @@ export function PlayView({
         state: nextState,
         recorder: nextRecorder,
         lastEvents: result.events,
+        actionSeq: prev.actionSeq + 1,
         capturedSolvedReplay,
       };
     });
+
+    if (action.type === 'reset' || action.type === 'undo') {
+      setVictoryDismissed(false);
+    }
   }, []);
 
   const handleCatalogChange = (nextLevelId: string) => {
@@ -270,12 +431,19 @@ export function PlayView({
     if (asyncAttempt) {
       onClearAsyncAttempt();
     }
+    if (campaignSession) {
+      onClearCampaign();
+    }
     setSubmitResult(null);
     setSubmitError(null);
+    setVictoryDismissed(false);
+    setCountdownMs(null);
     setSession((prev) => createSession(entry.level, prev.mode));
   };
 
   const handleModeChange = (nextMode: EngineMode) => {
+    setVictoryDismissed(false);
+    setCountdownMs(null);
     setSession((prev) =>
       createSession(prev.level, nextMode, {
         ...(asyncAttempt ? { levelVersionId: asyncAttempt.levelVersionId } : {}),
@@ -307,6 +475,7 @@ export function PlayView({
   };
 
   const handleOpenRecordedReplay = () => {
+    setVictoryDismissed(true);
     const elapsedMs = Math.max(0, Date.now() - session.startedAtMs);
     const replay =
       session.capturedSolvedReplay ??
@@ -319,10 +488,26 @@ export function PlayView({
     );
   };
 
+  const handleVictoryNext = () => {
+    if (nextCampaignLevel) {
+      onAdvanceCampaignLevel(nextCampaignLevel);
+      return;
+    }
+    if (nextCatalogEntry) {
+      handleCatalogChange(nextCatalogEntry.id);
+    }
+  };
+
   const activeCatalogEntry = useMemo(
-    () => (playtest || asyncAttempt ? undefined : findCatalogLevel(selectedCatalogId)),
-    [playtest, asyncAttempt, selectedCatalogId],
+    () => (playtest || asyncAttempt || campaignSession ? undefined : findCatalogLevel(selectedCatalogId)),
+    [playtest, asyncAttempt, campaignSession, selectedCatalogId],
   );
+
+  const effectiveParMoves = campaignSession?.parMoves ?? activeCatalogEntry?.parMoves ?? null;
+  const earnedStars =
+    effectiveParMoves !== null && session.state.status === 'solved'
+      ? computeCampaignStars(session.state.moveCount, effectiveParMoves)
+      : null;
 
   const player = session.state.entities.get(session.state.compiled.playerEntityId);
   const activeSpaceId = player?.spaceId ?? session.state.compiled.rootSpaceId;
@@ -338,9 +523,87 @@ export function PlayView({
       : `${session.state.goalProgress.satisfiedRequired}/${session.state.goalProgress.totalRequired}`;
   const lastEventText = formatLastEvent(session.lastEvents);
 
+  const showVictoryOverlay = session.state.status === 'solved' && !victoryDismissed;
+  const hasNextLevel = nextCampaignLevel !== null || nextCatalogEntry !== null;
+
+  const victoryOverlayNode = showVictoryOverlay ? (
+    <div className="victory-overlay" data-testid="victory-overlay" role="status" aria-live="polite">
+      <div className="victory-card">
+        <div className="victory-kicker">
+          {earnedStars !== null ? '★'.repeat(earnedStars) + '☆'.repeat(3 - earnedStars) : '✓ SOLVED'}
+        </div>
+        <h3 className="victory-title">Level Complete!</h3>
+        <p className="victory-stats mono">
+          {session.state.moveCount} moves
+          {effectiveParMoves !== null ? ` · Par ${effectiveParMoves}` : ''}
+        </p>
+
+        {countdownMs !== null && nextCampaignLevel ? (
+          <p className="victory-countdown mono" data-testid="victory-countdown">
+            Next: {nextCampaignLevel.stageLabel} {nextCampaignLevel.title} in{' '}
+            {(countdownMs / 1000).toFixed(1)}s…
+          </p>
+        ) : null}
+
+        <div className="victory-actions">
+          {hasNextLevel ? (
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              data-testid="victory-next-btn"
+              onClick={handleVictoryNext}
+            >
+              Next Level →
+            </button>
+          ) : null}
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            data-testid="victory-stay-btn"
+            onClick={() => setVictoryDismissed(true)}
+          >
+            Stay
+          </button>
+          <button
+            type="button"
+            className="btn btn-accent btn-sm"
+            data-testid="victory-replay-btn"
+            onClick={handleOpenRecordedReplay}
+          >
+            ▶ Inspect Replay
+          </button>
+        </div>
+      </div>
+    </div>
+  ) : null;
+
   return (
     <div className="view-grid view-grid-play">
       <div className="primary-column">
+        {campaignSession ? (
+          <div className="banner banner-campaign" data-testid="campaign-banner" role="status">
+            <div className="banner-content">
+              <strong>
+                {campaignSession.worldTitle} · {campaignSession.stageLabel}{' '}
+                {campaignSession.level.title}
+              </strong>
+              <span>
+                Par: <strong>{campaignSession.parMoves} moves</strong>
+                {campaignSession.kind === 'campaign'
+                  ? ' · Auto-advances on completion'
+                  : ' · Certified procedural puzzle'}
+              </span>
+            </div>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={onExitCampaign}
+            >
+              ← Back to Map
+            </button>
+          </div>
+        ) : null}
+
         {asyncAttempt ? (
           <div className="banner banner-playtest" data-testid="async-attempt-banner" role="status">
             <div className="banner-content">
@@ -483,7 +746,9 @@ export function PlayView({
         <GameBoard
           state={session.state}
           events={session.lastEvents}
+          level={session.level}
           onAction={handleAction}
+          overlay={victoryOverlayNode}
         />
 
         <TouchControls
@@ -588,7 +853,9 @@ export function PlayView({
           <h3>{session.level.title}</h3>
           <p className="muted-copy">
             {activeCatalogEntry?.tagline ??
-              'Custom level loaded from the Parabox Challenge Level Editor.'}
+              (campaignSession
+                ? `${campaignSession.worldTitle} — Par ${campaignSession.parMoves} moves.`
+                : 'Custom level loaded from the Parabox Challenge Level Editor or API.')}
           </p>
           {activeCatalogEntry ? (
             <div className="tag-list">
@@ -603,19 +870,19 @@ export function PlayView({
           <div className="legend-list" aria-label="Visual legend">
             <div className="legend-item">
               <span className="legend-swatch swatch-player" />
-              <span>Player (enters &amp; exits open boxes)</span>
+              <span>Player (hold Space or Peek Out when nested)</span>
             </div>
             <div className="legend-item">
-              <span className="legend-swatch swatch-solid" />
-              <span>Solid Box (pushable chain)</span>
+              <span className="legend-swatch swatch-entry-exit" />
+              <span>Cyan notch = Central Entry + Exit / Swallow gate</span>
             </div>
             <div className="legend-item">
-              <span className="legend-swatch swatch-container" />
-              <span>Container Box (green notches = odd-side openings)</span>
+              <span className="legend-swatch swatch-exit-only" />
+              <span>Amber notch = Lateral / Even Exit-Only gate</span>
             </div>
             <div className="legend-item">
               <span className="legend-swatch swatch-recursive" />
-              <span>Recursive Box (∞ self-referencing / cyclic space)</span>
+              <span>Recursive Box (live Droste reflection)</span>
             </div>
           </div>
         </section>

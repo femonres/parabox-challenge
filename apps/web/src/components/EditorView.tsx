@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  CURRENT_LEVEL_SCHEMA_VERSION,
   type ColorId,
   type Direction,
   type EntityDefinition,
@@ -7,11 +8,10 @@ import {
   type LevelCategory,
   type LevelDefinition,
   type LevelVisibility,
-  type Openings,
   type ReplayPayload,
   type SpaceDefinition,
 } from '@parabox/shared';
-import { DIRECTIONS } from '@parabox/game-engine';
+import { DIRECTIONS, inspectSpaceOpenings } from '@parabox/game-engine';
 import {
   applyEditorCommand,
   canRedoEditor,
@@ -20,6 +20,7 @@ import {
   createEditorDocument,
   createStarterTemplates,
   deserializeLevel,
+  generateProceduralLevel,
   markEditorClean,
   redoEditor,
   serializeLevel,
@@ -30,7 +31,7 @@ import {
   type EditorDocument,
 } from '@parabox/level-editor';
 import { formatApiError, type ParaboxApiClient } from '../api/paraboxApiClient';
-import { COLOR_PALETTE, resolveColorSwatch } from '../phaser/palette';
+import { COLOR_PALETTE, resolveColorSwatch, SPACE_THEME_OPTIONS } from '../phaser/palette';
 
 export type EditorTool =
   | 'select'
@@ -71,8 +72,8 @@ const GR09_RULES: ReadonlyArray<{ readonly rule: 1 | 2 | 3 | 4 | 5 | 6 | 7; read
   { rule: 1, label: 'Exactly one initial player' },
   { rule: 2, label: 'Valid space & stack references' },
   { rule: 3, label: 'Unique IDs & no cell collisions' },
-  { rule: 4, label: 'Odd-side central openings (GR-03)' },
-  { rule: 5, label: 'Valid required goals & reachability (GR-07)' },
+  { rule: 4, label: 'Real open perimeter cells on containers (v2)' },
+  { rule: 5, label: 'Exactly 1 required Player Goal & valid box goals (GR-07)' },
   { rule: 6, label: 'Containment depth & limits compliance' },
   { rule: 7, label: 'Deterministic load & dry-run execution' },
 ];
@@ -81,6 +82,7 @@ export interface EditorViewProps {
   readonly document: EditorDocument;
   readonly onDocumentChange: (nextDoc: EditorDocument, invalidateReplay?: boolean) => void;
   readonly verificationReplay: ReplayPayload | null;
+  readonly onAttachVerificationReplay: (replay: ReplayPayload) => void;
   readonly onClearVerificationReplay: () => void;
   readonly onLaunchPlaytest: (level: LevelDefinition) => void;
   readonly onOpenReplay: (level: LevelDefinition, replay: ReplayPayload, label: string) => void;
@@ -139,6 +141,7 @@ export function EditorView({
   document,
   onDocumentChange,
   verificationReplay,
+  onAttachVerificationReplay,
   onClearVerificationReplay,
   onLaunchPlaytest,
   onOpenReplay,
@@ -154,6 +157,7 @@ export function EditorView({
   const [titleDraft, setTitleDraft] = useState<string>(document.level.title);
   const [newSpaceId, setNewSpaceId] = useState<string>('sub-1');
   const [jsonText, setJsonText] = useState<string>('');
+  const [proceduralSeedCounter, setProceduralSeedCounter] = useState<number>(1);
   const [statusMessage, setStatusMessage] = useState<{
     readonly tone: 'info' | 'error' | 'success';
     readonly text: string;
@@ -203,6 +207,11 @@ export function EditorView({
     [selectedSpace],
   );
 
+  const selectedSpacePerimeter = useMemo(
+    () => inspectSpaceOpenings(selectedSpace),
+    [selectedSpace],
+  );
+
   const centralCellsByKey = useMemo(() => {
     const map = new Map<string, Direction[]>();
     for (const suggestion of selectedSpaceOpeningSuggestions) {
@@ -243,7 +252,7 @@ export function EditorView({
       const blank = createBlankLevel();
       onDocumentChange(createEditorDocument(blank), true);
       setSelectedEntityId(null);
-      setStatusMessage({ tone: 'info', text: 'Loaded blank 5×5 level.' });
+      setStatusMessage({ tone: 'info', text: 'Loaded blank 5×5 v2 level.' });
       return;
     }
     const found = templates.find((t) => t.id === templateId);
@@ -253,6 +262,36 @@ export function EditorView({
     onDocumentChange(createEditorDocument(found.level), true);
     setSelectedEntityId(null);
     setStatusMessage({ tone: 'info', text: `Loaded starter template "${found.name}".` });
+  };
+
+  const handleGenerateProceduralBase = () => {
+    const seed = `editor-base-${proceduralSeedCounter}`;
+    setProceduralSeedCounter((prev) => prev + 1);
+    try {
+      const generated = generateProceduralLevel({
+        seed,
+        difficulty: 'standard',
+        title: `Procedural Base #${proceduralSeedCounter}`,
+      });
+      const res = applyEditorCommand(document, {
+        type: 'replace_level',
+        level: generated.level,
+      });
+      if (res.ok) {
+        onDocumentChange(res.document, false);
+        onAttachVerificationReplay(generated.verificationReplay);
+        setSelectedEntityId(null);
+        setStatusMessage({
+          tone: 'success',
+          text: `Generated certified procedural base (seed "${seed}", Par ${generated.parMoves} moves).`,
+        });
+      }
+    } catch (err) {
+      setStatusMessage({
+        tone: 'error',
+        text: err instanceof Error ? err.message : String(err),
+      });
+    }
   };
 
   const handleTitleChange = (value: string) => {
@@ -471,8 +510,8 @@ export function EditorView({
           position: pos,
           instanceId,
           targetSpaceId,
-          openings: { UP: false, DOWN: false, LEFT: true, RIGHT: false },
           color: containerColor ? containerColor : null,
+          immovable: false,
         },
       });
       if (ok) {
@@ -531,21 +570,6 @@ export function EditorView({
     }
   };
 
-  const handleToggleContainerOpening = (
-    entity: Extract<EntityDefinition, { kind: 'container_box' | 'recursive_box' }>,
-    side: Direction,
-  ) => {
-    const nextOpenings: Openings = {
-      ...entity.openings,
-      [side]: !entity.openings[side],
-    };
-    runCommand({
-      type: 'update_container_props',
-      entityId: entity.entityId,
-      openings: nextOpenings,
-    });
-  };
-
   const handleExportJson = () => {
     const result = serializeLevel(document.level, { pretty: true });
     if (!result.ok) {
@@ -556,7 +580,7 @@ export function EditorView({
     onDocumentChange(markEditorClean(document), false);
     setStatusMessage({
       tone: 'success',
-      text: `Exported canonical JSON (${result.byteLength} bytes).`,
+      text: `Exported canonical v${CURRENT_LEVEL_SCHEMA_VERSION} JSON (${result.byteLength} bytes).`,
     });
   };
 
@@ -570,9 +594,13 @@ export function EditorView({
     const ok = runCommand({ type: 'replace_level', level: result.level }, true);
     if (ok) {
       setSelectedEntityId(null);
+      const migrationNote =
+        result.migratedFromVersion < CURRENT_LEVEL_SCHEMA_VERSION
+          ? `migrated v${result.migratedFromVersion} → v${CURRENT_LEVEL_SCHEMA_VERSION}`
+          : `schema v${result.migratedFromVersion}`;
       setStatusMessage({
         tone: 'success',
-        text: `Imported "${result.level.title}" (schema v${result.migratedFromVersion}).`,
+        text: `Imported "${result.level.title}" (${migrationNote}).`,
       });
     }
   };
@@ -621,8 +649,8 @@ export function EditorView({
   const inspectedTargetSpace = inspectedContainer
     ? document.level.spaces.find((s) => s.spaceId === inspectedContainer.targetSpaceId) ?? null
     : null;
-  const inspectedTargetSuggestions = useMemo(
-    () => (inspectedTargetSpace ? suggestCentralOpeningCells(inspectedTargetSpace) : []),
+  const inspectedTargetPerimeter = useMemo(
+    () => (inspectedTargetSpace ? inspectSpaceOpenings(inspectedTargetSpace) : null),
     [inspectedTargetSpace],
   );
 
@@ -639,7 +667,7 @@ export function EditorView({
       <div className="editor-left-column">
         <section className="panel">
           <div className="panel-header">
-            <h2>Level Setup</h2>
+            <h2>Level Setup (v2)</h2>
             <div className="inline-actions">
               <button
                 type="button"
@@ -682,6 +710,15 @@ export function EditorView({
                 <option value="blank">Blank 5×5 Level</option>
               </select>
             </div>
+
+            <button
+              type="button"
+              className="btn btn-accent btn-sm"
+              data-testid="editor-generate-procedural-btn"
+              onClick={handleGenerateProceduralBase}
+            >
+              ✦ Generate Procedural Base
+            </button>
 
             <div className="field-group">
               <label className="field-label" htmlFor="editor-title-input">
@@ -823,15 +860,54 @@ export function EditorView({
             </button>
           </div>
 
-          <div className="opening-hints" aria-label="Odd-side opening geometry hints">
-            {selectedSpaceOpeningSuggestions.map((hint) => (
-              <span
-                key={hint.side}
-                className={`pill ${hint.oddSide ? 'pill-ok' : 'pill-warn'}`}
-              >
-                {hint.side}: {hint.oddSide && hint.cell ? `(${hint.cell.x},${hint.cell.y})` : `even (${hint.sideLength})`}
-              </span>
-            ))}
+          <div className="field-group" style={{ marginBottom: '0.65rem' }}>
+            <label className="field-label" htmlFor="editor-space-theme-select">
+              Space Theme Color (Visual)
+            </label>
+            <select
+              id="editor-space-theme-select"
+              className="select-control"
+              data-testid="editor-space-theme-select"
+              value={selectedSpace.themeColor ?? ''}
+              onChange={(e) =>
+                runCommand(
+                  {
+                    type: 'set_space_theme_color',
+                    spaceId: selectedSpace.spaceId,
+                    themeColor: e.target.value ? e.target.value : null,
+                  },
+                  false,
+                )
+              }
+            >
+              <option value="">Auto (by spaceId)</option>
+              {SPACE_THEME_OPTIONS.map((opt) => (
+                <option key={opt.id} value={opt.id}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="opening-hints" aria-label="Selected space perimeter opening status">
+            {DIRECTIONS.map((dir) => {
+              const info = selectedSpacePerimeter[dir];
+              const badgeClass = info.canEnter
+                ? 'pill-ok'
+                : info.exitOnly
+                  ? 'pill-exit-only'
+                  : 'pill-muted';
+              const label = info.canEnter
+                ? 'Entry+Exit'
+                : info.exitOnly
+                  ? `Exit Only (${info.openCells.length})`
+                  : 'Closed';
+              return (
+                <span key={dir} className={`pill ${badgeClass}`}>
+                  {dir}: {label}
+                </span>
+              );
+            })}
           </div>
         </section>
 
@@ -885,7 +961,7 @@ export function EditorView({
                 value={containerColor}
                 onChange={(e) => setContainerColor(e.target.value)}
               >
-                <option value="">None (Neutral)</option>
+                <option value="">None (Theme Sync)</option>
                 {COLOR_PALETTE.map((swatch) => (
                   <option key={swatch.id} value={swatch.id}>
                     {swatch.label}
@@ -915,8 +991,8 @@ export function EditorView({
                 {selectedSpace.height})
               </h2>
               <p className="muted-copy">
-                Click cells to apply <strong>{activeTool}</strong>. Diamond markers (◈) highlight
-                valid odd-side central opening cells.
+                Click cells to apply <strong>{activeTool}</strong>. Non-wall border cells act as
+                real perimeter gates; ◈ marks odd-side central entry cells.
               </p>
             </div>
             <button
@@ -989,7 +1065,7 @@ export function EditorView({
                       glyph = 'C';
                       cellTone = 'cell-colored-box';
                     } else if (entity.kind === 'container_box') {
-                      glyph = `▣`;
+                      glyph = '▣';
                       cellTone = 'cell-container';
                     } else {
                       glyph = '∞';
@@ -1033,12 +1109,13 @@ export function EditorView({
                           ◈
                         </span>
                       ) : null}
-                      {entity && isContainerEntity(entity) ? (
-                        <span className="cell-openings-dots" aria-hidden="true">
-                          {entity.openings.UP ? '↑' : ''}
-                          {entity.openings.DOWN ? '↓' : ''}
-                          {entity.openings.LEFT ? '←' : ''}
-                          {entity.openings.RIGHT ? '→' : ''}
+                      {entity && isContainerEntity(entity) && entity.immovable ? (
+                        <span
+                          className="cell-openings-dots"
+                          title="Immovable container"
+                          aria-hidden="true"
+                        >
+                          🔒
                         </span>
                       ) : null}
                     </button>
@@ -1049,9 +1126,9 @@ export function EditorView({
           </div>
         </section>
 
-        <section className="panel">
+        <section className="panel" data-testid="editor-perimeter-inspector">
           <div className="panel-header">
-            <h2>Container &amp; Opening Inspector</h2>
+            <h2>Container &amp; Perimeter Openings Inspector</h2>
             {containerEntities.length > 0 ? (
               <select
                 className="select-control select-compact"
@@ -1132,7 +1209,7 @@ export function EditorView({
                       })
                     }
                   >
-                    <option value="">None</option>
+                    <option value="">None (Syncs with Space Theme)</option>
                     {COLOR_PALETTE.map((swatch) => (
                       <option key={swatch.id} value={swatch.id}>
                         {swatch.label}
@@ -1142,37 +1219,61 @@ export function EditorView({
                 </div>
               </div>
 
+              <label className="checkbox-row">
+                <input
+                  type="checkbox"
+                  data-testid="inspector-immovable-checkbox"
+                  checked={inspectedContainer.immovable === true}
+                  onChange={(e) =>
+                    runCommand({
+                      type: 'update_container_props',
+                      entityId: inspectedContainer.entityId,
+                      immovable: e.target.checked,
+                    })
+                  }
+                />
+                <span>
+                  <strong>Immovable container</strong> (cannot be pushed or swallowed; pushing
+                  enters directly)
+                </span>
+              </label>
+
               <div className="openings-inspector">
                 <span className="field-label">
-                  Active Openings on <code>{inspectedContainer.targetSpaceId}</code> (GR-03 odd side
-                  required)
+                  Derived Perimeter Openings of <code>{inspectedContainer.targetSpaceId}</code>{' '}
+                  (paint/erase border walls in target space to configure)
                 </span>
                 <div className="openings-toggle-grid">
                   {DIRECTIONS.map((dir) => {
-                    const suggestion = inspectedTargetSuggestions.find((s) => s.side === dir);
-                    const active = inspectedContainer.openings[dir];
-                    const invalidOdd = active && suggestion !== undefined && !suggestion.oddSide;
+                    const info = inspectedTargetPerimeter?.[dir];
+                    const statusLabel = !info
+                      ? 'Missing Space'
+                      : info.canEnter
+                        ? 'Entry + Exit'
+                        : info.exitOnly
+                          ? 'Exit Only'
+                          : 'Closed';
+                    const cardClass = !info
+                      ? 'opening-toggle-error'
+                      : info.canEnter
+                        ? 'opening-toggle-on'
+                        : info.exitOnly
+                          ? 'opening-toggle-exit-only'
+                          : '';
+                    const cellsSummary =
+                      info && info.openCells.length > 0
+                        ? info.openCells.map((c) => `(${c.x},${c.y})`).join(' ')
+                        : 'all walled';
+
                     return (
-                      <label
-                        key={dir}
-                        className={`opening-toggle ${active ? 'opening-toggle-on' : ''} ${invalidOdd ? 'opening-toggle-error' : ''}`}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={active}
-                          onChange={() => handleToggleContainerOpening(inspectedContainer, dir)}
-                        />
+                      <div key={dir} className={`opening-toggle ${cardClass}`}>
                         <span>
-                          <strong>{dir}</strong>
-                          <small>
-                            {suggestion
-                              ? suggestion.oddSide && suggestion.cell
-                                ? `center (${suggestion.cell.x},${suggestion.cell.y})`
-                                : `even (${suggestion.sideLength})!`
-                              : 'missing space'}
-                          </small>
+                          <strong>
+                            {dir} · {statusLabel}
+                          </strong>
+                          <small>{cellsSummary}</small>
                         </span>
-                      </label>
+                      </div>
                     );
                   })}
                 </div>
@@ -1181,14 +1282,14 @@ export function EditorView({
           ) : (
             <p className="muted-copy">
               Place a <code>container_box</code> or <code>recursive_box</code> on the grid to
-              configure its target space, orthogonal color, and centered openings.
+              inspect its target space perimeter gates, immovable flag, and orthogonal color.
             </p>
           )}
         </section>
 
         <section className="panel">
           <div className="panel-header">
-            <h2>Canonical Level JSON</h2>
+            <h2>Canonical Level JSON (v2 + v1 Upcaster)</h2>
             <div className="inline-actions">
               <button
                 type="button"
@@ -1214,7 +1315,7 @@ export function EditorView({
             data-testid="editor-json-textarea"
             aria-label="Level definition JSON"
             rows={7}
-            placeholder="Click Export JSON to inspect canonical serialization, or paste a LevelDefinition JSON and click Import JSON."
+            placeholder="Export v2 canonical JSON, or paste a v1/v2 LevelDefinition JSON and click Import JSON (v1 levels automatically upcast to v2)."
             value={jsonText}
             onChange={(e) => setJsonText(e.target.value)}
           />
@@ -1325,7 +1426,7 @@ export function EditorView({
           ) : null}
 
           <div className="rules-checklist">
-            <h3>7 Structural Rules</h3>
+            <h3>7 Structural Rules (v2.0.0)</h3>
             <ul>
               {GR09_RULES.map((item) => {
                 const errCount = structuralErrorsByRule.get(item.rule) ?? 0;

@@ -1,4 +1,4 @@
-import type { ColorId } from '@parabox/shared';
+import type { ColorId, SpaceId } from '@parabox/shared';
 
 export interface ColorSwatch {
   readonly id: string;
@@ -7,6 +7,11 @@ export interface ColorSwatch {
   readonly phaser: number;
   readonly phaserDark: number;
   readonly phaserLight: number;
+  readonly floorA: number;
+  readonly floorB: number;
+  readonly wallFill: number;
+  readonly wallBevel: number;
+  readonly wallShadow: number;
 }
 
 export const COLOR_PALETTE: ReadonlyArray<ColorSwatch> = [
@@ -15,106 +20,231 @@ export const COLOR_PALETTE: ReadonlyArray<ColorSwatch> = [
     label: 'Red',
     hex: '#f43f5e',
     phaser: 0xf43f5e,
-    phaserDark: 0x881337,
+    phaserDark: 0x6b142c,
     phaserLight: 0xfda4af,
+    floorA: 0x26121b,
+    floorB: 0x2d1521,
+    wallFill: 0x5d2036,
+    wallBevel: 0x86304e,
+    wallShadow: 0x350e1c,
   },
   {
     id: 'blue',
     label: 'Blue',
     hex: '#3b82f6',
     phaser: 0x3b82f6,
-    phaserDark: 0x1e3a8a,
+    phaserDark: 0x172b5e,
     phaserLight: 0x93c5fd,
+    floorA: 0x111c36,
+    floorB: 0x152242,
+    wallFill: 0x243d73,
+    wallBevel: 0x385da8,
+    wallShadow: 0x132040,
   },
   {
     id: 'green',
     label: 'Green',
     hex: '#10b981',
     phaser: 0x10b981,
-    phaserDark: 0x064e3b,
+    phaserDark: 0x0b4232,
     phaserLight: 0x6ee7b7,
+    floorA: 0x0e241f,
+    floorB: 0x122c26,
+    wallFill: 0x1b5242,
+    wallBevel: 0x2a7a63,
+    wallShadow: 0x0b2b22,
+  },
+  {
+    id: 'emerald',
+    label: 'Emerald',
+    hex: '#10b981',
+    phaser: 0x10b981,
+    phaserDark: 0x0b4232,
+    phaserLight: 0x6ee7b7,
+    floorA: 0x0e241f,
+    floorB: 0x122c26,
+    wallFill: 0x1b5242,
+    wallBevel: 0x2a7a63,
+    wallShadow: 0x0b2b22,
+  },
+  {
+    id: 'amber',
+    label: 'Amber',
+    hex: '#f59e0b',
+    phaser: 0xf59e0b,
+    phaserDark: 0x66360a,
+    phaserLight: 0xfde68a,
+    floorA: 0x241a0d,
+    floorB: 0x2c2010,
+    wallFill: 0x5c3c13,
+    wallBevel: 0x85591f,
+    wallShadow: 0x331f07,
   },
   {
     id: 'yellow',
     label: 'Yellow',
-    hex: '#f59e0b',
-    phaser: 0xf59e0b,
-    phaserDark: 0x78350f,
-    phaserLight: 0xfde68a,
+    hex: '#eab308',
+    phaser: 0xeab308,
+    phaserDark: 0x614409,
+    phaserLight: 0xfef08a,
+    floorA: 0x241d0c,
+    floorB: 0x2c2410,
+    wallFill: 0x5a4613,
+    wallBevel: 0x82651f,
+    wallShadow: 0x332707,
   },
   {
     id: 'purple',
     label: 'Purple',
     hex: '#a855f7',
     phaser: 0xa855f7,
-    phaserDark: 0x581c87,
+    phaserDark: 0x451b6e,
     phaserLight: 0xd8b4fe,
+    floorA: 0x1e1330,
+    floorB: 0x25173b,
+    wallFill: 0x4b2878,
+    wallBevel: 0x6d3daa,
+    wallShadow: 0x291445,
+  },
+  {
+    id: 'indigo',
+    label: 'Indigo',
+    hex: '#6366f1',
+    phaser: 0x6366f1,
+    phaserDark: 0x27286b,
+    phaserLight: 0xa5b4fc,
+    floorA: 0x151733,
+    floorB: 0x1a1d40,
+    wallFill: 0x303578,
+    wallBevel: 0x4a51ab,
+    wallShadow: 0x1a1c45,
+  },
+  {
+    id: 'teal',
+    label: 'Teal',
+    hex: '#14b8a6',
+    phaser: 0x14b8a6,
+    phaserDark: 0x104542,
+    phaserLight: 0x5eead4,
+    floorA: 0x0d2326,
+    floorB: 0x112c30,
+    wallFill: 0x1a4f54,
+    wallBevel: 0x2a767d,
+    wallShadow: 0x0b2a2e,
   },
   {
     id: 'cyan',
     label: 'Cyan',
     hex: '#06b6d4',
     phaser: 0x06b6d4,
-    phaserDark: 0x164e63,
+    phaserDark: 0x124354,
     phaserLight: 0x67e8f9,
+    floorA: 0x0d202b,
+    floorB: 0x112836,
+    wallFill: 0x19475c,
+    wallBevel: 0x276b8a,
+    wallShadow: 0x0b2633,
   },
 ] as const;
 
-const SWATCH_BY_ID = new Map<string, ColorSwatch>(
-  COLOR_PALETTE.map((swatch) => [swatch.id, swatch]),
-);
+export const SPACE_THEME_OPTIONS: ReadonlyArray<{ readonly id: string; readonly label: string }> = [
+  { id: 'slate', label: 'Slate (Studio)' },
+  { id: 'blue', label: 'Blue' },
+  { id: 'teal', label: 'Teal' },
+  { id: 'emerald', label: 'Emerald' },
+  { id: 'amber', label: 'Amber' },
+  { id: 'purple', label: 'Purple' },
+  { id: 'indigo', label: 'Indigo' },
+  { id: 'red', label: 'Red' },
+  { id: 'cyan', label: 'Cyan' },
+] as const;
 
-const DEFAULT_SWATCH: ColorSwatch = {
+const SLATE_SWATCH: ColorSwatch = {
   id: 'slate',
-  label: 'Neutral',
+  label: 'Slate',
   hex: '#94a3b8',
-  phaser: 0x94a3b8,
-  phaserDark: 0x334155,
-  phaserLight: 0xe2e8f0,
+  phaser: 0x64748b,
+  phaserDark: 0x1d293d,
+  phaserLight: 0xcbd5e1,
+  floorA: 0x131c30,
+  floorB: 0x172138,
+  wallFill: 0x2a3954,
+  wallBevel: 0x3f5478,
+  wallShadow: 0x172133,
 };
+
+const SWATCH_BY_ID = new Map<string, ColorSwatch>([
+  ['slate', SLATE_SWATCH],
+  ...COLOR_PALETTE.map((swatch): readonly [string, ColorSwatch] => [swatch.id, swatch]),
+]);
+
+const AUTO_SPACE_ROTATION: ReadonlyArray<ColorSwatch> = [
+  SWATCH_BY_ID.get('blue')!,
+  SWATCH_BY_ID.get('amber')!,
+  SWATCH_BY_ID.get('emerald')!,
+  SWATCH_BY_ID.get('purple')!,
+  SWATCH_BY_ID.get('teal')!,
+  SWATCH_BY_ID.get('red')!,
+  SWATCH_BY_ID.get('indigo')!,
+];
 
 export function resolveColorSwatch(color: ColorId | null | undefined): ColorSwatch {
   if (!color) {
-    return DEFAULT_SWATCH;
+    return SLATE_SWATCH;
   }
   const exact = SWATCH_BY_ID.get(color.toLowerCase());
   if (exact) {
     return exact;
   }
-  // Deterministic fallback swatch for arbitrary custom ColorId strings.
   let hash = 0;
   for (let i = 0; i < color.length; i += 1) {
     hash = (hash * 31 + color.charCodeAt(i)) >>> 0;
   }
-  return COLOR_PALETTE[hash % COLOR_PALETTE.length] ?? DEFAULT_SWATCH;
+  return COLOR_PALETTE[hash % COLOR_PALETTE.length] ?? SLATE_SWATCH;
+}
+
+export function resolveSpaceTheme(
+  themeColor: ColorId | null | undefined,
+  spaceId: SpaceId,
+  isRoot = false,
+): ColorSwatch {
+  if (themeColor) {
+    return resolveColorSwatch(themeColor);
+  }
+  if (isRoot || spaceId === 'root') {
+    return SLATE_SWATCH;
+  }
+  let hash = 0;
+  for (let i = 0; i < spaceId.length; i += 1) {
+    hash = (hash * 33 + spaceId.charCodeAt(i)) >>> 0;
+  }
+  return AUTO_SPACE_ROTATION[hash % AUTO_SPACE_ROTATION.length] ?? SLATE_SWATCH;
 }
 
 export const BOARD_COLORS = {
-  background: 0x090e1c,
-  frameBg: 0x10182b,
-  frameStroke: 0x263452,
-  floorA: 0x141d33,
-  floorB: 0x17213a,
-  gridLine: 0x22304f,
-  wallFill: 0x2a3954,
-  wallBevel: 0x3d5174,
-  wallShadow: 0x182236,
+  background: 0x080d19,
+  frameBg: 0x0f172a,
+  frameStroke: 0x2b3c5e,
+  gridLine: 0x233352,
   playerFill: 0x38bdf8,
   playerRim: 0xe0f2fe,
   playerEye: 0x082f49,
   solidBoxFill: 0xd97706,
   solidBoxDark: 0x78350f,
   solidBoxLight: 0xfcd34d,
-  containerFill: 0x1d2d4a,
   containerBorder: 0x60a5fa,
-  recursiveFill: 0x2a1b47,
   recursiveBorder: 0xc084fc,
-  openingGlow: 0x34d399,
+  openingEntryExit: 0x2dd4bf,
+  openingExitOnly: 0xf59e0b,
+  immovableMetal: 0x94a3b8,
+  immovableRivet: 0xf1f5f9,
+  cloneLink: 0x38bdf8,
   goalBoxStroke: 0xfbbf24,
   goalPlayerStroke: 0x38bdf8,
   goalOptionalStroke: 0x64748b,
   goalSatisfiedFill: 0x10b981,
   specialTileStroke: 0x38bdf8,
   rejectFlash: 0xf43f5e,
+  swallowGlow: 0xf59e0b,
   solvedGlow: 0x34d399,
 } as const;

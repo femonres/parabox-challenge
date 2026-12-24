@@ -18,16 +18,24 @@ function flipLastHexChar(hex: string): string {
 }
 
 export function createSampleReplays(): ReadonlyArray<ReplaySample> {
-  const intro = CURATED_LEVELS[0]!;
-  const chromatic = CURATED_LEVELS[1]!;
-  const ouroboros = CURATED_LEVELS[3]!;
-  const checkpoint = CURATED_LEVELS[4]!;
+  const intro = CURATED_LEVELS.find((c) => c.id === 'intro-recursive-entry')!;
+  const swallow = CURATED_LEVELS.find((c) => c.id === 'multi-gate-swallow')!;
+  const chromatic = CURATED_LEVELS.find((c) => c.id === 'chromatic-nest')!;
+  const ouroboros = CURATED_LEVELS.find((c) => c.id === 'ouroboros-paradox')!;
+  const checkpoint = CURATED_LEVELS.find((c) => c.id === 'checkpoint-relay')!;
 
   const introReplay = buildReplayFromInputs(
     intro.level,
     { mode: 'competitive', maxUndoCount: 10 },
     intro.solutionInputs,
     { executionTimeMs: 4_250 },
+  );
+
+  const swallowReplay = buildReplayFromInputs(
+    swallow.level,
+    { mode: 'competitive', maxUndoCount: 10 },
+    swallow.solutionInputs,
+    { executionTimeMs: 3_120 },
   );
 
   const chromaticReplay = buildReplayFromInputs(
@@ -64,7 +72,7 @@ export function createSampleReplays(): ReadonlyArray<ReplaySample> {
     {
       id: 'sample-recursive-threshold',
       label: 'Verified · Recursive Threshold (7 moves)',
-      description: 'Competitive solve entering & exiting an anchored container.',
+      description: 'Competitive v2.0.0 solve entering & exiting an anchored container.',
       level: intro.level,
       replay: introReplay,
       expectedValid: true,
@@ -75,6 +83,14 @@ export function createSampleReplays(): ReadonlyArray<ReplaySample> {
       description: 'Longer solve verifying periodic GR-12 snapshot checkpoint at valid move #25.',
       level: checkpoint.level,
       replay: checkpointReplay,
+      expectedValid: true,
+    },
+    {
+      id: 'sample-multi-gate-swallow',
+      label: 'Verified · Multi-Gate Swallow (6 moves)',
+      description: 'Eat/Swallow into a 5×5 container followed by lateral exit-only top escape.',
+      level: swallow.level,
+      replay: swallowReplay,
       expectedValid: true,
     },
     {

@@ -1,12 +1,14 @@
-import type { EngineAction, EngineEvent } from '@parabox/shared';
+import type { ColorId, EngineAction, EngineEvent, SpaceId } from '@parabox/shared';
 import type { EngineState } from '@parabox/game-engine';
 import type { MountedPhaserInstance } from './createPhaserGame';
+import type { BoardRenderOptions } from './RecursiveBoardScene';
 
 export type BoardRendererType = 'webgl' | 'canvas' | 'fallback';
 
 export interface PhaserBoardAdapterOptions {
   readonly readOnly?: boolean;
   readonly onAction?: (action: EngineAction) => void;
+  readonly onPeekOutChange?: (peeking: boolean) => void;
   readonly onRendererChange?: (renderer: BoardRendererType) => void;
 }
 
@@ -92,18 +94,22 @@ function mapKeyToAction(event: KeyboardEvent): EngineAction | null {
 export class PhaserBoardAdapter {
   private readOnly: boolean;
   private onAction: ((action: EngineAction) => void) | undefined;
+  private onPeekOutChange: ((peeking: boolean) => void) | undefined;
   private onRendererChange: ((renderer: BoardRendererType) => void) | undefined;
   private rendererType: BoardRendererType = 'fallback';
   private mounted: MountedPhaserInstance | null = null;
   private pendingState: EngineState | null = null;
   private pendingEvents: ReadonlyArray<EngineEvent> = [];
+  private pendingOptions: BoardRenderOptions = {};
   private resizeObserver: ResizeObserver | null = null;
   private destroyed = false;
   private keyListenerAttached = false;
+  private spaceHeld = false;
 
   constructor(options?: PhaserBoardAdapterOptions) {
     this.readOnly = options?.readOnly ?? false;
     this.onAction = options?.onAction;
+    this.onPeekOutChange = options?.onPeekOutChange;
     this.onRendererChange = options?.onRendererChange;
   }
 
@@ -119,6 +125,10 @@ export class PhaserBoardAdapter {
     this.onAction = callback;
   }
 
+  public setOnPeekOutChange(callback: ((peeking: boolean) => void) | undefined): void {
+    this.onPeekOutChange = callback;
+  }
+
   public mount(container: HTMLElement): void {
     this.destroyed = false;
     this.attachKeyboardListener();
@@ -132,11 +142,21 @@ export class PhaserBoardAdapter {
     void this.bootPhaser(container, detected);
   }
 
-  public syncState(state: EngineState, events: ReadonlyArray<EngineEvent>): void {
+  public syncState(
+    state: EngineState,
+    events: ReadonlyArray<EngineEvent>,
+    options?: {
+      readonly themeColors?: ReadonlyMap<SpaceId, ColorId | null>;
+      readonly peekOut?: boolean;
+    },
+  ): void {
     this.pendingState = state;
     this.pendingEvents = events;
+    if (options !== undefined) {
+      this.pendingOptions = options;
+    }
     if (this.mounted && !this.destroyed) {
-      this.mounted.scene.syncState(state, events);
+      this.mounted.scene.syncState(state, events, this.pendingOptions);
     }
   }
 
@@ -157,6 +177,7 @@ export class PhaserBoardAdapter {
     }
     this.pendingState = null;
     this.pendingEvents = [];
+    this.pendingOptions = {};
   }
 
   private setRendererType(type: BoardRendererType): void {
@@ -203,7 +224,7 @@ export class PhaserBoardAdapter {
       }
 
       if (this.pendingState !== null) {
-        instance.scene.syncState(this.pendingState, this.pendingEvents);
+        instance.scene.syncState(this.pendingState, this.pendingEvents, this.pendingOptions);
       }
     } catch {
       if (!this.destroyed) {
@@ -213,10 +234,23 @@ export class PhaserBoardAdapter {
   }
 
   private readonly handleKeyDown = (event: KeyboardEvent): void => {
-    if (this.destroyed || this.readOnly || !this.onAction) {
+    if (this.destroyed) {
       return;
     }
     if (isEditableElement(event.target) || isEditableElement(document.activeElement)) {
+      return;
+    }
+
+    if (event.code === 'Space' && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      if (!this.spaceHeld && this.onPeekOutChange) {
+        event.preventDefault();
+        this.spaceHeld = true;
+        this.onPeekOutChange(true);
+      }
+      return;
+    }
+
+    if (this.readOnly || !this.onAction) {
       return;
     }
     const action = mapKeyToAction(event);
@@ -234,11 +268,27 @@ export class PhaserBoardAdapter {
     this.onAction(action);
   };
 
+  private readonly handleKeyUp = (event: KeyboardEvent): void => {
+    if (event.code === 'Space' && this.spaceHeld) {
+      this.spaceHeld = false;
+      this.onPeekOutChange?.(false);
+    }
+  };
+
+  private readonly handleWindowBlur = (): void => {
+    if (this.spaceHeld) {
+      this.spaceHeld = false;
+      this.onPeekOutChange?.(false);
+    }
+  };
+
   private attachKeyboardListener(): void {
     if (this.keyListenerAttached || typeof window === 'undefined') {
       return;
     }
     window.addEventListener('keydown', this.handleKeyDown);
+    window.addEventListener('keyup', this.handleKeyUp);
+    window.addEventListener('blur', this.handleWindowBlur);
     this.keyListenerAttached = true;
   }
 
@@ -247,6 +297,9 @@ export class PhaserBoardAdapter {
       return;
     }
     window.removeEventListener('keydown', this.handleKeyDown);
+    window.removeEventListener('keyup', this.handleKeyUp);
+    window.removeEventListener('blur', this.handleWindowBlur);
+    this.spaceHeld = false;
     this.keyListenerAttached = false;
   }
 }

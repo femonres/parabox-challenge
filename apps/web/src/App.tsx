@@ -10,22 +10,35 @@ import {
   createEditorDocument,
   createStarterTemplates,
   type EditorDocument,
+  type GeneratedProceduralLevel,
 } from '@parabox/level-editor';
 import { getDefaultApiBaseUrl, ParaboxApiClient } from './api/paraboxApiClient';
+import { isAudioMuted, toggleAudioMuted } from './audio/soundSynth';
+import { CampaignView } from './components/CampaignView';
 import { EditorView } from './components/EditorView';
 import { HubView, type AsyncAttemptLaunch } from './components/HubView';
 import {
   PlayView,
   type AsyncAttemptSession,
+  type CampaignPlaySession,
   type PlaytestSession,
 } from './components/PlayView';
 import { ReplayView, type ReplayEntry } from './components/ReplayView';
+import { CAMPAIGN_WORLDS, type CampaignLevelEntry } from './data/campaign';
+import {
+  loadCampaignProgress,
+  recordCampaignSolve,
+  saveCampaignProgress,
+  type CampaignProgressState,
+} from './data/campaignProgress';
 import { SAMPLE_REPLAYS } from './data/sampleReplays';
 
-export type AppView = 'play' | 'editor' | 'replay' | 'hub';
+export type AppView = 'play' | 'campaign' | 'editor' | 'replay' | 'hub';
 
 export function App() {
   const [activeView, setActiveView] = useState<AppView>('play');
+  const [audioMuted, setAudioMuted] = useState<boolean>(() => isAudioMuted());
+
   const [editorDoc, setEditorDoc] = useState<EditorDocument>(() => {
     const firstTemplate = createStarterTemplates()[0];
     return createEditorDocument(firstTemplate?.level);
@@ -33,6 +46,12 @@ export function App() {
   const [verificationReplay, setVerificationReplay] = useState<ReplayPayload | null>(null);
   const [playtest, setPlaytest] = useState<PlaytestSession | null>(null);
   const playtestCounterRef = useRef<number>(0);
+
+  const [campaignProgress, setCampaignProgress] = useState<CampaignProgressState>(() =>
+    loadCampaignProgress(),
+  );
+  const [campaignSession, setCampaignSession] = useState<CampaignPlaySession | null>(null);
+  const campaignCounterRef = useRef<number>(0);
 
   const [apiBaseUrl, setApiBaseUrl] = useState<string>(() => getDefaultApiBaseUrl());
   const [apiToken, setApiToken] = useState<string>('');
@@ -53,6 +72,10 @@ export function App() {
   );
   const replayCounterRef = useRef<number>(0);
 
+  const handleToggleMute = useCallback(() => {
+    setAudioMuted(toggleAudioMuted());
+  }, []);
+
   const handleDocumentChange = useCallback(
     (nextDoc: EditorDocument, invalidateReplay = true) => {
       setEditorDoc(nextDoc);
@@ -66,6 +89,7 @@ export function App() {
   const handleLaunchPlaytest = useCallback((level: LevelDefinition) => {
     playtestCounterRef.current += 1;
     setAsyncAttempt(null);
+    setCampaignSession(null);
     setPlaytest({ id: playtestCounterRef.current, level });
     setActiveView('play');
   }, []);
@@ -82,6 +106,7 @@ export function App() {
   const handleLaunchAsyncLevel = useCallback((launch: AsyncAttemptLaunch) => {
     asyncCounterRef.current += 1;
     setPlaytest(null);
+    setCampaignSession(null);
     setAsyncAttempt({ ...launch, id: asyncCounterRef.current });
     setActiveView('play');
   }, []);
@@ -93,6 +118,74 @@ export function App() {
 
   const handleClearAsyncAttempt = useCallback(() => {
     setAsyncAttempt(null);
+  }, []);
+
+  const handlePlayCampaignLevel = useCallback((entry: CampaignLevelEntry) => {
+    campaignCounterRef.current += 1;
+    const world = CAMPAIGN_WORLDS.find((w) => w.id === entry.worldId);
+    setPlaytest(null);
+    setAsyncAttempt(null);
+    setCampaignSession({
+      id: campaignCounterRef.current,
+      kind: 'campaign',
+      campaignLevelId: entry.id,
+      worldTitle: world?.title ?? `World ${entry.worldIndex}`,
+      stageLabel: entry.stageLabel,
+      parMoves: entry.parMoves,
+      level: entry.level,
+    });
+    setActiveView('play');
+  }, []);
+
+  const handlePlayProceduralLevel = useCallback((generated: GeneratedProceduralLevel) => {
+    campaignCounterRef.current += 1;
+    setPlaytest(null);
+    setAsyncAttempt(null);
+    setCampaignSession({
+      id: campaignCounterRef.current,
+      kind: 'procedural',
+      worldTitle: `Infinite Procedural (${generated.difficulty})`,
+      stageLabel: `Seed ${generated.seed}`,
+      parMoves: generated.parMoves,
+      level: generated.level,
+    });
+    setActiveView('play');
+  }, []);
+
+  const handleEditProceduralLevel = useCallback(
+    (level: LevelDefinition, replay: ReplayPayload) => {
+      setEditorDoc(createEditorDocument(level));
+      setVerificationReplay(replay);
+      setActiveView('editor');
+    },
+    [],
+  );
+
+  const handleExitCampaign = useCallback(() => {
+    setCampaignSession(null);
+    setActiveView('campaign');
+  }, []);
+
+  const handleClearCampaign = useCallback(() => {
+    setCampaignSession(null);
+  }, []);
+
+  const handleCampaignSolved = useCallback(
+    (campaignLevelId: string, moves: number, parMoves: number) => {
+      setCampaignProgress((prev) => recordCampaignSolve(prev, campaignLevelId, moves, parMoves));
+    },
+    [],
+  );
+
+  const handleToggleUnlockAll = useCallback(() => {
+    setCampaignProgress((prev) => {
+      const next: CampaignProgressState = {
+        ...prev,
+        unlockAll: !prev.unlockAll,
+      };
+      saveCampaignProgress(next);
+      return next;
+    });
   }, []);
 
   const handlePlaytestSolved = useCallback(
@@ -133,8 +226,9 @@ export function App() {
       editorDoc.level,
       ...(playtest ? [playtest.level] : []),
       ...(asyncAttempt ? [asyncAttempt.definition] : []),
+      ...(campaignSession ? [campaignSession.level] : []),
     ],
-    [editorDoc.level, playtest, asyncAttempt],
+    [editorDoc.level, playtest, asyncAttempt, campaignSession],
   );
 
   return (
@@ -152,44 +246,66 @@ export function App() {
           </div>
         </div>
 
-        <nav className="app-nav" aria-label="Workspace views">
+        <div className="header-controls">
+          <nav className="app-nav" aria-label="Workspace views">
+            <button
+              type="button"
+              className={`nav-tab ${activeView === 'play' ? 'nav-tab-active' : ''}`}
+              data-testid="nav-play"
+              aria-current={activeView === 'play' ? 'page' : undefined}
+              onClick={() => setActiveView('play')}
+            >
+              Play
+            </button>
+            <button
+              type="button"
+              className={`nav-tab ${activeView === 'campaign' ? 'nav-tab-active' : ''}`}
+              data-testid="nav-campaign"
+              aria-current={activeView === 'campaign' ? 'page' : undefined}
+              onClick={() => setActiveView('campaign')}
+            >
+              Campaign
+            </button>
+            <button
+              type="button"
+              className={`nav-tab ${activeView === 'editor' ? 'nav-tab-active' : ''}`}
+              data-testid="nav-editor"
+              aria-current={activeView === 'editor' ? 'page' : undefined}
+              onClick={() => setActiveView('editor')}
+            >
+              Editor
+            </button>
+            <button
+              type="button"
+              className={`nav-tab ${activeView === 'replay' ? 'nav-tab-active' : ''}`}
+              data-testid="nav-replay"
+              aria-current={activeView === 'replay' ? 'page' : undefined}
+              onClick={() => setActiveView('replay')}
+            >
+              Replays
+            </button>
+            <button
+              type="button"
+              className={`nav-tab ${activeView === 'hub' ? 'nav-tab-active' : ''}`}
+              data-testid="nav-hub"
+              aria-current={activeView === 'hub' ? 'page' : undefined}
+              onClick={() => setActiveView('hub')}
+            >
+              Hub
+            </button>
+          </nav>
+
           <button
             type="button"
-            className={`nav-tab ${activeView === 'play' ? 'nav-tab-active' : ''}`}
-            data-testid="nav-play"
-            aria-current={activeView === 'play' ? 'page' : undefined}
-            onClick={() => setActiveView('play')}
+            className={`btn btn-sm ${audioMuted ? 'btn-outline' : 'btn-secondary'}`}
+            data-testid="audio-mute-btn"
+            aria-pressed={audioMuted}
+            aria-label={audioMuted ? 'Unmute audio' : 'Mute audio'}
+            onClick={handleToggleMute}
           >
-            Play
+            {audioMuted ? '🔇 Muted' : '🔊 Sound'}
           </button>
-          <button
-            type="button"
-            className={`nav-tab ${activeView === 'editor' ? 'nav-tab-active' : ''}`}
-            data-testid="nav-editor"
-            aria-current={activeView === 'editor' ? 'page' : undefined}
-            onClick={() => setActiveView('editor')}
-          >
-            Editor
-          </button>
-          <button
-            type="button"
-            className={`nav-tab ${activeView === 'replay' ? 'nav-tab-active' : ''}`}
-            data-testid="nav-replay"
-            aria-current={activeView === 'replay' ? 'page' : undefined}
-            onClick={() => setActiveView('replay')}
-          >
-            Replays
-          </button>
-          <button
-            type="button"
-            className={`nav-tab ${activeView === 'hub' ? 'nav-tab-active' : ''}`}
-            data-testid="nav-hub"
-            aria-current={activeView === 'hub' ? 'page' : undefined}
-            onClick={() => setActiveView('hub')}
-          >
-            Hub
-          </button>
-        </nav>
+        </div>
       </header>
 
       <main className="app-main">
@@ -197,19 +313,33 @@ export function App() {
           <PlayView
             playtest={playtest}
             asyncAttempt={asyncAttempt}
+            campaignSession={campaignSession}
             apiClient={apiClient}
             onExitPlaytest={handleExitPlaytest}
             onClearPlaytest={handleClearPlaytest}
             onExitAsyncAttempt={handleExitAsyncAttempt}
             onClearAsyncAttempt={handleClearAsyncAttempt}
+            onExitCampaign={handleExitCampaign}
+            onClearCampaign={handleClearCampaign}
+            onCampaignSolved={handleCampaignSolved}
+            onAdvanceCampaignLevel={handlePlayCampaignLevel}
             onPlaytestSolved={handlePlaytestSolved}
             onOpenReplay={handleOpenReplay}
+          />
+        ) : activeView === 'campaign' ? (
+          <CampaignView
+            progress={campaignProgress}
+            onToggleUnlockAll={handleToggleUnlockAll}
+            onPlayCampaignLevel={handlePlayCampaignLevel}
+            onPlayProceduralLevel={handlePlayProceduralLevel}
+            onEditProceduralLevel={handleEditProceduralLevel}
           />
         ) : activeView === 'editor' ? (
           <EditorView
             document={editorDoc}
             onDocumentChange={handleDocumentChange}
             verificationReplay={verificationReplay}
+            onAttachVerificationReplay={setVerificationReplay}
             onClearVerificationReplay={() => setVerificationReplay(null)}
             onLaunchPlaytest={handleLaunchPlaytest}
             onOpenReplay={handleOpenReplay}
