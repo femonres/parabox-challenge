@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { API_PAYLOAD_LIMITS, type LevelDefinition } from '@parabox/shared';
 import {
+  API_PAYLOAD_LIMITS,
+  LevelDefinitionSchema,
+  type LevelDefinition,
+} from '@parabox/shared';
+import { validateLevel } from '@parabox/game-engine';
+import {
+  LEVEL_UPCASTERS,
   canonicalizeLevel,
   createBlankLevel,
   deserializeLevel,
@@ -12,7 +18,7 @@ import {
 function createUnsortedLevel(): LevelDefinition {
   return {
     levelId: 'unsorted-1',
-    levelSchemaVersion: 1,
+    levelSchemaVersion: 2,
     title: 'Unsorted Level',
     category: 'community',
     solvabilityStatus: 'unverified',
@@ -27,15 +33,16 @@ function createUnsortedLevel(): LevelDefinition {
         spaceId: 'root',
         width: 5,
         height: 5,
+        themeColor: 'indigo',
         walls: [
           { x: 4, y: 4 },
           { x: 1, y: 0 },
           { x: 0, y: 0 },
-          { x: 0, y: 0 }, // duplicate kept intentionally for validation
+          { x: 0, y: 0 },
         ],
         goals: [
           { goalId: 'goal-b', position: { x: 3, y: 2 }, kind: 'box', requiredColor: null, required: true },
-          { goalId: 'goal-A', position: { x: 3, y: 3 }, kind: 'player', requiredColor: null, required: false },
+          { goalId: 'goal-A', position: { x: 3, y: 3 }, kind: 'player', requiredColor: null, required: true },
         ],
         specialTiles: [
           {
@@ -67,7 +74,7 @@ function createUnsortedLevel(): LevelDefinition {
         kind: 'player',
         spaceId: 'root',
         position: { x: 1, y: 2 },
-        initialContainmentStack: ['inst-b', 'inst-a'], // LIFO order preserved
+        initialContainmentStack: ['inst-b', 'inst-a'],
       },
       {
         entityId: 'Box-1',
@@ -79,20 +86,19 @@ function createUnsortedLevel(): LevelDefinition {
   };
 }
 
-describe('canonicalizeLevel and serializeLevel', () => {
-  it('orders spaces, walls, goals, specialTiles, config keys, and entities with binary order', () => {
+describe('canonicalizeLevel and serializeLevel (v2)', () => {
+  it('orders spaces, walls, goals, specialTiles, config keys, and entities with binary order while preserving themeColor', () => {
     const unsorted = createUnsortedLevel();
     const canonical = canonicalizeLevel(unsorted);
 
-    // Original untouched
     expect(unsorted.spaces.map((s) => s.spaceId)).toEqual(['root', 'Alpha']);
     expect(unsorted.entities.map((e) => e.entityId)).toEqual(['player-1', 'Box-1']);
 
-    // Binary ASCII order: uppercase before lowercase ('Alpha' < 'root', 'Box-1' < 'player-1', 'goal-A' < 'goal-b')
     expect(canonical.spaces.map((s) => s.spaceId)).toEqual(['Alpha', 'root']);
     expect(canonical.entities.map((e) => e.entityId)).toEqual(['Box-1', 'player-1']);
 
     const root = canonical.spaces[1]!;
+    expect(root.themeColor).toBe('indigo');
     expect(root.walls).toEqual([
       { x: 0, y: 0 },
       { x: 0, y: 0 },
@@ -108,8 +114,6 @@ describe('canonicalizeLevel and serializeLevel', () => {
       'b',
     ]);
     expect(Object.keys(canonical.limits!)).toEqual(['maxGridWidth', 'maxSpaces']);
-
-    // LIFO stack order preserved
     expect(canonical.entities[1]?.initialContainmentStack).toEqual(['inst-b', 'inst-a']);
   });
 
@@ -129,7 +133,7 @@ describe('canonicalizeLevel and serializeLevel', () => {
       const parsed = deserializeLevel(sa.json);
       expect(parsed.ok).toBe(true);
       if (parsed.ok) {
-        expect(parsed.migratedFromVersion).toBe(1);
+        expect(parsed.migratedFromVersion).toBe(2);
         expect(parsed.level).toEqual(sa.level);
       }
     }
@@ -160,7 +164,6 @@ describe('canonicalizeLevel and serializeLevel', () => {
       expect(ser.maxBytes).toBe(API_PAYLOAD_LIMITS.levelJsonBytes);
     }
 
-    // Multibyte UTF-8 string whose JS length < 256 KB but UTF-8 byte length > 256 KB
     const multibytePayload = JSON.stringify({ title: '😀'.repeat(70_000) });
     expect(multibytePayload.length).toBeLessThan(API_PAYLOAD_LIMITS.levelJsonBytes);
     const deser = deserializeLevel(multibytePayload);
@@ -171,10 +174,103 @@ describe('canonicalizeLevel and serializeLevel', () => {
   });
 });
 
-describe('migrateLevel and deserializeLevel error handling', () => {
+describe('migrateLevel and built-in v1 -> v2 upcaster', () => {
+  it('migrates real v1 container levels to valid v2 levels with +2 perimeter ring and required Player Goal', () => {
+    expect(typeof LEVEL_UPCASTERS[1]).toBe('function');
+
+    const v1Level = {
+      levelId: 'legacy-v1-box',
+      levelSchemaVersion: 1,
+      title: 'Legacy Box',
+      category: 'community',
+      solvabilityStatus: 'unverified',
+      defaultTimeLimitMs: 180_000,
+      rootSpaceId: 'root',
+      spaces: [
+        {
+          spaceId: 'root',
+          width: 5,
+          height: 3,
+          walls: [{ x: 3, y: 1 }],
+          goals: [],
+          specialTiles: [],
+        },
+        {
+          spaceId: 'inner',
+          width: 3,
+          height: 3,
+          walls: [],
+          goals: [
+            {
+              goalId: 'g-box',
+              position: { x: 1, y: 1 },
+              kind: 'box',
+              requiredColor: null,
+              required: true,
+            },
+          ],
+          specialTiles: [],
+        },
+      ],
+      entities: [
+        { entityId: 'p', kind: 'player', spaceId: 'root', position: { x: 1, y: 1 } },
+        {
+          entityId: 'cont',
+          kind: 'container_box',
+          spaceId: 'root',
+          position: { x: 2, y: 1 },
+          instanceId: 'I_1',
+          targetSpaceId: 'inner',
+          openings: { UP: false, DOWN: false, LEFT: true, RIGHT: true },
+          color: null,
+        },
+        { entityId: 'b', kind: 'solid_box', spaceId: 'inner', position: { x: 1, y: 0 } },
+      ],
+    };
+
+    const deser = deserializeLevel(v1Level);
+    expect(deser.ok).toBe(true);
+    // Original v1 input untouched
+    expect(v1Level.levelSchemaVersion).toBe(1);
+    expect('openings' in v1Level.entities[1]!).toBe(true);
+
+    if (!deser.ok) return;
+    expect(deser.migratedFromVersion).toBe(1);
+    expect(deser.level.levelSchemaVersion).toBe(2);
+    expect(() => LevelDefinitionSchema.parse(deser.level)).not.toThrow();
+
+    // `inner` expanded from 3x3 -> 5x5 with LEFT (0,2) and RIGHT (4,2) open, rest of perimeter walled
+    const inner = deser.level.spaces.find((s) => s.spaceId === 'inner')!;
+    expect(inner.width).toBe(5);
+    expect(inner.height).toBe(5);
+    expect(inner.walls.some((w) => w.x === 0 && w.y === 2)).toBe(false);
+    expect(inner.walls.some((w) => w.x === 4 && w.y === 2)).toBe(false);
+    expect(inner.walls.some((w) => w.x === 2 && w.y === 0)).toBe(true);
+    expect(inner.walls.some((w) => w.x === 2 && w.y === 4)).toBe(true);
+
+    // Interior entities and goals shifted by (+1, +1)
+    expect(inner.goals[0]!.position).toEqual({ x: 2, y: 2 });
+    const box = deser.level.entities.find((e) => e.entityId === 'b')!;
+    expect(box.position).toEqual({ x: 2, y: 1 });
+
+    // `openings` stripped
+    expect('openings' in deser.level.entities.find((e) => e.entityId === 'cont')!).toBe(false);
+
+    // Required Player Goal guaranteed
+    const playerGoals = deser.level.spaces.flatMap((s) =>
+      s.goals.filter((g) => g.kind === 'player' && g.required),
+    );
+    expect(playerGoals).toHaveLength(1);
+
+    // Migrated level passes full validateLevel!
+    const validation = validateLevel(deser.level);
+    expect(validation.valid).toBe(true);
+    expect(validation.errors).toEqual([]);
+  });
+
   it('rejects malformed JSON, non-objects, invalid versions, and unsupported future versions', () => {
-    expect(deserializeLevel('{bad json').ok).toBe(false);
     const badJson = deserializeLevel('{bad json');
+    expect(badJson.ok).toBe(false);
     if (!badJson.ok) expect(badJson.code).toBe('INVALID_JSON');
 
     expect(migrateLevel(null)).toMatchObject({ ok: false, code: 'INVALID_LEVEL_OBJECT' });
@@ -192,12 +288,12 @@ describe('migrateLevel and deserializeLevel error handling', () => {
       ok: false,
       code: 'INVALID_SCHEMA_VERSION',
     });
-    expect(migrateLevel({ levelSchemaVersion: 2 })).toMatchObject({
+    expect(migrateLevel({ levelSchemaVersion: 3 })).toMatchObject({
       ok: false,
       code: 'UNSUPPORTED_FUTURE_SCHEMA_VERSION',
     });
 
-    const invalidSchema = deserializeLevel({ levelSchemaVersion: 1, title: '' });
+    const invalidSchema = deserializeLevel({ levelSchemaVersion: 2, title: '' });
     expect(invalidSchema.ok).toBe(false);
     if (!invalidSchema.ok) {
       expect(invalidSchema.code).toBe('SCHEMA_VALIDATION_FAILED');
@@ -205,7 +301,7 @@ describe('migrateLevel and deserializeLevel error handling', () => {
     }
   });
 
-  it('chains sequential upcasters (v1 -> v2 -> v3) without mutating input', () => {
+  it('chains sequential custom upcasters (v1 -> v2 -> v3) without mutating input', () => {
     const rawV1 = {
       ...createBlankLevel(),
       title: 'Legacy',
@@ -235,12 +331,10 @@ describe('migrateLevel and deserializeLevel error handling', () => {
       expect(migrated.data.title).toBe('Legacy [v2] [v3]');
     }
 
-    // Missing intermediate upcaster
     expect(
       migrateLevel(rawV1, { upcasters: { 1: upcasters[1]! }, targetVersion: 3 }),
     ).toMatchObject({ ok: false, code: 'MISSING_UPCASTER' });
 
-    // Throwing upcaster
     expect(
       migrateLevel(rawV1, {
         upcasters: {
@@ -252,7 +346,6 @@ describe('migrateLevel and deserializeLevel error handling', () => {
       }),
     ).toMatchObject({ ok: false, code: 'UPCASTER_FAILED' });
 
-    // Mis-versioned upcaster output
     expect(
       migrateLevel(rawV1, {
         upcasters: {

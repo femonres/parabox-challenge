@@ -11,7 +11,6 @@ import {
   type GoalProgress,
   type GridPos,
   type InstanceId,
-  type Openings,
   type PartialEngineLimits,
   type RejectionReason,
   type SpaceId,
@@ -28,7 +27,7 @@ export interface EntityState {
   readonly color: ColorId | null;
   readonly instanceId: InstanceId | null;
   readonly targetSpaceId: SpaceId | null;
-  readonly openings: Openings | null;
+  readonly immovable: boolean;
 }
 
 export interface CompiledSpace {
@@ -182,12 +181,6 @@ export function toEntityState(entity: EntityDefinition): EntityState {
     : [];
 
   if (entity.kind === 'container_box' || entity.kind === 'recursive_box') {
-    const openings: Openings = {
-      UP: entity.openings.UP,
-      DOWN: entity.openings.DOWN,
-      LEFT: entity.openings.LEFT,
-      RIGHT: entity.openings.RIGHT,
-    };
     return {
       entityId: entity.entityId,
       kind: entity.kind,
@@ -197,7 +190,7 @@ export function toEntityState(entity: EntityDefinition): EntityState {
       color: entity.color,
       instanceId: entity.instanceId,
       targetSpaceId: entity.targetSpaceId,
-      openings,
+      immovable: entity.immovable === true,
     };
   }
 
@@ -210,6 +203,6 @@ export function toEntityState(entity: EntityDefinition): EntityState {
     color: getEntityDefinitionColor(entity),
     instanceId: null,
     targetSpaceId: null,
-    openings: null,
+    immovable: false,
   };
 }

@@ -3,7 +3,6 @@ import type {
   GoalDefinition,
   GridPos,
   LevelDefinition,
-  Openings,
   PartialEngineLimits,
   SpaceDefinition,
   SpecialTileDefinition,
@@ -11,15 +10,6 @@ import type {
 
 export function clonePos(pos: GridPos): GridPos {
   return { x: pos.x, y: pos.y };
-}
-
-export function cloneOpenings(openings: Openings): Openings {
-  return {
-    UP: openings.UP,
-    DOWN: openings.DOWN,
-    LEFT: openings.LEFT,
-    RIGHT: openings.RIGHT,
-  };
 }
 
 export function clonePlainValue(value: unknown): unknown {
@@ -87,6 +77,7 @@ export function cloneSpace(space: SpaceDefinition): SpaceDefinition {
     walls: space.walls.map(clonePos),
     goals: space.goals.map(cloneGoal),
     specialTiles: space.specialTiles.map(cloneSpecialTile),
+    ...(space.themeColor !== undefined ? { themeColor: space.themeColor } : {}),
   };
 }
 
@@ -131,8 +122,8 @@ export function cloneEntity(entity: EntityDefinition): EntityDefinition {
         position: clonePos(entity.position),
         instanceId: entity.instanceId,
         targetSpaceId: entity.targetSpaceId,
-        openings: cloneOpenings(entity.openings),
         color: entity.color,
+        ...(entity.immovable !== undefined ? { immovable: entity.immovable } : {}),
         ...stackProp,
       };
   }

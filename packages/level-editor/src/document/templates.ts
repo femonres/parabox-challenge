@@ -1,10 +1,12 @@
 import {
   CURRENT_LEVEL_SCHEMA_VERSION,
+  type Direction,
   type GridPos,
   type LevelCategory,
   type LevelDefinition,
   type SpaceId,
 } from '@parabox/shared';
+import { getBorderCellsForSide, getCentralOpeningCell } from '@parabox/game-engine';
 
 export const DEFAULT_LEVEL_TIME_LIMIT_MS = 180_000 as const;
 
@@ -18,7 +20,11 @@ export interface BlankLevelOptions {
   readonly defaultTimeLimitMs?: number;
 }
 
-export type StarterTemplateId = 'basic_push' | 'recursive_container' | 'shared_space';
+export type StarterTemplateId =
+  | 'basic_push'
+  | 'multi_opening_swallow'
+  | 'recursive_container'
+  | 'shared_space';
 
 export interface StarterTemplate {
   readonly id: StarterTemplateId;
@@ -27,23 +33,66 @@ export interface StarterTemplate {
   readonly level: LevelDefinition;
 }
 
+function buildPerimeterWalls(
+  width: number,
+  height: number,
+  options: {
+    readonly openSides?: ReadonlyArray<Direction>;
+    readonly openCells?: ReadonlyArray<GridPos>;
+    readonly extraWalls?: ReadonlyArray<GridPos>;
+  } = {},
+): GridPos[] {
+  const openSet = new Set<string>();
+  for (const side of options.openSides ?? []) {
+    const center = getCentralOpeningCell(width, height, side);
+    if (center) {
+      openSet.add(`${center.x}:${center.y}`);
+    }
+  }
+  for (const cell of options.openCells ?? []) {
+    openSet.add(`${cell.x}:${cell.y}`);
+  }
+
+  const wallSet = new Set<string>();
+  const walls: GridPos[] = [];
+  const add = (x: number, y: number) => {
+    const key = `${x}:${y}`;
+    if (!openSet.has(key) && !wallSet.has(key)) {
+      wallSet.add(key);
+      walls.push({ x, y });
+    }
+  };
+
+  for (const side of ['UP', 'DOWN', 'LEFT', 'RIGHT'] as const) {
+    for (const c of getBorderCellsForSide(width, height, side)) {
+      add(c.x, c.y);
+    }
+  }
+  for (const extra of options.extraWalls ?? []) {
+    add(extra.x, extra.y);
+  }
+  return walls;
+}
+
 function pickInitialBlankPositions(
   width: number,
   height: number,
-): { player: GridPos; box: GridPos; goal: GridPos } {
+): { player: GridPos; box: GridPos; boxGoal: GridPos; playerGoal: GridPos } {
   const cy = Math.floor(height / 2);
   if (width >= 5) {
     return {
       player: { x: 1, y: cy },
       box: { x: 2, y: cy },
-      goal: { x: width - 2, y: cy },
+      boxGoal: { x: 3, y: cy },
+      playerGoal: { x: 2, y: cy },
     };
   }
   if (width >= 3) {
     return {
       player: { x: 0, y: cy },
       box: { x: 1, y: cy },
-      goal: { x: 2, y: cy },
+      boxGoal: { x: 2, y: cy },
+      playerGoal: { x: 1, y: cy },
     };
   }
   const cells: GridPos[] = [];
@@ -52,16 +101,18 @@ function pickInitialBlankPositions(
       cells.push({ x, y });
     }
   }
+  const box = cells[1] ?? { x: 0, y: 1 };
   return {
     player: cells[0] ?? { x: 0, y: 0 },
-    box: cells[1] ?? { x: 0, y: 1 },
-    goal: cells[2] ?? { x: 0, y: 2 },
+    box,
+    boxGoal: cells[2] ?? { x: 0, y: 2 },
+    playerGoal: box,
   };
 }
 
 /**
- * Creates a minimal valid `LevelDefinition` (default 5x5 odd grid, 1 player,
- * 1 solid box, 1 required box goal, community category, unverified solvability).
+ * Creates a minimal valid v2 `LevelDefinition` (default 5x5 grid, 1 player,
+ * 1 solid box, 1 required box goal, and 1 required player goal, solvable in 1 move).
  */
 export function createBlankLevel(options?: BlankLevelOptions): LevelDefinition {
   const levelId = options?.levelId?.trim() || 'untitled-level';
@@ -102,8 +153,15 @@ export function createBlankLevel(options?: BlankLevelOptions): LevelDefinition {
         goals: [
           {
             goalId: 'goal-1',
-            position: positions.goal,
+            position: positions.boxGoal,
             kind: 'box',
+            requiredColor: null,
+            required: true,
+          },
+          {
+            goalId: 'goal-player-1',
+            position: positions.playerGoal,
+            kind: 'player',
             requiredColor: null,
             required: true,
           },
@@ -129,10 +187,11 @@ export function createBlankLevel(options?: BlankLevelOptions): LevelDefinition {
 }
 
 /**
- * Returns 3 structurally valid, playable starter templates for the level editor:
- * 1. `basic_push`: single-space push puzzle.
- * 2. `recursive_container`: outer container leading into an inner space with a recursive self-reference.
- * 3. `shared_space`: two physical box instances referencing one shared logical space (GR-05).
+ * Returns 4 structurally valid, warning-free, solvable v2 starter templates:
+ * 1. `basic_push`: single-space push puzzle with required box + player goals.
+ * 2. `multi_opening_swallow`: 5x5 container with dual exit-only top gaps, Eat/Swallow, and exit.
+ * 3. `recursive_container`: outer container leading into an inner space with a recursive self-reference.
+ * 4. `shared_space`: two physical box instances referencing one shared logical space (GR-05).
  */
 export function createStarterTemplates(): ReadonlyArray<StarterTemplate> {
   const basicPush: LevelDefinition = {
@@ -148,6 +207,7 @@ export function createStarterTemplates(): ReadonlyArray<StarterTemplate> {
         spaceId: 'root',
         width: 5,
         height: 5,
+        themeColor: 'slate',
         walls: [
           { x: 0, y: 0 },
           { x: 4, y: 0 },
@@ -159,6 +219,13 @@ export function createStarterTemplates(): ReadonlyArray<StarterTemplate> {
             goalId: 'goal-box-1',
             position: { x: 3, y: 2 },
             kind: 'box',
+            requiredColor: null,
+            required: true,
+          },
+          {
+            goalId: 'goal-player-1',
+            position: { x: 2, y: 2 },
+            kind: 'player',
             requiredColor: null,
             required: true,
           },
@@ -182,6 +249,82 @@ export function createStarterTemplates(): ReadonlyArray<StarterTemplate> {
     ],
   };
 
+  const multiOpeningSwallow: LevelDefinition = {
+    levelId: 'template-multi-opening-swallow',
+    levelSchemaVersion: CURRENT_LEVEL_SCHEMA_VERSION,
+    title: 'Multi-Opening Swallow',
+    category: 'community',
+    solvabilityStatus: 'unverified',
+    defaultTimeLimitMs: DEFAULT_LEVEL_TIME_LIMIT_MS,
+    rootSpaceId: 'root',
+    spaces: [
+      {
+        spaceId: 'root',
+        width: 5,
+        height: 5,
+        themeColor: 'slate',
+        walls: [{ x: 3, y: 2 }],
+        goals: [
+          {
+            goalId: 'goal-player-1',
+            position: { x: 2, y: 1 },
+            kind: 'player',
+            requiredColor: null,
+            required: true,
+          },
+        ],
+        specialTiles: [],
+      },
+      {
+        spaceId: 'inner',
+        width: 5,
+        height: 5,
+        themeColor: 'amber',
+        walls: buildPerimeterWalls(5, 5, {
+          openCells: [
+            { x: 1, y: 0 }, // exit-only lateral gap 1 (center (2,0) is walled)
+            { x: 3, y: 0 }, // exit-only lateral gap 2
+            { x: 0, y: 2 }, // central LEFT entry/exit
+            { x: 4, y: 2 }, // central RIGHT entry/swallow/exit
+          ],
+        }),
+        goals: [
+          {
+            goalId: 'goal-inner-box',
+            position: { x: 4, y: 2 },
+            kind: 'box',
+            requiredColor: null,
+            required: true,
+          },
+        ],
+        specialTiles: [],
+      },
+    ],
+    entities: [
+      {
+        entityId: 'player-1',
+        kind: 'player',
+        spaceId: 'root',
+        position: { x: 0, y: 2 },
+      },
+      {
+        entityId: 'eater-1',
+        kind: 'container_box',
+        spaceId: 'root',
+        position: { x: 1, y: 2 },
+        instanceId: 'inst-eater',
+        targetSpaceId: 'inner',
+        color: 'amber',
+      },
+      {
+        entityId: 'prey-1',
+        kind: 'solid_box',
+        spaceId: 'root',
+        position: { x: 2, y: 2 },
+      },
+    ],
+  };
+
   const recursiveContainer: LevelDefinition = {
     levelId: 'template-recursive-container',
     levelSchemaVersion: CURRENT_LEVEL_SCHEMA_VERSION,
@@ -195,6 +338,7 @@ export function createStarterTemplates(): ReadonlyArray<StarterTemplate> {
         spaceId: 'root',
         width: 5,
         height: 5,
+        themeColor: 'slate',
         walls: [{ x: 3, y: 2 }],
         goals: [],
         specialTiles: [],
@@ -203,13 +347,21 @@ export function createStarterTemplates(): ReadonlyArray<StarterTemplate> {
         spaceId: 'inner',
         width: 5,
         height: 5,
-        walls: [],
+        themeColor: 'blue',
+        walls: buildPerimeterWalls(5, 5, { openSides: ['LEFT', 'RIGHT'] }),
         goals: [
           {
             goalId: 'goal-inner-blue',
             position: { x: 3, y: 2 },
             kind: 'colored',
             requiredColor: 'blue',
+            required: true,
+          },
+          {
+            goalId: 'goal-player-1',
+            position: { x: 2, y: 2 },
+            kind: 'player',
+            requiredColor: null,
             required: true,
           },
         ],
@@ -230,7 +382,6 @@ export function createStarterTemplates(): ReadonlyArray<StarterTemplate> {
         position: { x: 2, y: 2 },
         instanceId: 'inst-outer',
         targetSpaceId: 'inner',
-        openings: { UP: false, DOWN: false, LEFT: true, RIGHT: true },
         color: null,
       },
       {
@@ -245,10 +396,9 @@ export function createStarterTemplates(): ReadonlyArray<StarterTemplate> {
         entityId: 'recursive-self',
         kind: 'recursive_box',
         spaceId: 'inner',
-        position: { x: 2, y: 0 },
+        position: { x: 2, y: 1 },
         instanceId: 'inst-self',
         targetSpaceId: 'inner',
-        openings: { UP: false, DOWN: true, LEFT: false, RIGHT: false },
         color: 'blue',
         initialContainmentStack: ['inst-outer'],
       },
@@ -268,6 +418,7 @@ export function createStarterTemplates(): ReadonlyArray<StarterTemplate> {
         spaceId: 'root',
         width: 5,
         height: 5,
+        themeColor: 'teal',
         walls: [
           { x: 3, y: 1 },
           { x: 3, y: 3 },
@@ -279,12 +430,20 @@ export function createStarterTemplates(): ReadonlyArray<StarterTemplate> {
         spaceId: 'shared',
         width: 5,
         height: 5,
-        walls: [],
+        themeColor: 'amber',
+        walls: buildPerimeterWalls(5, 5, { openSides: ['LEFT', 'RIGHT'] }),
         goals: [
           {
             goalId: 'goal-shared-1',
             position: { x: 3, y: 2 },
             kind: 'box',
+            requiredColor: null,
+            required: true,
+          },
+          {
+            goalId: 'goal-player-1',
+            position: { x: 2, y: 2 },
+            kind: 'player',
             requiredColor: null,
             required: true,
           },
@@ -306,7 +465,6 @@ export function createStarterTemplates(): ReadonlyArray<StarterTemplate> {
         position: { x: 2, y: 1 },
         instanceId: 'inst-alpha',
         targetSpaceId: 'shared',
-        openings: { UP: false, DOWN: false, LEFT: true, RIGHT: true },
         color: 'red',
       },
       {
@@ -316,7 +474,6 @@ export function createStarterTemplates(): ReadonlyArray<StarterTemplate> {
         position: { x: 2, y: 3 },
         instanceId: 'inst-beta',
         targetSpaceId: 'shared',
-        openings: { UP: false, DOWN: false, LEFT: true, RIGHT: true },
         color: 'blue',
       },
       {
@@ -333,14 +490,21 @@ export function createStarterTemplates(): ReadonlyArray<StarterTemplate> {
     {
       id: 'basic_push',
       name: 'Basic Push',
-      description: 'Single 5x5 space with a solid box and one required box goal.',
+      description: 'Single 5x5 space with a solid box, required box goal, and player goal.',
       level: basicPush,
+    },
+    {
+      id: 'multi_opening_swallow',
+      name: 'Multi-Opening Swallow',
+      description:
+        '5x5 container with dual lateral exit-only gaps, central entry/swallow doors, and a player goal.',
+      level: multiOpeningSwallow,
     },
     {
       id: 'recursive_container',
       name: 'Recursive Container',
       description:
-        'Anchored container leading to an inner 5x5 space with a colored goal and recursive self-reference.',
+        'Anchored container leading to an inner 5x5 space with a colored goal, player goal, and self-reference.',
       level: recursiveContainer,
     },
     {

@@ -2,9 +2,15 @@ import {
   API_PAYLOAD_LIMITS,
   CURRENT_LEVEL_SCHEMA_VERSION,
   LevelDefinitionSchema,
+  type Direction,
   type LevelDefinition,
 } from '@parabox/shared';
-import { encodeUtf8 } from '@parabox/game-engine';
+import {
+  DIRECTIONS,
+  encodeUtf8,
+  getBorderCellsForSide,
+  getCentralOpeningCell,
+} from '@parabox/game-engine';
 import { clonePlainValue } from '../document/clone.js';
 
 export type LevelUpcaster = (raw: Record<string, unknown>) => Record<string, unknown>;
@@ -61,15 +67,246 @@ export type DeserializeLevelResult =
       readonly issues?: ReadonlyArray<string>;
     };
 
-/**
- * Registry of sequential schema upcasters (`v -> v + 1`) up to `CURRENT_LEVEL_SCHEMA_VERSION`.
- * Version 1 is the initial schema, so no built-in migrations are registered yet.
- */
-export const LEVEL_UPCASTERS: Readonly<Record<number, LevelUpcaster>> = {};
-
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
+
+function isPosObj(value: unknown): value is { x: number; y: number } {
+  return (
+    isPlainObject(value) &&
+    typeof value.x === 'number' &&
+    Number.isInteger(value.x) &&
+    value.x >= 0 &&
+    typeof value.y === 'number' &&
+    Number.isInteger(value.y) &&
+    value.y >= 0
+  );
+}
+
+/**
+ * Built-in `v1 -> v2` upcaster (ADR-0007 §2.1):
+ * - Wraps every space referenced by a v1 container/recursive box in a +2 perimeter wall ring,
+ *   shifting interior walls, goals, specialTiles, and entities by `(+1, +1)` and leaving open
+ *   only the central cells corresponding to active `openings[side] === true`.
+ * - Removes the deprecated `openings` field from container/recursive entities.
+ * - Guarantees exactly 1 required `Player Goal` (adds one in the player's space if missing,
+ *   and downgrades extras to `required: false` if more than one existed).
+ * - Sets `levelSchemaVersion: 2`.
+ */
+function upcastV1ToV2(raw: Record<string, unknown>): Record<string, unknown> {
+  const next = clonePlainValue(raw) as Record<string, unknown>;
+  next.levelSchemaVersion = 2;
+
+  const rawSpaces = Array.isArray(next.spaces) ? next.spaces : null;
+  const rawEntities = Array.isArray(next.entities) ? next.entities : null;
+  if (!rawSpaces || !rawEntities) {
+    return next;
+  }
+
+  // 1. Aggregate open sides per referenced targetSpaceId and strip `openings`.
+  const openSidesByTarget = new Map<string, Set<Direction>>();
+  for (const entity of rawEntities) {
+    if (!isPlainObject(entity)) continue;
+    if (entity.kind !== 'container_box' && entity.kind !== 'recursive_box') continue;
+
+    if (typeof entity.targetSpaceId === 'string') {
+      let sideSet = openSidesByTarget.get(entity.targetSpaceId);
+      if (!sideSet) {
+        sideSet = new Set<Direction>();
+        openSidesByTarget.set(entity.targetSpaceId, sideSet);
+      }
+      if (isPlainObject(entity.openings)) {
+        for (const side of DIRECTIONS) {
+          if (entity.openings[side] === true) {
+            sideSet.add(side);
+          }
+        }
+      }
+    }
+    delete entity.openings;
+  }
+
+  // 2. Wrap every referenced space in a +2 perimeter wall ring and shift interior coordinates.
+  const shiftedSpaceIds = new Set<string>();
+  for (const space of rawSpaces) {
+    if (!isPlainObject(space) || typeof space.spaceId !== 'string') continue;
+    const openSides = openSidesByTarget.get(space.spaceId);
+    if (!openSides) continue;
+    if (
+      typeof space.width !== 'number' ||
+      !Number.isInteger(space.width) ||
+      space.width < 1 ||
+      typeof space.height !== 'number' ||
+      !Number.isInteger(space.height) ||
+      space.height < 1
+    ) {
+      continue;
+    }
+
+    const newWidth = space.width + 2;
+    const newHeight = space.height + 2;
+    space.width = newWidth;
+    space.height = newHeight;
+    shiftedSpaceIds.add(space.spaceId);
+
+    const openBorderKeys = new Set<string>();
+    for (const side of openSides) {
+      const center = getCentralOpeningCell(newWidth, newHeight, side);
+      if (center) {
+        openBorderKeys.add(`${center.x}:${center.y}`);
+      }
+    }
+
+    const wallKeys = new Set<string>();
+    const nextWalls: Array<{ x: number; y: number }> = [];
+    const addWall = (x: number, y: number) => {
+      const key = `${x}:${y}`;
+      if (!wallKeys.has(key)) {
+        wallKeys.add(key);
+        nextWalls.push({ x, y });
+      }
+    };
+
+    for (const side of DIRECTIONS) {
+      for (const cell of getBorderCellsForSide(newWidth, newHeight, side)) {
+        if (!openBorderKeys.has(`${cell.x}:${cell.y}`)) {
+          addWall(cell.x, cell.y);
+        }
+      }
+    }
+
+    if (Array.isArray(space.walls)) {
+      for (const wall of space.walls) {
+        if (isPosObj(wall)) {
+          addWall(wall.x + 1, wall.y + 1);
+        }
+      }
+    }
+    space.walls = nextWalls;
+
+    if (Array.isArray(space.goals)) {
+      for (const goal of space.goals) {
+        if (isPlainObject(goal) && isPosObj(goal.position)) {
+          goal.position = { x: goal.position.x + 1, y: goal.position.y + 1 };
+        }
+      }
+    }
+
+    if (Array.isArray(space.specialTiles)) {
+      for (const tile of space.specialTiles) {
+        if (isPlainObject(tile) && isPosObj(tile.position)) {
+          tile.position = { x: tile.position.x + 1, y: tile.position.y + 1 };
+        }
+      }
+    }
+  }
+
+  for (const entity of rawEntities) {
+    if (!isPlainObject(entity) || typeof entity.spaceId !== 'string') continue;
+    if (shiftedSpaceIds.has(entity.spaceId) && isPosObj(entity.position)) {
+      entity.position = { x: entity.position.x + 1, y: entity.position.y + 1 };
+    }
+  }
+
+  // 3. Ensure exactly 1 required Player Goal exists.
+  const existingGoalIds = new Set<string>();
+  let requiredPlayerGoals = 0;
+  for (const space of rawSpaces) {
+    if (!isPlainObject(space) || !Array.isArray(space.goals)) continue;
+    for (const goal of space.goals) {
+      if (!isPlainObject(goal)) continue;
+      if (typeof goal.goalId === 'string') {
+        existingGoalIds.add(goal.goalId);
+      }
+      if (goal.kind === 'player' && goal.required === true) {
+        if (requiredPlayerGoals === 0) {
+          requiredPlayerGoals = 1;
+        } else {
+          goal.required = false;
+        }
+      }
+    }
+  }
+
+  if (requiredPlayerGoals === 0) {
+    const player = rawEntities.find(
+      (e): e is Record<string, unknown> => isPlainObject(e) && e.kind === 'player',
+    );
+    const preferredSpaceId =
+      player && typeof player.spaceId === 'string'
+        ? player.spaceId
+        : typeof next.rootSpaceId === 'string'
+          ? next.rootSpaceId
+          : undefined;
+    const targetSpace = rawSpaces.find(
+      (s): s is Record<string, unknown> => isPlainObject(s) && s.spaceId === preferredSpaceId,
+    );
+
+    if (
+      targetSpace &&
+      typeof targetSpace.width === 'number' &&
+      Number.isInteger(targetSpace.width) &&
+      typeof targetSpace.height === 'number' &&
+      Number.isInteger(targetSpace.height) &&
+      Array.isArray(targetSpace.goals)
+    ) {
+      const blocked = new Set<string>();
+      if (Array.isArray(targetSpace.walls)) {
+        for (const w of targetSpace.walls) {
+          if (isPosObj(w)) blocked.add(`${w.x}:${w.y}`);
+        }
+      }
+      for (const g of targetSpace.goals) {
+        if (isPlainObject(g) && g.required === true && isPosObj(g.position)) {
+          blocked.add(`${g.position.x}:${g.position.y}`);
+        }
+      }
+      const playerKey =
+        player && isPosObj(player.position) && player.spaceId === targetSpace.spaceId
+          ? `${player.position.x}:${player.position.y}`
+          : null;
+
+      let chosen: { x: number; y: number } | null = null;
+      // Prefer a non-wall, non-required-goal cell not occupied by the player (avoids accidental pre-solved levels).
+      for (let y = 0; y < targetSpace.height && !chosen; y += 1) {
+        for (let x = 0; x < targetSpace.width && !chosen; x += 1) {
+          const key = `${x}:${y}`;
+          if (!blocked.has(key) && key !== playerKey) {
+            chosen = { x, y };
+          }
+        }
+      }
+      if (!chosen && player && isPosObj(player.position)) {
+        chosen = { x: player.position.x, y: player.position.y };
+      }
+
+      if (chosen) {
+        let goalId = 'migrated-player-goal';
+        let suffix = 2;
+        while (existingGoalIds.has(goalId)) {
+          goalId = `migrated-player-goal-${suffix}`;
+          suffix += 1;
+        }
+        targetSpace.goals.push({
+          goalId,
+          position: chosen,
+          kind: 'player',
+          requiredColor: null,
+          required: true,
+        });
+      }
+    }
+  }
+
+  return next;
+}
+
+/**
+ * Registry of sequential schema upcasters (`v -> v + 1`) up to `CURRENT_LEVEL_SCHEMA_VERSION`.
+ */
+export const LEVEL_UPCASTERS: Readonly<Record<number, LevelUpcaster>> = {
+  1: upcastV1ToV2,
+};
 
 /**
  * Runs sequential schema upcasters (`v -> v + 1`) up to `targetVersion`

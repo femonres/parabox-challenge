@@ -25,7 +25,12 @@ export {
   DIRECTIONS,
   DIRECTION_VECTORS,
   encodeOpeningsMask,
+  getBorderCellsForSide,
   getCentralOpeningCell,
+  getOpenBorderCells,
+  canEnterSpaceFromSide,
+  inspectSpaceOpenings,
+  inspectSpaceSideOpening,
   isAtCentralExitCell,
   isBoxKind,
   isContainerKind,
@@ -33,6 +38,7 @@ export {
   isSideLengthOddForDirection,
   occupancyKey,
   OPPOSITE_DIRECTION,
+  type SpaceSideOpeningInfo,
 } from './model/geometry.js';
 
 export { normalizeLimits, isSpaceWall } from './model/types.js';

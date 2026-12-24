@@ -6,7 +6,7 @@ import type {
   LevelDefinition,
   SpaceDefinition,
 } from '@parabox/shared';
-import { compareBinaryStrings, encodeOpeningsMask } from '../model/geometry.js';
+import { compareBinaryStrings } from '../model/geometry.js';
 import type { EngineState, EntityState } from '../model/types.js';
 import { sha256Hex } from './sha256.js';
 
@@ -52,7 +52,7 @@ export function computeStaticDigest(
   engineRulesVersion: string,
 ): string {
   const payload = [
-    'PARABOX_STATIC_V1',
+    'PARABOX_STATIC_V2',
     level.levelId,
     level.levelSchemaVersion,
     engineRulesVersion,
@@ -76,6 +76,7 @@ export function computeStaticDigest(
           canonicalJsonValue(t.config),
         ]);
 
+      // GR-12: SpaceDefinition.themeColor is strictly visual and excluded from staticDigest.
       return [s.spaceId, s.width, s.height, sortedWalls, sortedGoals, sortedSpecialTiles];
     }),
   ];
@@ -99,7 +100,7 @@ function serializeOrderedEntities(
       e.color,
       e.instanceId,
       e.targetSpaceId,
-      e.openings ? encodeOpeningsMask(e.openings) : null,
+      e.immovable,
       e.containmentStack,
     ]);
   }
@@ -116,7 +117,7 @@ export function computeStateHashFromParts(
   entities: ReadonlyMap<EntityId, EntityState>,
 ): string {
   const payload = [
-    'PARABOX_STATE_V1',
+    'PARABOX_STATE_V2',
     staticDigest,
     mode,
     status,
@@ -149,7 +150,7 @@ export function computeStateHash(state: EngineState): string {
  */
 export function computeBoardHash(state: EngineState): string {
   const payload = [
-    'PARABOX_BOARD_V1',
+    'PARABOX_BOARD_V2',
     state.compiled.staticDigest,
     state.status,
     serializeOrderedEntities(state.compiled.orderedEntityIds, state.entities),

@@ -5,7 +5,6 @@ import {
   InstanceIdSchema,
   LevelCategorySchema,
   LevelDefinitionSchema,
-  OpeningsSchema,
   PartialEngineLimitsSchema,
   SolvabilityStatusSchema,
   SpecialTileDefinitionSchema,
@@ -21,7 +20,6 @@ import {
   cloneGoal,
   cloneLevel,
   cloneLimits,
-  cloneOpenings,
   clonePos,
   cloneSpecialTile,
 } from './clone.js';
@@ -257,8 +255,9 @@ export function markEditorClean(document: EditorDocument): EditorDocument {
  * - `upsert_entity`: removes an existing wall on the target cell, rejects non-self entity overlap
  *   and duplicate `instanceId`, and moves the existing player when `kind === 'player'` so only one
  *   player ever exists.
- * - `update_container_props`: allows 0..4 active openings during editing so authors can toggle sides
- *   freely; `validateLevel` / `validateForPublish` enforces 1..4 active openings and odd sides.
+ * - `update_container_props`: updates `kind`, `targetSpaceId`, `color`, and `immovable` (v2.0.0:
+ *   openings are defined by non-wall perimeter cells of `targetSpaceId`).
+ * - `set_space_theme_color`: sets visual-only `themeColor` (excluded from `stateHash`, GR-12).
  */
 export function applyEditorCommand(
   document: EditorDocument,
@@ -849,15 +848,6 @@ export function applyEditorCommand(
         nextTargetSpaceId = command.targetSpaceId;
       }
 
-      let nextOpenings = existing.openings;
-      if (command.openings !== undefined) {
-        const parsed = OpeningsSchema.safeParse(command.openings);
-        if (!parsed.success) {
-          return fail(document, 'Invalid openings object');
-        }
-        nextOpenings = cloneOpenings(parsed.data);
-      }
-
       let nextColor = existing.color;
       if (command.color !== undefined) {
         if (command.color !== null) {
@@ -871,6 +861,14 @@ export function applyEditorCommand(
         }
       }
 
+      let nextImmovable = existing.immovable;
+      if (command.immovable !== undefined) {
+        if (typeof command.immovable !== 'boolean') {
+          return fail(document, 'immovable must be a boolean');
+        }
+        nextImmovable = command.immovable;
+      }
+
       const nextKind = command.kind ?? existing.kind;
       if (nextKind !== 'container_box' && nextKind !== 'recursive_box') {
         return fail(document, 'Container kind must be "container_box" or "recursive_box"');
@@ -880,8 +878,8 @@ export function applyEditorCommand(
         ...existing,
         kind: nextKind,
         targetSpaceId: nextTargetSpaceId,
-        openings: nextOpenings,
         color: nextColor,
+        ...(nextImmovable !== undefined ? { immovable: nextImmovable } : {}),
       };
       const nextEntities = [...level.entities];
       nextEntities[idx] = updated;
@@ -890,6 +888,32 @@ export function applyEditorCommand(
         ...level,
         entities: nextEntities,
       });
+    }
+
+    case 'set_space_theme_color': {
+      const spaceIndex = findSpaceIndex(level, command.spaceId);
+      if (spaceIndex === -1) {
+        return fail(document, `Unknown spaceId "${command.spaceId}"`);
+      }
+      let nextThemeColor: string | null;
+      if (command.themeColor === null) {
+        nextThemeColor = null;
+      } else {
+        const parsed = ColorIdSchema.safeParse(command.themeColor);
+        if (!parsed.success) {
+          return fail(document, 'Invalid themeColor');
+        }
+        nextThemeColor = parsed.data;
+      }
+      const space = level.spaces[spaceIndex]!;
+      if (space.themeColor === nextThemeColor) {
+        return { ok: true, document };
+      }
+      const nextSpace: SpaceDefinition = {
+        ...space,
+        themeColor: nextThemeColor,
+      };
+      return commit(document, replaceSpaceAt(level, spaceIndex, nextSpace));
     }
 
     case 'set_entity_initial_stack': {
@@ -979,8 +1003,8 @@ function stripInitialStack(entity: EntityDefinition): EntityDefinition {
         position: clonePos(entity.position),
         instanceId: entity.instanceId,
         targetSpaceId: entity.targetSpaceId,
-        openings: cloneOpenings(entity.openings),
         color: entity.color,
+        ...(entity.immovable !== undefined ? { immovable: entity.immovable } : {}),
       };
   }
 }

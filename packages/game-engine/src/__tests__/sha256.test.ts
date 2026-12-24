@@ -9,7 +9,7 @@ import {
   sha256Hex,
   step,
 } from '../index.js';
-import { makeBoxGoal, makeLevel, makeSpace } from './fixtures.js';
+import { makeBoxGoal, makeLevel, makePlayerGoal, makeSpace } from './fixtures.js';
 
 describe('SHA-256 pure TS implementation (GE-01, FIPS 180-4)', () => {
   const vectors: ReadonlyArray<{ label: string; input: string; expected: string }> = [
@@ -82,7 +82,7 @@ describe('SHA-256 pure TS implementation (GE-01, FIPS 180-4)', () => {
   it('computeStateHash changes with moveCount/undoCount while computeBoardHash stays board-pure', () => {
     const level = makeLevel(
       'hash-purity',
-      [makeSpace('root', 5, 3, { goals: [makeBoxGoal('g1', 4, 1)] })],
+      [makeSpace('root', 5, 3, { goals: [makeBoxGoal('g1', 4, 1), makePlayerGoal('gp', 0, 1)] })],
       [
         { entityId: 'p', kind: 'player', spaceId: 'root', position: { x: 1, y: 1 } },
         { entityId: 'b', kind: 'solid_box', spaceId: 'root', position: { x: 3, y: 1 } },

@@ -14,7 +14,6 @@ import {
   compareBinaryStrings,
   DIRECTION_VECTORS,
   getCentralOpeningCell,
-  isAtCentralExitCell,
   isContainerKind,
   isInsideBounds,
   occupancyKey,
@@ -22,6 +21,7 @@ import {
 } from '../model/geometry.js';
 import {
   isSpaceWall,
+  type CompiledSpace,
   type EngineState,
   type EntityDelta,
   type EntityState,
@@ -65,12 +65,31 @@ type InternalResult =
       readonly blockingEntityId?: EntityId;
     };
 
+type EntryCheckResult =
+  | { readonly ok: true; readonly entryPos: GridPos }
+  | { readonly ok: false; readonly reason: 'OPENING_NOT_CENTERED_OR_EVEN_SIDE' | 'OPENING_MISSING'; readonly pos?: GridPos };
+
 function isHardAbortReason(reason: RejectionReason): boolean {
   return (
     reason === 'CYCLE_DETECTED' ||
     reason === 'MAX_DEPTH_EXCEEDED' ||
     reason === 'MAX_RESOLUTION_STEPS_EXCEEDED'
   );
+}
+
+/**
+ * Checks whether an external entity can enter `destSpace` across border `entrySide` (v2.0.0 Option A):
+ * perpendicular side length must be odd AND its exact central border cell must not be a wall.
+ */
+function checkCompiledSpaceEntry(destSpace: CompiledSpace, entrySide: Direction): EntryCheckResult {
+  const entryPos = getCentralOpeningCell(destSpace.width, destSpace.height, entrySide);
+  if (entryPos === null) {
+    return { ok: false, reason: 'OPENING_NOT_CENTERED_OR_EVEN_SIDE' };
+  }
+  if (isSpaceWall(destSpace, entryPos)) {
+    return { ok: false, reason: 'OPENING_MISSING', pos: entryPos };
+  }
+  return { ok: true, entryPos };
 }
 
 function getWorkingEntity(ctx: MoveContext, entityId: EntityId): EntityState {
@@ -188,6 +207,165 @@ function hashDeltaOverlay(ctx: MoveContext): string {
   return JSON.stringify(tuples);
 }
 
+/**
+ * Attempts to swallow `targetId` into movable container `swallowerId` through `swallower`'s
+ * front side `moveDir` (pushing interior occupants in `opposite(moveDir)` with `cause: 'swallowed'`).
+ * Leaves `ctx` untouched if swallowing fails.
+ */
+function trySwallowEntity(
+  swallowerId: EntityId,
+  swallowerBaseStack: ReadonlyArray<InstanceId>,
+  targetId: EntityId,
+  targetSpaceId: SpaceId,
+  targetPos: GridPos,
+  moveDir: Direction,
+  stepDepth: number,
+  ctx: MoveContext,
+): { readonly attempted: false } | ({ readonly attempted: true } & InternalResult) {
+  const compiled = ctx.baseState.compiled;
+  const swallower = getWorkingEntity(ctx, swallowerId);
+  if (
+    !isContainerKind(swallower.kind) ||
+    swallower.immovable ||
+    swallower.instanceId === null ||
+    swallower.targetSpaceId === null
+  ) {
+    return { attempted: false };
+  }
+
+  const destSpace = compiled.spacesById.get(swallower.targetSpaceId)!;
+  const entryCheck = checkCompiledSpaceEntry(destSpace, moveDir);
+  if (!entryCheck.ok) {
+    return { attempted: false };
+  }
+
+  const target = getWorkingEntity(ctx, targetId);
+  if (target.immovable) {
+    return {
+      attempted: true,
+      ok: false,
+      reason: 'BLOCKED_BY_IMMOVABLE',
+      spaceId: targetSpaceId,
+      pos: targetPos,
+      direction: moveDir,
+      blockingEntityId: targetId,
+    };
+  }
+
+  const swallowPos = entryCheck.entryPos;
+  const inwardDir = OPPOSITE_DIRECTION[moveDir];
+  const swallowKey = `${targetId}|${swallower.instanceId}|${moveDir}`;
+  if (ctx.activeEntryKeys.has(swallowKey)) {
+    return {
+      attempted: true,
+      ok: false,
+      reason: 'CYCLE_DETECTED',
+      spaceId: destSpace.spaceId,
+      pos: swallowPos,
+      direction: moveDir,
+      blockingEntityId: targetId,
+    };
+  }
+
+  if (swallowerBaseStack.length + 1 > compiled.limits.maxContainmentDepth) {
+    return {
+      attempted: true,
+      ok: false,
+      reason: 'MAX_DEPTH_EXCEEDED',
+      spaceId: destSpace.spaceId,
+      pos: swallowPos,
+      direction: moveDir,
+      blockingEntityId: targetId,
+    };
+  }
+
+  const savepoint = takeSavepoint(ctx);
+  ctx.activeEntryKeys.add(swallowKey);
+  try {
+    const innerOccupantId = getWorkingOccupancy(ctx, destSpace.spaceId, swallowPos.x, swallowPos.y);
+    if (innerOccupantId !== undefined) {
+      if (innerOccupantId === swallowerId || innerOccupantId === targetId) {
+        restoreSavepoint(ctx, savepoint);
+        return {
+          attempted: true,
+          ok: false,
+          reason: 'CYCLE_DETECTED',
+          spaceId: destSpace.spaceId,
+          pos: swallowPos,
+          direction: inwardDir,
+          blockingEntityId: innerOccupantId,
+        };
+      }
+
+      const innerRes = resolvePush(innerOccupantId, inwardDir, stepDepth + 1, 'swallowed', ctx);
+      if (!innerRes.ok) {
+        restoreSavepoint(ctx, savepoint);
+        return { attempted: true, ...innerRes };
+      }
+    }
+
+    if (getWorkingOccupancy(ctx, destSpace.spaceId, swallowPos.x, swallowPos.y) !== undefined) {
+      restoreSavepoint(ctx, savepoint);
+      return {
+        attempted: true,
+        ok: false,
+        reason: 'CYCLE_DETECTED',
+        spaceId: destSpace.spaceId,
+        pos: swallowPos,
+        direction: inwardDir,
+        blockingEntityId: targetId,
+      };
+    }
+
+    const freshSwallower = getWorkingEntity(ctx, swallowerId);
+    const freshTarget = getWorkingEntity(ctx, targetId);
+    if (
+      freshSwallower.spaceId !== swallower.spaceId ||
+      freshSwallower.position.x !== swallower.position.x ||
+      freshSwallower.position.y !== swallower.position.y ||
+      freshTarget.spaceId !== targetSpaceId ||
+      freshTarget.position.x !== targetPos.x ||
+      freshTarget.position.y !== targetPos.y
+    ) {
+      restoreSavepoint(ctx, savepoint);
+      return {
+        attempted: true,
+        ok: false,
+        reason: 'CYCLE_DETECTED',
+        spaceId: targetSpaceId,
+        pos: targetPos,
+        direction: moveDir,
+        blockingEntityId: targetId,
+      };
+    }
+
+    const swallowedStack = [...swallowerBaseStack, swallower.instanceId];
+    relocateEntity(ctx, targetId, destSpace.spaceId, swallowPos, swallowedStack);
+
+    ctx.events.push({
+      type: 'entered_box',
+      eventIndex: ctx.events.length,
+      stepDepth,
+      entityId: targetId,
+      entityKind: freshTarget.kind,
+      fromSpaceId: targetSpaceId,
+      fromPos: { x: targetPos.x, y: targetPos.y },
+      toSpaceId: destSpace.spaceId,
+      toPos: swallowPos,
+      containerEntityId: swallowerId,
+      containerInstanceId: swallower.instanceId,
+      entrySide: moveDir,
+      direction: inwardDir,
+      newContainmentDepth: swallowedStack.length,
+      cause: 'swallowed',
+    });
+
+    return { attempted: true, ok: true };
+  } finally {
+    ctx.activeEntryKeys.delete(swallowKey);
+  }
+}
+
 interface ExitHop {
   readonly fromSpaceId: SpaceId;
   readonly fromPos: GridPos;
@@ -196,6 +374,36 @@ interface ExitHop {
   readonly containerEntityId: EntityId;
   readonly containerInstanceId: InstanceId;
   readonly newContainmentDepth: number;
+}
+
+function emitExitHops(
+  ctx: MoveContext,
+  hops: ReadonlyArray<ExitHop>,
+  entityId: EntityId,
+  entityKind: EntityState['kind'],
+  direction: Direction,
+  stepDepth: number,
+  cause: MoveCause,
+): void {
+  for (const hop of hops) {
+    ctx.events.push({
+      type: 'exited_box',
+      eventIndex: ctx.events.length,
+      stepDepth,
+      entityId,
+      entityKind,
+      fromSpaceId: hop.fromSpaceId,
+      fromPos: hop.fromPos,
+      toSpaceId: hop.toSpaceId,
+      toPos: hop.toPos,
+      containerEntityId: hop.containerEntityId,
+      containerInstanceId: hop.containerInstanceId,
+      exitSide: direction,
+      direction,
+      newContainmentDepth: hop.newContainmentDepth,
+      cause,
+    });
+  }
 }
 
 function resolveExitChain(
@@ -243,10 +451,11 @@ function resolveExitChain(
       };
     }
 
-    if (!isAtCentralExitCell(frameSpace.width, frameSpace.height, framePos, direction)) {
+    // v2.0.0 Option A (GR-04): any non-wall border cell permits exiting (even sides & multiple gaps allowed).
+    if (isSpaceWall(frameSpace, framePos)) {
       return {
         ok: false,
-        reason: 'OPENING_NOT_CENTERED_OR_EVEN_SIDE',
+        reason: 'BLOCKED_BY_WALL',
         spaceId: frameSpaceId,
         pos: framePos,
         direction,
@@ -284,17 +493,6 @@ function resolveExitChain(
 
     const parentEntityId = compiled.instanceToEntityId.get(parentInstanceId)!;
     const parentEntity = getWorkingEntity(ctx, parentEntityId);
-    if (!parentEntity.openings || !parentEntity.openings[direction]) {
-      return {
-        ok: false,
-        reason: 'OPENING_MISSING',
-        spaceId: frameSpaceId,
-        pos: framePos,
-        direction,
-        blockingEntityId: parentEntityId,
-      };
-    }
-
     const parentSpace = compiled.spacesById.get(parentEntity.spaceId)!;
     const outX = parentEntity.position.x + dx;
     const outY = parentEntity.position.y + dy;
@@ -328,13 +526,27 @@ function resolveExitChain(
     }
 
     const outerOccupantId = getWorkingOccupancy(ctx, parentSpace.spaceId, outPos.x, outPos.y);
-    if (outerOccupantId !== undefined) {
-      // Confirmed §11a (GR-04): push symmetry on exit reuses resolvePush in the same direction.
-      const pushRes = resolvePush(outerOccupantId, direction, stepDepth + 1, 'pushed', ctx);
-      if (!pushRes.ok) {
-        return pushRes;
-      }
+    if (outerOccupantId === undefined) {
+      hops.push({
+        fromSpaceId: frameSpaceId,
+        fromPos: { x: framePos.x, y: framePos.y },
+        toSpaceId: parentSpace.spaceId,
+        toPos: outPos,
+        containerEntityId: parentEntityId,
+        containerInstanceId: parentInstanceId,
+        newContainmentDepth: simStack.length,
+      });
+      relocateEntity(ctx, entityId, parentSpace.spaceId, outPos, simStack);
+      emitExitHops(ctx, hops, entityId, entity.kind, direction, stepDepth, cause);
+      return { ok: true };
+    }
+
+    // Branch 1 (§11a confirmed, GR-04): push symmetry on exit reuses resolvePush in the same direction.
+    const pushSavepoint = takeSavepoint(ctx);
+    const pushRes = resolvePush(outerOccupantId, direction, stepDepth + 1, 'pushed', ctx);
+    if (pushRes.ok) {
       if (getWorkingOccupancy(ctx, parentSpace.spaceId, outPos.x, outPos.y) !== undefined) {
+        restoreSavepoint(ctx, pushSavepoint);
         return {
           ok: false,
           reason: 'CYCLE_DETECTED',
@@ -344,41 +556,194 @@ function resolveExitChain(
           blockingEntityId: outerOccupantId,
         };
       }
-    }
-
-    hops.push({
-      fromSpaceId: frameSpaceId,
-      fromPos: { x: framePos.x, y: framePos.y },
-      toSpaceId: parentSpace.spaceId,
-      toPos: outPos,
-      containerEntityId: parentEntityId,
-      containerInstanceId: parentInstanceId,
-      newContainmentDepth: simStack.length,
-    });
-
-    relocateEntity(ctx, entityId, parentSpace.spaceId, outPos, simStack);
-
-    for (const hop of hops) {
-      ctx.events.push({
-        type: 'exited_box',
-        eventIndex: ctx.events.length,
-        stepDepth,
-        entityId,
-        entityKind: entity.kind,
-        fromSpaceId: hop.fromSpaceId,
-        fromPos: hop.fromPos,
-        toSpaceId: hop.toSpaceId,
-        toPos: hop.toPos,
-        containerEntityId: hop.containerEntityId,
-        containerInstanceId: hop.containerInstanceId,
-        exitSide: direction,
-        direction,
-        newContainmentDepth: hop.newContainmentDepth,
-        cause,
+      hops.push({
+        fromSpaceId: frameSpaceId,
+        fromPos: { x: framePos.x, y: framePos.y },
+        toSpaceId: parentSpace.spaceId,
+        toPos: outPos,
+        containerEntityId: parentEntityId,
+        containerInstanceId: parentInstanceId,
+        newContainmentDepth: simStack.length,
       });
+      relocateEntity(ctx, entityId, parentSpace.spaceId, outPos, simStack);
+      emitExitHops(ctx, hops, entityId, entity.kind, direction, stepDepth, cause);
+      return { ok: true };
     }
 
-    return { ok: true };
+    restoreSavepoint(ctx, pushSavepoint);
+    if (isHardAbortReason(pushRes.reason)) {
+      return pushRes;
+    }
+
+    // Branch 2 (v2.0.0 §14.4): direct Box→Box transfer (exit A -> enter B).
+    let transferFailure: InternalResult | undefined;
+    const outerOccupant = getWorkingEntity(ctx, outerOccupantId);
+    if (
+      isContainerKind(outerOccupant.kind) &&
+      outerOccupant.instanceId !== null &&
+      outerOccupant.targetSpaceId !== null
+    ) {
+      const entrySide = OPPOSITE_DIRECTION[direction];
+      const destSpace = compiled.spacesById.get(outerOccupant.targetSpaceId)!;
+      const entryCheck = checkCompiledSpaceEntry(destSpace, entrySide);
+      if (!entryCheck.ok) {
+        transferFailure = {
+          ok: false,
+          reason: entryCheck.reason,
+          spaceId: destSpace.spaceId,
+          ...(entryCheck.pos !== undefined ? { pos: entryCheck.pos } : {}),
+          direction,
+          blockingEntityId: outerOccupantId,
+        };
+      } else {
+        const entryPos = entryCheck.entryPos;
+        const transferKey = `${entityId}|${outerOccupant.instanceId}|${entrySide}`;
+        if (ctx.activeEntryKeys.has(transferKey)) {
+          return {
+            ok: false,
+            reason: 'CYCLE_DETECTED',
+            spaceId: destSpace.spaceId,
+            pos: entryPos,
+            direction,
+            blockingEntityId: outerOccupantId,
+          };
+        }
+        if (simStack.length + 1 > compiled.limits.maxContainmentDepth) {
+          return {
+            ok: false,
+            reason: 'MAX_DEPTH_EXCEEDED',
+            spaceId: destSpace.spaceId,
+            pos: entryPos,
+            direction,
+            blockingEntityId: outerOccupantId,
+          };
+        }
+
+        const transferSavepoint = takeSavepoint(ctx);
+        ctx.activeEntryKeys.add(transferKey);
+        try {
+          const innerOccupantId = getWorkingOccupancy(ctx, destSpace.spaceId, entryPos.x, entryPos.y);
+          let innerBlocked: InternalResult | undefined;
+          if (innerOccupantId !== undefined) {
+            if (innerOccupantId === entityId) {
+              restoreSavepoint(ctx, transferSavepoint);
+              return {
+                ok: false,
+                reason: 'CYCLE_DETECTED',
+                spaceId: destSpace.spaceId,
+                pos: entryPos,
+                direction,
+                blockingEntityId: entityId,
+              };
+            }
+            const innerRes = resolvePush(innerOccupantId, direction, stepDepth + 1, 'pushed', ctx);
+            if (!innerRes.ok) {
+              restoreSavepoint(ctx, transferSavepoint);
+              if (isHardAbortReason(innerRes.reason)) {
+                return innerRes;
+              }
+              innerBlocked = innerRes;
+            }
+          }
+
+          if (innerBlocked === undefined) {
+            if (getWorkingOccupancy(ctx, destSpace.spaceId, entryPos.x, entryPos.y) !== undefined) {
+              restoreSavepoint(ctx, transferSavepoint);
+              return {
+                ok: false,
+                reason: 'CYCLE_DETECTED',
+                spaceId: destSpace.spaceId,
+                pos: entryPos,
+                direction,
+                blockingEntityId: entityId,
+              };
+            }
+            const freshEntity = getWorkingEntity(ctx, entityId);
+            if (
+              freshEntity.spaceId !== initialSpaceId ||
+              freshEntity.position.x !== initialPos.x ||
+              freshEntity.position.y !== initialPos.y
+            ) {
+              restoreSavepoint(ctx, transferSavepoint);
+              return {
+                ok: false,
+                reason: 'CYCLE_DETECTED',
+                spaceId: destSpace.spaceId,
+                pos: entryPos,
+                direction,
+                blockingEntityId: entityId,
+              };
+            }
+
+            hops.push({
+              fromSpaceId: frameSpaceId,
+              fromPos: { x: framePos.x, y: framePos.y },
+              toSpaceId: parentSpace.spaceId,
+              toPos: outPos,
+              containerEntityId: parentEntityId,
+              containerInstanceId: parentInstanceId,
+              newContainmentDepth: simStack.length,
+            });
+            const transferStack = [...simStack, outerOccupant.instanceId];
+            relocateEntity(ctx, entityId, destSpace.spaceId, entryPos, transferStack);
+            emitExitHops(ctx, hops, entityId, freshEntity.kind, direction, stepDepth, cause);
+            ctx.events.push({
+              type: 'entered_box',
+              eventIndex: ctx.events.length,
+              stepDepth,
+              entityId,
+              entityKind: freshEntity.kind,
+              fromSpaceId: parentSpace.spaceId,
+              fromPos: outPos,
+              toSpaceId: destSpace.spaceId,
+              toPos: entryPos,
+              containerEntityId: outerOccupantId,
+              containerInstanceId: outerOccupant.instanceId,
+              entrySide,
+              direction,
+              newContainmentDepth: transferStack.length,
+              cause,
+            });
+            return { ok: true };
+          }
+
+          transferFailure = innerBlocked;
+        } finally {
+          ctx.activeEntryKeys.delete(transferKey);
+        }
+      }
+    }
+
+    // Branch 3 (v2.0.0 §14.4): Exit-Swallow using the exiting container's post-exit stack.
+    const swallowRes = trySwallowEntity(
+      entityId,
+      simStack,
+      outerOccupantId,
+      parentSpace.spaceId,
+      outPos,
+      direction,
+      stepDepth,
+      ctx,
+    );
+    if (swallowRes.attempted) {
+      if (swallowRes.ok) {
+        hops.push({
+          fromSpaceId: frameSpaceId,
+          fromPos: { x: framePos.x, y: framePos.y },
+          toSpaceId: parentSpace.spaceId,
+          toPos: outPos,
+          containerEntityId: parentEntityId,
+          containerInstanceId: parentInstanceId,
+          newContainmentDepth: simStack.length,
+        });
+        relocateEntity(ctx, entityId, parentSpace.spaceId, outPos, simStack);
+        emitExitHops(ctx, hops, entityId, entity.kind, direction, stepDepth, cause);
+        return { ok: true };
+      }
+      return swallowRes;
+    }
+
+    return transferFailure ?? pushRes;
   }
 }
 
@@ -402,6 +767,19 @@ function resolvePush(
 
   const entity = getWorkingEntity(ctx, entityId);
   const { spaceId, position } = entity;
+
+  // v2.0.0 (§14.3): immovable containers can never move or be pushed/swallowed.
+  if (entity.immovable) {
+    return {
+      ok: false,
+      reason: 'BLOCKED_BY_IMMOVABLE',
+      spaceId,
+      pos: { x: position.x, y: position.y },
+      direction,
+      blockingEntityId: entityId,
+    };
+  }
+
   const pushKey = `${entityId}|${spaceId.length}:${spaceId}|${position.x}|${position.y}|${direction}`;
 
   // Deliberately excludes containmentStack so infinite recursive entry loops are detected immediately.
@@ -471,13 +849,12 @@ function resolvePush(
       return { ok: true };
     }
 
-    // Attempt 1 (GR-03 priority): always try pushing the occupant BEFORE entering it.
-    const savepoint = takeSavepoint(ctx);
+    // Attempt 1 (v2.0.0 priority: Push -> Enter -> Swallow): try pushing the occupant first.
+    const pushSavepoint = takeSavepoint(ctx);
     const pushRes = resolvePush(occupantId, direction, stepDepth + 1, 'pushed', ctx);
     if (pushRes.ok) {
-      // Defensive check against self-referential re-occupation of nextPos.
       if (getWorkingOccupancy(ctx, spaceId, nextPos.x, nextPos.y) !== undefined) {
-        restoreSavepoint(ctx, savepoint);
+        restoreSavepoint(ctx, pushSavepoint);
         return {
           ok: false,
           reason: 'CYCLE_DETECTED',
@@ -503,123 +880,158 @@ function resolvePush(
       return { ok: true };
     }
 
-    restoreSavepoint(ctx, savepoint);
-
-    // Never mask cycle or safety-limit aborts by attempting container entry (GR-06).
+    restoreSavepoint(ctx, pushSavepoint);
     if (isHardAbortReason(pushRes.reason)) {
       return pushRes;
     }
 
-    // Attempt 2 (GR-03): attempt recursive entry only when pushing the occupant was blocked.
+    // Attempt 2: recursive entry into `occupant` if it is a container with odd-side central opening.
+    let enterFailure: InternalResult | undefined;
     const occupant = getWorkingEntity(ctx, occupantId);
-    if (!isContainerKind(occupant.kind) || occupant.instanceId === null || occupant.targetSpaceId === null || occupant.openings === null) {
-      return pushRes;
-    }
+    if (
+      isContainerKind(occupant.kind) &&
+      occupant.instanceId !== null &&
+      occupant.targetSpaceId !== null
+    ) {
+      const entrySide = OPPOSITE_DIRECTION[direction];
+      const destSpace = compiled.spacesById.get(occupant.targetSpaceId)!;
+      const entryCheck = checkCompiledSpaceEntry(destSpace, entrySide);
+      if (!entryCheck.ok) {
+        enterFailure = {
+          ok: false,
+          reason: entryCheck.reason,
+          spaceId: destSpace.spaceId,
+          ...(entryCheck.pos !== undefined ? { pos: entryCheck.pos } : {}),
+          direction,
+          blockingEntityId: occupantId,
+        };
+      } else {
+        const entryPos = entryCheck.entryPos;
+        const entryKey = `${entityId}|${occupant.instanceId}|${entrySide}`;
+        if (ctx.activeEntryKeys.has(entryKey)) {
+          return {
+            ok: false,
+            reason: 'CYCLE_DETECTED',
+            spaceId: destSpace.spaceId,
+            pos: entryPos,
+            direction,
+            blockingEntityId: occupantId,
+          };
+        }
 
-    const entrySide = OPPOSITE_DIRECTION[direction];
-    if (!occupant.openings[entrySide]) {
-      return {
-        ok: false,
-        reason: 'OPENING_MISSING',
-        spaceId,
-        pos: nextPos,
-        direction,
-        blockingEntityId: occupantId,
-      };
-    }
+        const currentEntity = getWorkingEntity(ctx, entityId);
+        if (currentEntity.containmentStack.length + 1 > compiled.limits.maxContainmentDepth) {
+          return {
+            ok: false,
+            reason: 'MAX_DEPTH_EXCEEDED',
+            spaceId: destSpace.spaceId,
+            pos: entryPos,
+            direction,
+            blockingEntityId: occupantId,
+          };
+        }
 
-    const destSpace = compiled.spacesById.get(occupant.targetSpaceId)!;
-    const entryPos = getCentralOpeningCell(destSpace.width, destSpace.height, entrySide);
-    if (entryPos === null) {
-      return {
-        ok: false,
-        reason: 'OPENING_NOT_CENTERED_OR_EVEN_SIDE',
-        spaceId: destSpace.spaceId,
-        direction,
-        blockingEntityId: occupantId,
-      };
-    }
+        const enterSavepoint = takeSavepoint(ctx);
+        ctx.activeEntryKeys.add(entryKey);
+        try {
+          const innerOccupantId = getWorkingOccupancy(ctx, destSpace.spaceId, entryPos.x, entryPos.y);
+          let innerBlocked: InternalResult | undefined;
+          if (innerOccupantId !== undefined) {
+            const innerRes = resolvePush(innerOccupantId, direction, stepDepth + 1, 'pushed', ctx);
+            if (!innerRes.ok) {
+              restoreSavepoint(ctx, enterSavepoint);
+              if (isHardAbortReason(innerRes.reason)) {
+                return innerRes;
+              }
+              innerBlocked = innerRes;
+            }
+          }
 
-    const entryKey = `${entityId}|${occupant.instanceId}|${entrySide}`;
-    if (ctx.activeEntryKeys.has(entryKey)) {
-      return {
-        ok: false,
-        reason: 'CYCLE_DETECTED',
-        spaceId: destSpace.spaceId,
-        pos: entryPos,
-        direction,
-        blockingEntityId: occupantId,
-      };
-    }
+          if (innerBlocked === undefined) {
+            if (getWorkingOccupancy(ctx, destSpace.spaceId, entryPos.x, entryPos.y) !== undefined) {
+              restoreSavepoint(ctx, enterSavepoint);
+              return {
+                ok: false,
+                reason: 'CYCLE_DETECTED',
+                spaceId: destSpace.spaceId,
+                pos: entryPos,
+                direction,
+                blockingEntityId: entityId,
+              };
+            }
 
-    const currentEntity = getWorkingEntity(ctx, entityId);
-    if (currentEntity.containmentStack.length + 1 > compiled.limits.maxContainmentDepth) {
-      return {
-        ok: false,
-        reason: 'MAX_DEPTH_EXCEEDED',
-        spaceId: destSpace.spaceId,
-        pos: entryPos,
-        direction,
-        blockingEntityId: occupantId,
-      };
-    }
+            const freshEntity = getWorkingEntity(ctx, entityId);
+            const nextStack = [...freshEntity.containmentStack, occupant.instanceId];
+            relocateEntity(ctx, entityId, destSpace.spaceId, entryPos, nextStack);
 
-    if (isSpaceWall(destSpace, entryPos)) {
-      return {
-        ok: false,
-        reason: 'BLOCKED_BY_WALL',
-        spaceId: destSpace.spaceId,
-        pos: entryPos,
-        direction,
-      };
-    }
+            ctx.events.push({
+              type: 'entered_box',
+              eventIndex: ctx.events.length,
+              stepDepth,
+              entityId,
+              entityKind: freshEntity.kind,
+              fromSpaceId: spaceId,
+              fromPos: { x: position.x, y: position.y },
+              toSpaceId: destSpace.spaceId,
+              toPos: entryPos,
+              containerEntityId: occupantId,
+              containerInstanceId: occupant.instanceId,
+              entrySide,
+              direction,
+              newContainmentDepth: nextStack.length,
+              cause,
+            });
+            return { ok: true };
+          }
 
-    ctx.activeEntryKeys.add(entryKey);
-    try {
-      const innerOccupantId = getWorkingOccupancy(ctx, destSpace.spaceId, entryPos.x, entryPos.y);
-      if (innerOccupantId !== undefined) {
-        const innerRes = resolvePush(innerOccupantId, direction, stepDepth + 1, 'pushed', ctx);
-        if (!innerRes.ok) {
-          return innerRes;
+          enterFailure = innerBlocked;
+        } finally {
+          ctx.activeEntryKeys.delete(entryKey);
         }
       }
-
-      if (getWorkingOccupancy(ctx, destSpace.spaceId, entryPos.x, entryPos.y) !== undefined) {
-        return {
-          ok: false,
-          reason: 'CYCLE_DETECTED',
-          spaceId: destSpace.spaceId,
-          pos: entryPos,
-          direction,
-          blockingEntityId: entityId,
-        };
-      }
-
-      const freshEntity = getWorkingEntity(ctx, entityId);
-      const nextStack = [...freshEntity.containmentStack, occupant.instanceId];
-      relocateEntity(ctx, entityId, destSpace.spaceId, entryPos, nextStack);
-
-      ctx.events.push({
-        type: 'entered_box',
-        eventIndex: ctx.events.length,
-        stepDepth,
-        entityId,
-        entityKind: freshEntity.kind,
-        fromSpaceId: spaceId,
-        fromPos: { x: position.x, y: position.y },
-        toSpaceId: destSpace.spaceId,
-        toPos: entryPos,
-        containerEntityId: occupantId,
-        containerInstanceId: occupant.instanceId,
-        entrySide,
-        direction,
-        newContainmentDepth: nextStack.length,
-        cause,
-      });
-      return { ok: true };
-    } finally {
-      ctx.activeEntryKeys.delete(entryKey);
     }
+
+    // Attempt 3 (v2.0.0 §14.3): Eat / Swallow when `entity` is a movable container with front opening.
+    const swallowRes = trySwallowEntity(
+      entityId,
+      entity.containmentStack,
+      occupantId,
+      spaceId,
+      nextPos,
+      direction,
+      stepDepth,
+      ctx,
+    );
+    if (swallowRes.attempted) {
+      if (swallowRes.ok) {
+        const freshEntity = getWorkingEntity(ctx, entityId);
+        relocateEntity(ctx, entityId, spaceId, nextPos, freshEntity.containmentStack);
+        ctx.events.push({
+          type: 'entity_moved',
+          eventIndex: ctx.events.length,
+          stepDepth,
+          entityId,
+          entityKind: freshEntity.kind,
+          spaceId,
+          fromPos: { x: position.x, y: position.y },
+          toPos: nextPos,
+          direction,
+          cause,
+        });
+        return { ok: true };
+      }
+      return swallowRes;
+    }
+
+    if (
+      pushRes.reason === 'BLOCKED_BY_IMMOVABLE' &&
+      enterFailure !== undefined &&
+      !enterFailure.ok &&
+      enterFailure.reason === 'OPENING_MISSING'
+    ) {
+      return pushRes;
+    }
+    return enterFailure ?? pushRes;
   } finally {
     ctx.activePushKeys.delete(pushKey);
   }

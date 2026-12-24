@@ -8,7 +8,6 @@ import type {
   InstanceId,
   LevelCategory,
   LevelDefinition,
-  Openings,
   PartialEngineLimits,
   SolvabilityStatus,
   SpaceId,
@@ -103,8 +102,13 @@ export type EditorCommand =
       readonly entityId: EntityId;
       readonly kind?: 'container_box' | 'recursive_box';
       readonly targetSpaceId?: SpaceId;
-      readonly openings?: Openings;
       readonly color?: ColorId | null;
+      readonly immovable?: boolean;
+    }
+  | {
+      readonly type: 'set_space_theme_color';
+      readonly spaceId: SpaceId;
+      readonly themeColor: ColorId | null;
     }
   | {
       readonly type: 'set_entity_initial_stack';

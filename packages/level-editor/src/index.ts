@@ -54,3 +54,15 @@ export {
   type PublishValidationOptions,
   type PublishValidationResult,
 } from './validation/publishValidator.js';
+
+export {
+  solveLevelBfs,
+  type BfsSolveResult,
+  type BfsSolverOptions,
+} from './generator/bfsSolver.js';
+
+export {
+  generateProceduralLevel,
+  type GenerateProceduralLevelOptions,
+  type GeneratedProceduralLevel,
+} from './generator/proceduralGenerator.js';

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LevelDefinition, ReplayPayload } from '@parabox/shared';
-import { buildReplayFromInputs } from '@parabox/game-engine';
+import { buildReplayFromInputs, getBorderCellsForSide } from '@parabox/game-engine';
 import {
   createBlankLevel,
   createStarterTemplates,
@@ -38,11 +38,11 @@ describe('suggestCentralOpeningCells', () => {
   });
 });
 
-describe('validateForPublish (GR-09 3-category policy)', () => {
+describe('validateForPublish (v2.0.0 GR-09 3-category policy)', () => {
   it('handles community category with anti-cheat solvability derivation', () => {
     const level: LevelDefinition = {
       ...createBlankLevel({ category: 'community' }),
-      solvabilityStatus: 'verified', // client claim must NOT be trusted
+      solvabilityStatus: 'verified',
     };
 
     const unverified = validateForPublish(level);
@@ -63,7 +63,6 @@ describe('validateForPublish (GR-09 3-category policy)', () => {
     expect(withReplay.competitiveEligible).toBe(true);
     expect(withReplay.replayVerification).toMatchObject({ valid: true, solved: true });
 
-    // Enabling competitive ranking on a community level requires a solved replay
     const rankingNoReplay = validateForPublish(level, { enableCompetitiveRanking: true });
     expect(rankingNoReplay.publishable).toBe(false);
     expect(rankingNoReplay.errors.map((e) => e.code)).toContain('COMPETITIVE_REPLAY_REQUIRED');
@@ -97,7 +96,6 @@ describe('validateForPublish (GR-09 3-category policy)', () => {
     expect(noReplay.competitiveEligible).toBe(false);
     expect(noReplay.errors.map((e) => e.code)).toContain('COMPETITIVE_REPLAY_REQUIRED');
 
-    // Valid but unsolved replay
     const unsolvedReplay = buildReplayFromInputs(level, { mode: 'competitive', maxUndoCount: 10 }, [
       { type: 'move', direction: 'UP' },
     ]);
@@ -109,7 +107,6 @@ describe('validateForPublish (GR-09 3-category policy)', () => {
     expect(unsolvedRes.errors.map((e) => e.code)).toContain('VERIFICATION_REPLAY_NOT_SOLVED');
     expect(unsolvedRes.effectiveSolvabilityStatus).toBe('unverified');
 
-    // Tampered replay stepHash
     const solved = makeSolvedReplay(level, 'competitive');
     const tampered: ReplayPayload = {
       ...solved,
@@ -125,7 +122,6 @@ describe('validateForPublish (GR-09 3-category policy)', () => {
       replayReason: 'STEP_HASH_MISMATCH',
     });
 
-    // Mode config mismatch (normal replay submitted where competitive is expected)
     const normalReplay = makeSolvedReplay(level, 'normal');
     const mismatchRes = validateForPublish(level, {
       verificationReplay: normalReplay,
@@ -137,7 +133,6 @@ describe('validateForPublish (GR-09 3-category policy)', () => {
       replayReason: 'MODE_CONFIG_MISMATCH',
     });
 
-    // Valid solved competitive replay
     const okRes = validateForPublish(level, {
       verificationReplay: solved,
       expectedModeConfig: { mode: 'competitive', maxUndoCount: 10 },
@@ -147,16 +142,23 @@ describe('validateForPublish (GR-09 3-category policy)', () => {
     expect(okRes.competitiveEligible).toBe(true);
   });
 
-  it('rejects even-side openings and accepts valid cyclic levels', () => {
-    const evenLevel: LevelDefinition = {
+  it('rejects fully sealed containers (NO_OPEN_BORDER_CELLS) and accepts valid cyclic levels', () => {
+    const sealedWalls = [
+      ...getBorderCellsForSide(3, 3, 'UP'),
+      ...getBorderCellsForSide(3, 3, 'DOWN'),
+      ...getBorderCellsForSide(3, 3, 'LEFT'),
+      ...getBorderCellsForSide(3, 3, 'RIGHT'),
+    ].filter((c, i, arr) => arr.findIndex((o) => o.x === c.x && o.y === c.y) === i);
+
+    const sealedLevel: LevelDefinition = {
       ...createBlankLevel(),
       spaces: [
         ...createBlankLevel().spaces,
         {
-          spaceId: 'even-room',
-          width: 4,
-          height: 5,
-          walls: [],
+          spaceId: 'sealed-room',
+          width: 3,
+          height: 3,
+          walls: sealedWalls,
           goals: [],
           specialTiles: [],
         },
@@ -164,23 +166,22 @@ describe('validateForPublish (GR-09 3-category policy)', () => {
       entities: [
         ...createBlankLevel().entities,
         {
-          entityId: 'cont-even',
+          entityId: 'cont-sealed',
           kind: 'container_box',
           spaceId: 'root',
           position: { x: 0, y: 0 },
-          instanceId: 'inst-even',
-          targetSpaceId: 'even-room',
-          openings: { UP: true, DOWN: false, LEFT: false, RIGHT: false },
+          instanceId: 'inst-sealed',
+          targetSpaceId: 'sealed-room',
           color: null,
         },
       ],
     };
 
-    const evenRes = validateForPublish(evenLevel);
-    expect(evenRes.publishable).toBe(false);
-    expect(evenRes.structural.errors.some((e) => e.code === 'EVEN_SIDE_WITH_OPENING')).toBe(true);
+    const sealedRes = validateForPublish(sealedLevel);
+    expect(sealedRes.publishable).toBe(false);
+    expect(sealedRes.structural.errors.some((e) => e.code === 'NO_OPEN_BORDER_CELLS')).toBe(true);
 
-    const cyclic = createStarterTemplates()[1]!.level;
+    const cyclic = createStarterTemplates()[2]!.level;
     const cyclicRes = validateForPublish(cyclic);
     expect(cyclicRes.publishable).toBe(true);
     expect(cyclicRes.structural.metrics.cyclicSpaceIds).toEqual(['inner']);

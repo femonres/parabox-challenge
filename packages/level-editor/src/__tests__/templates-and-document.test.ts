@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { LevelDefinitionSchema, type EntityDefinition } from '@parabox/shared';
-import { buildReplayFromInputs, validateLevel, verifyReplay } from '@parabox/game-engine';
+import {
+  buildReplayFromInputs,
+  computeStateHash,
+  createInitialState,
+  validateLevel,
+  verifyReplay,
+} from '@parabox/game-engine';
 import {
   DEFAULT_LEVEL_TIME_LIMIT_MS,
   DEFAULT_MAX_HISTORY,
@@ -25,11 +31,11 @@ function deepFreeze<T>(value: T): T {
   return value;
 }
 
-describe('createBlankLevel and createStarterTemplates', () => {
-  it('creates a valid 5x5 blank level with expected defaults and 1-move solvability', () => {
+describe('createBlankLevel and createStarterTemplates (v2.0.0)', () => {
+  it('creates a valid 5x5 v2 blank level with required box + player goals and 1-move solvability', () => {
     const level = createBlankLevel();
     expect(LevelDefinitionSchema.safeParse(level).success).toBe(true);
-    expect(level.levelSchemaVersion).toBe(1);
+    expect(level.levelSchemaVersion).toBe(2);
     expect(level.defaultTimeLimitMs).toBe(DEFAULT_LEVEL_TIME_LIMIT_MS);
     expect(level.category).toBe('community');
     expect(level.solvabilityStatus).toBe('unverified');
@@ -39,6 +45,7 @@ describe('createBlankLevel and createStarterTemplates', () => {
     expect(level.entities.filter((e) => e.kind === 'player')).toHaveLength(1);
     expect(level.entities.filter((e) => e.kind === 'solid_box')).toHaveLength(1);
     expect(level.spaces[0]?.goals.filter((g) => g.kind === 'box' && g.required)).toHaveLength(1);
+    expect(level.spaces[0]?.goals.filter((g) => g.kind === 'player' && g.required)).toHaveLength(1);
 
     const validation = validateLevel(level);
     expect(validation.valid).toBe(true);
@@ -48,11 +55,7 @@ describe('createBlankLevel and createStarterTemplates', () => {
     const replay = buildReplayFromInputs(level, { mode: 'normal' }, [
       { type: 'move', direction: 'RIGHT' },
     ]);
-    const verified = verifyReplay(level, replay);
-    expect(verified.valid).toBe(true);
-    if (verified.valid) {
-      expect(verified.solved).toBe(true);
-    }
+    expect(verifyReplay(level, replay)).toMatchObject({ valid: true, solved: true });
   });
 
   it('supports custom dimensions and metadata in createBlankLevel', () => {
@@ -75,10 +78,11 @@ describe('createBlankLevel and createStarterTemplates', () => {
     expect(validateLevel(narrow).valid).toBe(true);
   });
 
-  it('provides 3 valid, warning-free, solvable starter templates', () => {
+  it('provides 4 valid, warning-free, solvable v2 starter templates including multi_opening_swallow', () => {
     const templates = createStarterTemplates();
     expect(templates.map((t) => t.id)).toEqual([
       'basic_push',
+      'multi_opening_swallow',
       'recursive_container',
       'shared_space',
     ]);
@@ -92,43 +96,61 @@ describe('createBlankLevel and createStarterTemplates', () => {
     }
 
     const basic = templates[0]!;
-    const basicReplay = buildReplayFromInputs(basic.level, { mode: 'normal' }, [
-      { type: 'move', direction: 'RIGHT' },
-    ]);
-    expect(verifyReplay(basic.level, basicReplay)).toMatchObject({ valid: true, solved: true });
+    expect(
+      verifyReplay(
+        basic.level,
+        buildReplayFromInputs(basic.level, { mode: 'normal' }, [
+          { type: 'move', direction: 'RIGHT' },
+        ]),
+      ),
+    ).toMatchObject({ valid: true, solved: true });
 
-    const recursive = templates[1]!;
+    // multi_opening_swallow: swallow RIGHT, enter RIGHT, move RIGHT, move UP, step onto (1,0), exit lateral gap (1,0) UP -> (2,1)
+    const multi = templates[1]!;
+    const multiReplay = buildReplayFromInputs(multi.level, { mode: 'normal' }, [
+      { type: 'move', direction: 'RIGHT' },
+      { type: 'move', direction: 'RIGHT' },
+      { type: 'move', direction: 'RIGHT' },
+      { type: 'move', direction: 'UP' },
+      { type: 'move', direction: 'UP' },
+      { type: 'move', direction: 'UP' },
+    ]);
+    expect(verifyReplay(multi.level, multiReplay)).toMatchObject({ valid: true, solved: true });
+
+    const recursive = templates[2]!;
     expect(validateLevel(recursive.level).metrics.cyclicSpaceIds).toEqual(['inner']);
-    const recursiveReplay = buildReplayFromInputs(recursive.level, { mode: 'normal' }, [
-      { type: 'move', direction: 'RIGHT' },
-      { type: 'move', direction: 'RIGHT' },
-      { type: 'move', direction: 'RIGHT' },
-    ]);
-    expect(verifyReplay(recursive.level, recursiveReplay)).toMatchObject({
-      valid: true,
-      solved: true,
-    });
+    expect(
+      verifyReplay(
+        recursive.level,
+        buildReplayFromInputs(recursive.level, { mode: 'normal' }, [
+          { type: 'move', direction: 'RIGHT' },
+          { type: 'move', direction: 'RIGHT' },
+          { type: 'move', direction: 'RIGHT' },
+        ]),
+      ),
+    ).toMatchObject({ valid: true, solved: true });
 
-    const shared = templates[2]!;
+    const shared = templates[3]!;
     const sharedRefs = shared.level.entities.filter(
       (e) =>
         (e.kind === 'container_box' || e.kind === 'recursive_box') &&
         e.targetSpaceId === 'shared',
     );
     expect(sharedRefs).toHaveLength(2);
-    const sharedReplay = buildReplayFromInputs(shared.level, { mode: 'normal' }, [
-      { type: 'move', direction: 'RIGHT' },
-      { type: 'move', direction: 'RIGHT' },
-      { type: 'move', direction: 'RIGHT' },
-    ]);
-    expect(verifyReplay(shared.level, sharedReplay)).toMatchObject({
-      valid: true,
-      solved: true,
-    });
+    expect(
+      verifyReplay(
+        shared.level,
+        buildReplayFromInputs(shared.level, { mode: 'normal' }, [
+          { type: 'move', direction: 'RIGHT' },
+          { type: 'move', direction: 'RIGHT' },
+          { type: 'move', direction: 'RIGHT' },
+        ]),
+      ),
+    ).toMatchObject({ valid: true, solved: true });
   });
 });
 
-describe('EditorDocument commands, immutability, and undo/redo', () => {
+describe('EditorDocument v2 commands, immutability, and undo/redo', () => {
   it('applies commands purely without mutating frozen prior documents', () => {
     const doc0 = deepFreeze(createEditorDocument());
     expect(doc0.maxHistory).toBe(DEFAULT_MAX_HISTORY);
@@ -152,7 +174,6 @@ describe('EditorDocument commands, immutability, and undo/redo', () => {
     expect(r1.document.level.limits?.maxContainmentDepth).toBe(8);
     expect(r1.document.dirty).toBe(true);
 
-    // Invalid metadata rejected without changing document reference
     const badMeta = applyEditorCommand(r1.document, { type: 'update_metadata', title: '   ' });
     expect(badMeta.ok).toBe(false);
     expect(badMeta.document).toBe(r1.document);
@@ -162,10 +183,64 @@ describe('EditorDocument commands, immutability, and undo/redo', () => {
     expect(markEditorClean(clean)).toBe(clean);
   });
 
-  it('manages spaces: add, select (no history/dirty), resize with clipping & player relocation, remove semantics', () => {
+  it('supports set_space_theme_color without changing logical stateHash (GR-12)', () => {
+    const doc0 = deepFreeze(createEditorDocument());
+    const init0 = createInitialState(doc0.level, { mode: 'normal' });
+    expect(init0.ok).toBe(true);
+    if (!init0.ok) return;
+
+    const colored = applyEditorCommand(doc0, {
+      type: 'set_space_theme_color',
+      spaceId: 'root',
+      themeColor: 'amber',
+    });
+    expect(colored.ok).toBe(true);
+    expect(colored.document.level.spaces[0]?.themeColor).toBe('amber');
+    expect(colored.document.dirty).toBe(true);
+
+    const init1 = createInitialState(colored.document.level, { mode: 'normal' });
+    expect(init1.ok).toBe(true);
+    if (!init1.ok) return;
+    expect(computeStateHash(init1.state)).toBe(computeStateHash(init0.state));
+
+    // No-op when setting same themeColor
+    const noop = applyEditorCommand(colored.document, {
+      type: 'set_space_theme_color',
+      spaceId: 'root',
+      themeColor: 'amber',
+    });
+    expect(noop.ok).toBe(true);
+    expect(noop.document).toBe(colored.document);
+
+    // Clear with null
+    const cleared = applyEditorCommand(colored.document, {
+      type: 'set_space_theme_color',
+      spaceId: 'root',
+      themeColor: null,
+    });
+    expect(cleared.ok).toBe(true);
+    expect(cleared.document.level.spaces[0]?.themeColor).toBeNull();
+
+    // Unknown space / invalid color rejected
+    expect(
+      applyEditorCommand(doc0, {
+        type: 'set_space_theme_color',
+        spaceId: 'missing',
+        themeColor: 'red',
+      }).ok,
+    ).toBe(false);
+    expect(
+      applyEditorCommand(doc0, {
+        type: 'set_space_theme_color',
+        spaceId: 'root',
+        themeColor: '',
+      }).ok,
+    ).toBe(false);
+  });
+
+  it('manages spaces: add, select, resize with clipping & player relocation, remove semantics', () => {
     let doc = deepFreeze(createEditorDocument());
 
-    // add_space validations
     expect(
       applyEditorCommand(doc, { type: 'add_space', spaceId: '   ', width: 5, height: 5 }).ok,
     ).toBe(false);
@@ -187,7 +262,6 @@ describe('EditorDocument commands, immutability, and undo/redo', () => {
     expect(doc.selectedSpaceId).toBe('sub');
     const historyAfterAdd = doc.past.length;
 
-    // select_space does not push undo history or flip dirty
     const cleanDoc = deepFreeze(markEditorClean(doc));
     const selRes = applyEditorCommand(cleanDoc, { type: 'select_space', spaceId: 'root' });
     expect(selRes.ok).toBe(true);
@@ -196,7 +270,6 @@ describe('EditorDocument commands, immutability, and undo/redo', () => {
     expect(selRes.document.dirty).toBe(false);
     expect(applyEditorCommand(cleanDoc, { type: 'select_space', spaceId: 'nope' }).ok).toBe(false);
 
-    // Place a container in root pointing to sub, and a box inside sub
     doc = deepFreeze(selRes.document);
     const placeContainer = applyEditorCommand(doc, {
       type: 'upsert_entity',
@@ -207,7 +280,6 @@ describe('EditorDocument commands, immutability, and undo/redo', () => {
         position: { x: 4, y: 4 },
         instanceId: 'inst-1',
         targetSpaceId: 'sub',
-        openings: { UP: true, DOWN: false, LEFT: true, RIGHT: false },
         color: null,
       },
     });
@@ -226,10 +298,8 @@ describe('EditorDocument commands, immutability, and undo/redo', () => {
     expect(placeInnerBox.ok).toBe(true);
     doc = deepFreeze(placeInnerBox.document);
 
-    // Cannot remove rootSpaceId
     expect(applyEditorCommand(doc, { type: 'remove_space', spaceId: 'root' }).ok).toBe(false);
 
-    // remove_space('sub') removes inner-box, falls back selection when selected, preserves dangling targetSpaceId for validateLevel
     const selSub = applyEditorCommand(doc, { type: 'select_space', spaceId: 'sub' }).document;
     const remRes = applyEditorCommand(deepFreeze(selSub), {
       type: 'remove_space',
@@ -247,7 +317,6 @@ describe('EditorDocument commands, immutability, and undo/redo', () => {
       true,
     );
 
-    // Cannot remove space containing the sole player
     const movedPlayer = applyEditorCommand(doc, {
       type: 'upsert_entity',
       entity: {
@@ -283,7 +352,6 @@ describe('EditorDocument commands, immutability, and undo/redo', () => {
         config: { note: 'clip-me' },
       },
     }).document;
-    // Move player to (4, 2) so resizing to 2x2 forces relocation
     doc = applyEditorCommand(doc, {
       type: 'upsert_entity',
       entity: {
@@ -312,7 +380,6 @@ describe('EditorDocument commands, immutability, and undo/redo', () => {
     expect(player.position).toEqual({ x: 1, y: 1 });
     expect(resized.document.level.entities.some((e) => e.entityId === 'box-1')).toBe(false);
 
-    // Fill (0,0) with wall and resize to 1x1 while player is at (1,1) -> no valid cell left -> rejected!
     const walled = applyEditorCommand(resized.document, {
       type: 'set_wall',
       spaceId: 'root',
@@ -329,10 +396,9 @@ describe('EditorDocument commands, immutability, and undo/redo', () => {
     expect(failedResize.document).toBe(walled);
   });
 
-  it('handles walls, goals, specialTiles, entities, container props, initial stack, and replace_level', () => {
+  it('handles walls, goals, specialTiles, entities, container immovable props, initial stack, and replace_level', () => {
     let doc = createEditorDocument();
 
-    // Wall on player rejected
     expect(
       applyEditorCommand(doc, {
         type: 'set_wall',
@@ -342,7 +408,6 @@ describe('EditorDocument commands, immutability, and undo/redo', () => {
       }).ok,
     ).toBe(false);
 
-    // Wall on box removes box
     doc = applyEditorCommand(doc, {
       type: 'set_wall',
       spaceId: 'root',
@@ -351,7 +416,6 @@ describe('EditorDocument commands, immutability, and undo/redo', () => {
     }).document;
     expect(doc.level.entities.some((e) => e.entityId === 'box-1')).toBe(false);
 
-    // No-op setting same wall twice returns exact doc reference
     const noopWall = applyEditorCommand(doc, {
       type: 'set_wall',
       spaceId: 'root',
@@ -361,7 +425,6 @@ describe('EditorDocument commands, immutability, and undo/redo', () => {
     expect(noopWall.ok).toBe(true);
     expect(noopWall.document).toBe(doc);
 
-    // upsert_entity clears wall on target cell
     doc = applyEditorCommand(doc, {
       type: 'upsert_entity',
       entity: {
@@ -371,13 +434,11 @@ describe('EditorDocument commands, immutability, and undo/redo', () => {
         position: { x: 2, y: 2 },
         instanceId: 'inst-1',
         targetSpaceId: 'root',
-        openings: { UP: true, DOWN: false, LEFT: false, RIGHT: false },
         color: null,
       },
     }).document;
     expect(doc.level.spaces[0]?.walls).toEqual([]);
 
-    // Overlap with existing entity rejected
     expect(
       applyEditorCommand(doc, {
         type: 'upsert_entity',
@@ -390,7 +451,6 @@ describe('EditorDocument commands, immutability, and undo/redo', () => {
       }).ok,
     ).toBe(false);
 
-    // Duplicate instanceId rejected
     expect(
       applyEditorCommand(doc, {
         type: 'upsert_entity',
@@ -401,13 +461,11 @@ describe('EditorDocument commands, immutability, and undo/redo', () => {
           position: { x: 0, y: 0 },
           instanceId: 'inst-1',
           targetSpaceId: 'root',
-          openings: { UP: true, DOWN: false, LEFT: false, RIGHT: false },
           color: 'red',
         },
       }).ok,
     ).toBe(false);
 
-    // Cannot remove sole player or convert it
     expect(applyEditorCommand(doc, { type: 'remove_entity', entityId: 'player-1' }).ok).toBe(false);
     expect(
       applyEditorCommand(doc, {
@@ -421,13 +479,13 @@ describe('EditorDocument commands, immutability, and undo/redo', () => {
       }).ok,
     ).toBe(false);
 
-    // update_container_props (also allowing 0 openings during editing)
+    // update_container_props v2 (kind, color, immovable)
     const updCont = applyEditorCommand(doc, {
       type: 'update_container_props',
       entityId: 'cont-1',
       kind: 'recursive_box',
       color: 'green',
-      openings: { UP: false, DOWN: false, LEFT: false, RIGHT: false },
+      immovable: true,
     });
     expect(updCont.ok).toBe(true);
     doc = updCont.document;
@@ -437,8 +495,8 @@ describe('EditorDocument commands, immutability, and undo/redo', () => {
     >;
     expect(cont.kind).toBe('recursive_box');
     expect(cont.color).toBe('green');
+    expect(cont.immovable).toBe(true);
 
-    // Non-container update rejected
     expect(
       applyEditorCommand(doc, {
         type: 'update_container_props',
@@ -447,23 +505,26 @@ describe('EditorDocument commands, immutability, and undo/redo', () => {
       }).ok,
     ).toBe(false);
 
-    // set_entity_initial_stack set and clear
+    // set_entity_initial_stack preserves immovable on container when stripped
     doc = applyEditorCommand(doc, {
       type: 'set_entity_initial_stack',
-      entityId: 'player-1',
+      entityId: 'cont-1',
       initialContainmentStack: ['inst-1'],
     }).document;
     expect(
-      doc.level.entities.find((e) => e.entityId === 'player-1')?.initialContainmentStack,
+      doc.level.entities.find((e) => e.entityId === 'cont-1')?.initialContainmentStack,
     ).toEqual(['inst-1']);
     doc = applyEditorCommand(doc, {
       type: 'set_entity_initial_stack',
-      entityId: 'player-1',
+      entityId: 'cont-1',
       initialContainmentStack: [],
     }).document;
-    expect(
-      'initialContainmentStack' in doc.level.entities.find((e) => e.entityId === 'player-1')!,
-    ).toBe(false);
+    const stripped = doc.level.entities.find((e) => e.entityId === 'cont-1') as Extract<
+      EntityDefinition,
+      { kind: 'recursive_box' }
+    >;
+    expect('initialContainmentStack' in stripped).toBe(false);
+    expect(stripped.immovable).toBe(true);
 
     // upsert_goal & remove_goal
     doc = applyEditorCommand(doc, {
@@ -519,8 +580,7 @@ describe('EditorDocument commands, immutability, and undo/redo', () => {
     }).document;
     expect(doc.level.spaces[0]?.specialTiles).toEqual([]);
 
-    // replace_level
-    const sharedTpl = createStarterTemplates()[2]!.level;
+    const sharedTpl = createStarterTemplates()[3]!.level;
     const replaced = applyEditorCommand(doc, { type: 'replace_level', level: sharedTpl });
     expect(replaced.ok).toBe(true);
     expect(replaced.document.level.levelId).toBe(sharedTpl.levelId);
@@ -540,7 +600,7 @@ describe('EditorDocument commands, immutability, and undo/redo', () => {
     }
 
     expect(doc.level.title).toBe('Step 5');
-    expect(doc.past).toHaveLength(3); // capped at maxHistory = 3
+    expect(doc.past).toHaveLength(3);
     expect(canUndoEditor(doc)).toBe(true);
 
     const u1 = undoEditor(doc);
@@ -556,7 +616,6 @@ describe('EditorDocument commands, immutability, and undo/redo', () => {
     const r1 = redoEditor(u3);
     expect(r1.level.title).toBe('Step 3');
 
-    // New mutating command clears future
     const branch = applyEditorCommand(r1, {
       type: 'update_metadata',
       title: 'Branch',

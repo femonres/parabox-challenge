@@ -3,8 +3,18 @@ import type {
   EntityKind,
   GridPos,
   Openings,
+  SpaceDefinition,
   SpaceId,
 } from '@parabox/shared';
+
+export interface SpaceSideOpeningInfo {
+  readonly side: Direction;
+  readonly openCells: ReadonlyArray<GridPos>;
+  readonly centralCell: GridPos | null;
+  readonly canEnter: boolean;
+  readonly canExit: boolean;
+  readonly exitOnly: boolean;
+}
 
 export const DIRECTIONS: readonly Direction[] = ['UP', 'DOWN', 'LEFT', 'RIGHT'] as const;
 
@@ -115,4 +125,108 @@ export function isContainerKind(kind: EntityKind): kind is 'container_box' | 're
 
 export function isBoxKind(kind: EntityKind): boolean {
   return kind !== 'player';
+}
+
+/**
+ * Returns all perimeter coordinates along `side` in deterministic order.
+ */
+export function getBorderCellsForSide(
+  width: number,
+  height: number,
+  side: Direction,
+): ReadonlyArray<GridPos> {
+  if (width < 1 || height < 1) {
+    return [];
+  }
+  const cells: GridPos[] = [];
+  switch (side) {
+    case 'UP':
+      for (let x = 0; x < width; x += 1) {
+        cells.push({ x, y: 0 });
+      }
+      break;
+    case 'DOWN':
+      for (let x = 0; x < width; x += 1) {
+        cells.push({ x, y: height - 1 });
+      }
+      break;
+    case 'LEFT':
+      for (let y = 0; y < height; y += 1) {
+        cells.push({ x: 0, y });
+      }
+      break;
+    case 'RIGHT':
+      for (let y = 0; y < height; y += 1) {
+        cells.push({ x: width - 1, y });
+      }
+      break;
+  }
+  return cells;
+}
+
+/**
+ * Returns all non-wall perimeter cells along `side` (v2.0.0 Option A, GR-03/GR-04).
+ */
+export function getOpenBorderCells(
+  space: Pick<SpaceDefinition, 'width' | 'height' | 'walls'>,
+  side: Direction,
+): ReadonlyArray<GridPos> {
+  const wallSet = new Set<string>();
+  for (const w of space.walls) {
+    wallSet.add(`${w.x}:${w.y}`);
+  }
+  return getBorderCellsForSide(space.width, space.height, side).filter(
+    (cell) => !wallSet.has(`${cell.x}:${cell.y}`),
+  );
+}
+
+/**
+ * Returns true iff an entity can enter `space` from outside through `side` (GR-03 v2.0.0):
+ * the perpendicular side length must be odd AND its exact central border cell must not be a wall.
+ */
+export function canEnterSpaceFromSide(
+  space: Pick<SpaceDefinition, 'width' | 'height' | 'walls'>,
+  side: Direction,
+): boolean {
+  const center = getCentralOpeningCell(space.width, space.height, side);
+  if (center === null) {
+    return false;
+  }
+  return !space.walls.some((w) => w.x === center.x && w.y === center.y);
+}
+
+/**
+ * Computes full opening metadata for one side of `space` so UI and validator share one geometry source.
+ */
+export function inspectSpaceSideOpening(
+  space: Pick<SpaceDefinition, 'width' | 'height' | 'walls'>,
+  side: Direction,
+): SpaceSideOpeningInfo {
+  const openCells = getOpenBorderCells(space, side);
+  const centralCell = getCentralOpeningCell(space.width, space.height, side);
+  const canEnter =
+    centralCell !== null && openCells.some((c) => c.x === centralCell.x && c.y === centralCell.y);
+  const canExit = openCells.length > 0;
+  return {
+    side,
+    openCells,
+    centralCell,
+    canEnter,
+    canExit,
+    exitOnly: canExit && !canEnter,
+  };
+}
+
+/**
+ * Computes full opening metadata for all four sides of `space`.
+ */
+export function inspectSpaceOpenings(
+  space: Pick<SpaceDefinition, 'width' | 'height' | 'walls'>,
+): Record<Direction, SpaceSideOpeningInfo> {
+  return {
+    UP: inspectSpaceSideOpening(space, 'UP'),
+    DOWN: inspectSpaceSideOpening(space, 'DOWN'),
+    LEFT: inspectSpaceSideOpening(space, 'LEFT'),
+    RIGHT: inspectSpaceSideOpening(space, 'RIGHT'),
+  };
 }

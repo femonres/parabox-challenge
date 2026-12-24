@@ -13,12 +13,10 @@ import {
 } from '@parabox/shared';
 import {
   compareBinaryStrings,
-  countActiveOpenings,
   DIRECTIONS,
-  getCentralOpeningCell,
+  inspectSpaceOpenings,
   isBoxKind,
   isInsideBounds,
-  isSideLengthOddForDirection,
   occupancyKey,
 } from '../model/geometry.js';
 import { getEntityDefinitionColor, normalizeLimits } from '../model/types.js';
@@ -450,41 +448,28 @@ export function validateLevel(
           adjacencySets.get(entity.spaceId)?.add(entity.targetSpaceId);
         }
 
-        // Rule 4: opening count and odd-side geometry (GR-03).
-        const activeCount = countActiveOpenings(entity.openings);
-        if (activeCount < 1 || activeCount > 4) {
+        // Rule 4 (v2.0.0 Option A, GR-03/GR-04): openings derive from non-wall perimeter cells.
+        const sideInfo = inspectSpaceOpenings(targetSpace);
+        const totalOpenBorderCells = DIRECTIONS.reduce(
+          (sum, side) => sum + sideInfo[side].openCells.length,
+          0,
+        );
+        if (totalOpenBorderCells === 0) {
           errors.push({
             rule: 4,
             severity: 'error',
-            code: 'OPENING_COUNT_INVALID',
-            message: `Container "${entity.entityId}" must have between 1 and 4 active openings (got ${activeCount})`,
-            path: `entities[${ei}].openings`,
+            code: 'NO_OPEN_BORDER_CELLS',
+            message: `Container "${entity.entityId}" targets space "${targetSpace.spaceId}" with zero open border cells`,
+            path: `entities[${ei}].targetSpaceId`,
           });
-        }
-
-        const targetWalls = spaceWallSets.get(targetSpace.spaceId)!;
-        for (const side of DIRECTIONS) {
-          if (!entity.openings[side]) continue;
-          if (!isSideLengthOddForDirection(targetSpace.width, targetSpace.height, side)) {
-            errors.push({
-              rule: 4,
-              severity: 'error',
-              code: 'EVEN_SIDE_WITH_OPENING',
-              message: `Opening ${side} on container "${entity.entityId}" targets space "${targetSpace.spaceId}" with even perpendicular dimension (${targetSpace.width}x${targetSpace.height})`,
-              path: `entities[${ei}].openings.${side}`,
-            });
-          } else {
-            const center = getCentralOpeningCell(targetSpace.width, targetSpace.height, side)!;
-            if (targetWalls.has(`${center.x}:${center.y}`)) {
-              warnings.push({
-                rule: 4,
-                severity: 'warning',
-                code: 'OPENING_BLOCKED_BY_WALL',
-                message: `Opening ${side} on container "${entity.entityId}" points to a wall at central cell (${center.x}, ${center.y}) in space "${targetSpace.spaceId}"`,
-                path: `entities[${ei}].openings.${side}`,
-              });
-            }
-          }
+        } else if (!DIRECTIONS.some((side) => sideInfo[side].canEnter)) {
+          warnings.push({
+            rule: 4,
+            severity: 'warning',
+            code: 'CONTAINER_EXIT_ONLY_NO_CENTRAL_ENTRY',
+            message: `Container "${entity.entityId}" targets space "${targetSpace.spaceId}" with border exits only and no odd-side central entry`,
+            path: `entities[${ei}].targetSpaceId`,
+          });
         }
       }
     }
@@ -501,8 +486,9 @@ export function validateLevel(
     });
   }
 
-  // Rule 5: goal validation.
+  // Rule 5: goal validation (v2.0.0 requires exactly 1 required Player Goal).
   let requiredGoalCount = 0;
+  let requiredPlayerGoalCount = 0;
   for (let si = 0; si < level.spaces.length; si += 1) {
     const space = level.spaces[si]!;
     if (!spaceMap.has(space.spaceId) || spaceMap.get(space.spaceId) !== space) {
@@ -516,6 +502,9 @@ export function validateLevel(
       const goalPath = `spaces[${si}].goals[${gi}]`;
       if (goal.required) {
         requiredGoalCount += 1;
+        if (goal.kind === 'player') {
+          requiredPlayerGoalCount += 1;
+        }
       }
 
       if (!isInsideBounds(space.width, space.height, goal.position.x, goal.position.y)) {
@@ -601,6 +590,23 @@ export function validateLevel(
       severity: 'error',
       code: 'NO_REQUIRED_GOALS',
       message: 'Level must define at least one required goal (required: true)',
+      path: 'spaces',
+    });
+  }
+  if (requiredPlayerGoalCount === 0) {
+    errors.push({
+      rule: 5,
+      severity: 'error',
+      code: 'MISSING_REQUIRED_PLAYER_GOAL',
+      message: 'Level must define exactly one required player goal (kind: "player", required: true)',
+      path: 'spaces',
+    });
+  } else if (requiredPlayerGoalCount > 1) {
+    errors.push({
+      rule: 5,
+      severity: 'error',
+      code: 'MULTIPLE_REQUIRED_PLAYER_GOALS',
+      message: `Level must define exactly one required player goal (found ${requiredPlayerGoalCount})`,
       path: 'spaces',
     });
   }

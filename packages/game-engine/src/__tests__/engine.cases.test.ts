@@ -7,23 +7,27 @@ import {
 import { describe, expect, it } from 'vitest';
 import {
   buildReplayFromInputs,
+  canEnterSpaceFromSide,
   computeBoardHash,
   computeStateHash,
   createInitialState,
   diffMiniBoardView,
   extractMiniBoardView,
+  getBorderCellsForSide,
+  getOpenBorderCells,
+  inspectSpaceOpenings,
+  inspectSpaceSideOpening,
   step,
   validateLevel,
   verifyReplay,
   type EngineState,
 } from '../index.js';
 import {
-  ALL_OPEN,
   deepFreeze,
   makeBoxGoal,
   makeColoredGoal,
   makeLevel,
-  makeOpenings,
+  makePerimeterWalls,
   makePlayerGoal,
   makeSpace,
 } from './fixtures.js';
@@ -45,7 +49,74 @@ function assertEventsValid(events: readonly unknown[]): void {
   }
 }
 
-describe('Engine edge-case catalog EC-01..EC-36', () => {
+describe('v2.0.0 perimeter geometry helpers', () => {
+  it('computes border cells, open border cells, central entry checks, and exitOnly metadata', () => {
+    expect(getBorderCellsForSide(3, 3, 'UP')).toEqual([
+      { x: 0, y: 0 },
+      { x: 1, y: 0 },
+      { x: 2, y: 0 },
+    ]);
+    expect(getBorderCellsForSide(3, 3, 'RIGHT')).toEqual([
+      { x: 2, y: 0 },
+      { x: 2, y: 1 },
+      { x: 2, y: 2 },
+    ]);
+    expect(getBorderCellsForSide(0, 3, 'UP')).toEqual([]);
+
+    // 5x5 with UP gaps at (1,0) and (3,0), central wall at (2,0); LEFT central gap at (0,2)
+    const space5 = {
+      width: 5,
+      height: 5,
+      walls: makePerimeterWalls(5, 5, {
+        openCells: [
+          { x: 1, y: 0 },
+          { x: 3, y: 0 },
+          { x: 0, y: 2 },
+        ],
+      }),
+    };
+    expect(getOpenBorderCells(space5, 'UP')).toEqual([
+      { x: 1, y: 0 },
+      { x: 3, y: 0 },
+    ]);
+    expect(canEnterSpaceFromSide(space5, 'UP')).toBe(false);
+    expect(canEnterSpaceFromSide(space5, 'LEFT')).toBe(true);
+    expect(inspectSpaceSideOpening(space5, 'UP')).toEqual({
+      side: 'UP',
+      openCells: [
+        { x: 1, y: 0 },
+        { x: 3, y: 0 },
+      ],
+      centralCell: { x: 2, y: 0 },
+      canEnter: false,
+      canExit: true,
+      exitOnly: true,
+    });
+
+    const all = inspectSpaceOpenings(space5);
+    expect(all.LEFT.canEnter).toBe(true);
+    expect(all.LEFT.exitOnly).toBe(false);
+    expect(all.RIGHT.canExit).toBe(false);
+    expect(all.RIGHT.canEnter).toBe(false);
+
+    // Even 4x4 with gap at (1,0) -> exitOnly
+    const space4 = {
+      width: 4,
+      height: 4,
+      walls: makePerimeterWalls(4, 4, { openCells: [{ x: 1, y: 0 }] }),
+    };
+    expect(inspectSpaceSideOpening(space4, 'UP')).toEqual({
+      side: 'UP',
+      openCells: [{ x: 1, y: 0 }],
+      centralCell: null,
+      canEnter: false,
+      canExit: true,
+      exitOnly: true,
+    });
+  });
+});
+
+describe('Engine edge-case catalog EC-01..EC-43 (v2.0.0)', () => {
   it('EC-01: basic valid movement into empty cell increments moveCount by 1', () => {
     const level = makeLevel(
       'ec-01',
@@ -81,7 +152,7 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
   it('EC-03: pushing a chain of 3 boxes counts as exactly 1 move', () => {
     const level = makeLevel(
       'ec-03',
-      [makeSpace('root', 7, 3, { goals: [makeBoxGoal('g1', 6, 1)] })],
+      [makeSpace('root', 7, 3, { goals: [makeBoxGoal('g1', 6, 1), makePlayerGoal('gp', 0, 1)] })],
       [
         { entityId: 'p', kind: 'player', spaceId: 'root', position: { x: 1, y: 1 } },
         { entityId: 'b1', kind: 'solid_box', spaceId: 'root', position: { x: 2, y: 1 } },
@@ -136,8 +207,8 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
     const level = makeLevel(
       'ec-06',
       [
-        makeSpace('root', 6, 3, { goals: [makeBoxGoal('g1', 5, 1)] }),
-        makeSpace('inner', 3, 3),
+        makeSpace('root', 6, 3, { goals: [makeBoxGoal('g1', 5, 1), makePlayerGoal('gp', 0, 1)] }),
+        makeSpace('inner', 3, 3, { walls: makePerimeterWalls(3, 3, { openSides: ['LEFT'] }) }),
       ],
       [
         { entityId: 'p', kind: 'player', spaceId: 'root', position: { x: 1, y: 1 } },
@@ -148,7 +219,6 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
           position: { x: 2, y: 1 },
           instanceId: 'I_B',
           targetSpaceId: 'inner',
-          openings: makeOpenings({ LEFT: true }),
           color: null,
         },
       ],
@@ -164,12 +234,12 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
     assertEventsValid(r.events);
   });
 
-  it('EC-07: blocked container with LEFT opening lets player enter central cell', () => {
+  it('EC-07: blocked container with open central LEFT border cell lets player enter', () => {
     const level = makeLevel(
       'ec-07',
       [
         makeSpace('root', 4, 3, { walls: [{ x: 3, y: 1 }], goals: [makePlayerGoal('g1', 0, 1)] }),
-        makeSpace('inner', 5, 5),
+        makeSpace('inner', 5, 5, { walls: makePerimeterWalls(5, 5, { openSides: ['LEFT'] }) }),
       ],
       [
         { entityId: 'p', kind: 'player', spaceId: 'root', position: { x: 1, y: 1 } },
@@ -180,7 +250,6 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
           position: { x: 2, y: 1 },
           instanceId: 'I_B',
           targetSpaceId: 'inner',
-          openings: makeOpenings({ LEFT: true }),
           color: null,
         },
       ],
@@ -207,7 +276,10 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
       'ec-08',
       [
         makeSpace('root', 4, 3, { walls: [{ x: 3, y: 1 }] }),
-        makeSpace('inner', 5, 3, { goals: [makeBoxGoal('g1', 4, 1)] }),
+        makeSpace('inner', 5, 3, {
+          walls: makePerimeterWalls(5, 3, { openSides: ['LEFT'] }),
+          goals: [makeBoxGoal('g1', 3, 1), makePlayerGoal('gp', 1, 1)],
+        }),
       ],
       [
         { entityId: 'p', kind: 'player', spaceId: 'root', position: { x: 1, y: 1 } },
@@ -218,7 +290,6 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
           position: { x: 2, y: 1 },
           instanceId: 'I_B',
           targetSpaceId: 'inner',
-          openings: makeOpenings({ LEFT: true }),
           color: null,
         },
         { entityId: 'c', kind: 'solid_box', spaceId: 'inner', position: { x: 0, y: 1 } },
@@ -240,7 +311,9 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
       'ec-09',
       [
         makeSpace('root', 4, 3, { walls: [{ x: 3, y: 1 }], goals: [makePlayerGoal('g1', 0, 1)] }),
-        makeSpace('inner', 5, 3, { walls: [{ x: 1, y: 1 }] }),
+        makeSpace('inner', 5, 3, {
+          walls: makePerimeterWalls(5, 3, { openSides: ['LEFT'], extraWalls: [{ x: 1, y: 1 }] }),
+        }),
       ],
       [
         { entityId: 'p', kind: 'player', spaceId: 'root', position: { x: 1, y: 1 } },
@@ -251,7 +324,6 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
           position: { x: 2, y: 1 },
           instanceId: 'I_B',
           targetSpaceId: 'inner',
-          openings: makeOpenings({ LEFT: true }),
           color: null,
         },
         { entityId: 'c', kind: 'solid_box', spaceId: 'inner', position: { x: 0, y: 1 } },
@@ -265,12 +337,12 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
     assertEventsValid(r.events);
   });
 
-  it('EC-10: blocked container without opening on entry side rejects with OPENING_MISSING', () => {
+  it('EC-10: blocked container with wall at central entry cell rejects with OPENING_MISSING', () => {
     const level = makeLevel(
       'ec-10',
       [
         makeSpace('root', 4, 3, { walls: [{ x: 3, y: 1 }], goals: [makePlayerGoal('g1', 0, 1)] }),
-        makeSpace('inner', 3, 3),
+        makeSpace('inner', 3, 3, { walls: makePerimeterWalls(3, 3, { openSides: ['RIGHT'] }) }),
       ],
       [
         { entityId: 'p', kind: 'player', spaceId: 'root', position: { x: 1, y: 1 } },
@@ -281,7 +353,6 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
           position: { x: 2, y: 1 },
           instanceId: 'I_B',
           targetSpaceId: 'inner',
-          openings: makeOpenings({ RIGHT: true }),
           color: null,
         },
       ],
@@ -297,7 +368,7 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
     const level = makeLevel(
       'ec-11',
       [
-        makeSpace('root', 5, 3, { walls: [{ x: 4, y: 1 }] }),
+        makeSpace('root', 5, 3, { walls: [{ x: 4, y: 1 }], goals: [makePlayerGoal('gp', 2, 1)] }),
         makeSpace('inner', 3, 3, { goals: [makeBoxGoal('g1', 2, 1)] }),
       ],
       [
@@ -310,7 +381,6 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
           position: { x: 3, y: 1 },
           instanceId: 'I_B',
           targetSpaceId: 'inner',
-          openings: ALL_OPEN,
           color: null,
         },
       ],
@@ -335,6 +405,7 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
           goals: [
             makeColoredGoal('gRed', 3, 1, 'red'),
             makeColoredGoal('gBlue', 3, 2, 'blue'),
+            makePlayerGoal('gp', 2, 2),
           ],
         }),
         makeSpace('s1', 3, 3),
@@ -349,7 +420,6 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
           position: { x: 2, y: 1 },
           instanceId: 'I_RED',
           targetSpaceId: 's1',
-          openings: ALL_OPEN,
           color: 'red',
         },
         {
@@ -359,7 +429,6 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
           position: { x: 2, y: 2 },
           instanceId: 'I_BLUE',
           targetSpaceId: 's2',
-          openings: ALL_OPEN,
           color: 'blue',
         },
       ],
@@ -372,17 +441,17 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
     const r2 = step(r1.nextState, { type: 'move', direction: 'LEFT' });
     const r3 = step(r2.nextState, { type: 'move', direction: 'DOWN' });
     const r4 = step(r3.nextState, { type: 'move', direction: 'RIGHT' });
-    expect(r4.nextState.goalProgress.satisfiedRequired).toBe(2);
+    expect(r4.nextState.goalProgress.satisfiedRequired).toBe(3);
     expect(r4.nextState.status).toBe('solved');
     assertEventsValid(r4.events);
   });
 
-  it('EC-13: exiting through right central opening places player outside container and pops stack', () => {
+  it('EC-13: exiting through right border places player outside container and pops stack', () => {
     const level = makeLevel(
       'ec-13',
       [
         makeSpace('root', 5, 3, { goals: [makePlayerGoal('g1', 4, 1)] }),
-        makeSpace('inner', 3, 3),
+        makeSpace('inner', 3, 3, { walls: makePerimeterWalls(3, 3, { openSides: ['RIGHT'] }) }),
       ],
       [
         {
@@ -392,7 +461,6 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
           position: { x: 2, y: 1 },
           instanceId: 'I_B',
           targetSpaceId: 'inner',
-          openings: makeOpenings({ RIGHT: true }),
           color: null,
         },
         {
@@ -414,7 +482,7 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
     assertEventsValid(r.events);
   });
 
-  it('EC-14: exiting from non-central edge cell is rejected', () => {
+  it('EC-14 (v2.0.0 Option A): exiting from non-central open border cell succeeds', () => {
     const level = makeLevel(
       'ec-14',
       [
@@ -429,7 +497,6 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
           position: { x: 2, y: 1 },
           instanceId: 'I_B',
           targetSpaceId: 'inner',
-          openings: ALL_OPEN,
           color: null,
         },
         {
@@ -443,17 +510,19 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
     );
     const s0 = mustInit(level);
     const r = step(s0, { type: 'move', direction: 'RIGHT' });
-    expect(r.accepted).toBe(false);
-    expect(r.rejectedReason).toBe('OPENING_NOT_CENTERED_OR_EVEN_SIDE');
+    expect(r.accepted).toBe(true);
+    expect(r.nextState.entities.get('p')!.spaceId).toBe('root');
+    expect(r.nextState.entities.get('p')!.position).toEqual({ x: 3, y: 1 });
+    expect(r.events[0]).toMatchObject({ type: 'exited_box', exitSide: 'RIGHT' });
     assertEventsValid(r.events);
   });
 
-  it('EC-15: exiting through side with opening disabled rejects with OPENING_MISSING', () => {
+  it('EC-15 (v2.0.0 Option A): exiting toward walled border cell rejects with BLOCKED_BY_WALL', () => {
     const level = makeLevel(
       'ec-15',
       [
         makeSpace('root', 5, 3, { goals: [makePlayerGoal('g1', 4, 1)] }),
-        makeSpace('inner', 3, 3),
+        makeSpace('inner', 3, 3, { walls: makePerimeterWalls(3, 3, { openSides: ['LEFT'] }) }),
       ],
       [
         {
@@ -463,14 +532,13 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
           position: { x: 2, y: 1 },
           instanceId: 'I_B',
           targetSpaceId: 'inner',
-          openings: makeOpenings({ LEFT: true }),
           color: null,
         },
         {
           entityId: 'p',
           kind: 'player',
           spaceId: 'inner',
-          position: { x: 2, y: 1 },
+          position: { x: 1, y: 1 },
           initialContainmentStack: ['I_B'],
         },
       ],
@@ -478,7 +546,7 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
     const s0 = mustInit(level);
     const r = step(s0, { type: 'move', direction: 'RIGHT' });
     expect(r.accepted).toBe(false);
-    expect(r.rejectedReason).toBe('OPENING_MISSING');
+    expect(r.rejectedReason).toBe('BLOCKED_BY_WALL');
     assertEventsValid(r.events);
   });
 
@@ -487,7 +555,7 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
       'ec-16',
       [
         makeSpace('root', 5, 3, { walls: [{ x: 3, y: 1 }], goals: [makePlayerGoal('g1', 0, 1)] }),
-        makeSpace('inner', 3, 3),
+        makeSpace('inner', 3, 3, { walls: makePerimeterWalls(3, 3, { openSides: ['RIGHT'] }) }),
       ],
       [
         {
@@ -497,7 +565,6 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
           position: { x: 2, y: 1 },
           instanceId: 'I_B',
           targetSpaceId: 'inner',
-          openings: makeOpenings({ RIGHT: true }),
           color: null,
         },
         {
@@ -520,8 +587,8 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
     const level = makeLevel(
       'ec-17',
       [
-        makeSpace('root', 6, 3, { goals: [makeBoxGoal('g1', 4, 1)] }),
-        makeSpace('inner', 3, 3),
+        makeSpace('root', 6, 3, { goals: [makeBoxGoal('g1', 4, 1), makePlayerGoal('gp', 3, 1)] }),
+        makeSpace('inner', 3, 3, { walls: makePerimeterWalls(3, 3, { openSides: ['RIGHT'] }) }),
       ],
       [
         {
@@ -531,7 +598,6 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
           position: { x: 2, y: 1 },
           instanceId: 'I_B',
           targetSpaceId: 'inner',
-          openings: makeOpenings({ RIGHT: true }),
           color: null,
         },
         { entityId: 'outer', kind: 'solid_box', spaceId: 'root', position: { x: 3, y: 1 } },
@@ -565,7 +631,7 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
             { x: 3, y: 1 },
             { x: 3, y: 3 },
           ],
-          goals: [makeBoxGoal('g1', 5, 1)],
+          goals: [makeBoxGoal('g1', 5, 1), makePlayerGoal('gp', 0, 1)],
         }),
         makeSpace('shared', 3, 3),
       ],
@@ -578,7 +644,6 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
           position: { x: 2, y: 1 },
           instanceId: 'I_1',
           targetSpaceId: 'shared',
-          openings: ALL_OPEN,
           color: null,
         },
         {
@@ -588,7 +653,6 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
           position: { x: 2, y: 3 },
           instanceId: 'I_2',
           targetSpaceId: 'shared',
-          openings: ALL_OPEN,
           color: null,
         },
         {
@@ -601,18 +665,12 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
       ],
     );
     const s0 = mustInit(level);
-    const r1 = step(s0, { type: 'move', direction: 'RIGHT' }); // enter I_1 -> (0,1) shared
+    const r1 = step(s0, { type: 'move', direction: 'RIGHT' });
     expect(r1.nextState.entities.get('p')!.containmentStack).toEqual(['I_1']);
-    const r2 = step(r1.nextState, { type: 'move', direction: 'RIGHT' }); // push c to (2,1) shared
+    const r2 = step(r1.nextState, { type: 'move', direction: 'RIGHT' });
     expect(r2.nextState.entities.get('c')!.position).toEqual({ x: 2, y: 1 });
-    // Both I_1 and I_2 reference the same logical space 'shared'.
-    expect(r2.nextState.entities.get('inst1')!.targetSpaceId).toBe('shared');
-    expect(r2.nextState.entities.get('inst2')!.targetSpaceId).toBe('shared');
-    const r3 = step(r2.nextState, { type: 'move', direction: 'LEFT' }); // (1,1) -> (0,1) shared
-    expect(r3.accepted).toBe(true);
-    expect(r3.nextState.entities.get('p')!.spaceId).toBe('shared');
-    expect(r3.nextState.entities.get('p')!.position).toEqual({ x: 0, y: 1 });
-    const r4 = step(r3.nextState, { type: 'move', direction: 'LEFT' }); // exit LEFT via I_1 -> (1,1) root
+    const r3 = step(r2.nextState, { type: 'move', direction: 'LEFT' });
+    const r4 = step(r3.nextState, { type: 'move', direction: 'LEFT' });
     expect(r4.accepted).toBe(true);
     expect(r4.nextState.entities.get('p')!.spaceId).toBe('root');
     expect(r4.nextState.entities.get('p')!.position).toEqual({ x: 1, y: 1 });
@@ -635,7 +693,6 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
           position: { x: 2, y: 1 },
           instanceId: 'I_1',
           targetSpaceId: 'shared',
-          openings: ALL_OPEN,
           color: null,
         },
         {
@@ -645,7 +702,6 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
           position: { x: 5, y: 3 },
           instanceId: 'I_2',
           targetSpaceId: 'shared',
-          openings: ALL_OPEN,
           color: null,
         },
         {
@@ -658,7 +714,6 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
       ],
     );
     const s0 = mustInit(level);
-    // Simulate container moved externally while player holds stack [I_1].
     const movedInst1 = { ...s0.entities.get('inst1')!, position: { x: 4, y: 2 } };
     const nextEntities = new Map(s0.entities);
     nextEntities.set('inst1', movedInst1);
@@ -682,7 +737,7 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
     const level = makeLevel(
       'ec-20',
       [
-        makeSpace('root', 6, 5, { goals: [makeBoxGoal('g1', 3, 3)] }),
+        makeSpace('root', 6, 5, { goals: [makeBoxGoal('g1', 3, 3), makePlayerGoal('gp', 0, 0)] }),
         makeSpace('shared', 3, 3),
       ],
       [
@@ -693,7 +748,6 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
           position: { x: 2, y: 1 },
           instanceId: 'I_1',
           targetSpaceId: 'shared',
-          openings: ALL_OPEN,
           color: null,
         },
         {
@@ -703,7 +757,6 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
           position: { x: 2, y: 3 },
           instanceId: 'I_2',
           targetSpaceId: 'shared',
-          openings: ALL_OPEN,
           color: null,
         },
         {
@@ -750,7 +803,6 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
           position: { x: 2, y: 1 },
           instanceId: 'I_1',
           targetSpaceId: 'shared',
-          openings: ALL_OPEN,
           color: null,
         },
         {
@@ -760,7 +812,6 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
           position: { x: 2, y: 3 },
           instanceId: 'I_2',
           targetSpaceId: 'shared',
-          openings: ALL_OPEN,
           color: null,
         },
         { entityId: 'p', kind: 'player', spaceId: 'shared', position: { x: 2, y: 1 } },
@@ -792,7 +843,6 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
           position: { x: 2, y: 1 },
           instanceId: 'I_A',
           targetSpaceId: 'spaceA',
-          openings: ALL_OPEN,
           color: null,
         },
         {
@@ -802,7 +852,6 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
           position: { x: 2, y: 1 },
           instanceId: 'I_B',
           targetSpaceId: 'spaceB',
-          openings: ALL_OPEN,
           color: null,
         },
         {
@@ -851,7 +900,6 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
           position: { x: 2, y: 1 },
           instanceId: 'I_R',
           targetSpaceId: 'sR',
-          openings: makeOpenings({ LEFT: true }),
           color: null,
         },
       ],
@@ -871,12 +919,10 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
     assertEventsValid(r.events);
   });
 
-  it('EC-24: circular push cycle (A -> B -> enters B -> pushes A) aborts atomically with CYCLE_DETECTED', () => {
+  it('EC-24: circular push cycle aborts atomically with CYCLE_DETECTED', () => {
     const level = makeLevel(
       'ec-24',
-      [
-        makeSpace('sR', 5, 3, { walls: [{ x: 3, y: 1 }], goals: [makePlayerGoal('g1', 4, 1)] }),
-      ],
+      [makeSpace('sR', 5, 3, { walls: [{ x: 3, y: 1 }], goals: [makePlayerGoal('g1', 4, 1)] })],
       [
         { entityId: 'p', kind: 'player', spaceId: 'sR', position: { x: 1, y: 1 } },
         {
@@ -886,13 +932,11 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
           position: { x: 2, y: 1 },
           instanceId: 'I_R',
           targetSpaceId: 'sR',
-          openings: makeOpenings({ LEFT: true }),
           color: null,
         },
         { entityId: 'c', kind: 'solid_box', spaceId: 'sR', position: { x: 0, y: 1 } },
       ],
     );
-    // Player -> right pushes R (blocked by wall at 3,1) -> enters R at (0,1) -> pushes c RIGHT -> pushes player RIGHT (activePushKeys!) -> CYCLE_DETECTED!
     const s0 = mustInit(level);
     const r = step(s0, { type: 'move', direction: 'RIGHT' });
     expect(r.accepted).toBe(false);
@@ -915,7 +959,6 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
           position: { x: 2, y: 1 },
           instanceId: 'I_R',
           targetSpaceId: 'sR',
-          openings: makeOpenings({ LEFT: true }),
           color: null,
         },
       ],
@@ -926,7 +969,6 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
       expect(enter.accepted).toBe(true);
       state = enter.nextState;
       expect(state.entities.get('p')!.containmentStack).toHaveLength(depth);
-      // Step back to (1,1) to prepare next entry into R.
       const back = step(state, { type: 'move', direction: 'RIGHT' });
       expect(back.accepted).toBe(true);
       state = back.nextState;
@@ -951,7 +993,7 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
     ];
     const level = makeLevel(
       'ec-26',
-      [makeSpace('root', 15, 3, { goals: [makeBoxGoal('g1', 14, 1)] })],
+      [makeSpace('root', 15, 3, { goals: [makeBoxGoal('g1', 14, 1), makePlayerGoal('gp', 13, 1)] })],
       entities,
       { limits: { maxResolutionStepsPerMove: 8 } },
     );
@@ -963,7 +1005,7 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
     assertEventsValid(r.events);
   });
 
-  it('EC-27: combined required goals (external + nested) + optional goal compute exact progressBps', () => {
+  it('EC-27: combined required goals (external + nested + player) + optional compute exact progressBps', () => {
     const level = makeLevel(
       'ec-27',
       [
@@ -972,7 +1014,8 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
           goals: [makeBoxGoal('gExt', 3, 1, true), makeBoxGoal('gOpt', 5, 3, false)],
         }),
         makeSpace('inner', 5, 3, {
-          goals: [makeColoredGoal('gIn', 2, 1, 'red', true)],
+          walls: makePerimeterWalls(5, 3, { openSides: ['LEFT'] }),
+          goals: [makeColoredGoal('gIn', 2, 1, 'red', true), makePlayerGoal('gp', 1, 1, true)],
         }),
       ],
       [
@@ -985,20 +1028,19 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
           position: { x: 3, y: 2 },
           instanceId: 'I_C',
           targetSpaceId: 'inner',
-          openings: makeOpenings({ LEFT: true }),
           color: null,
         },
         { entityId: 'rBox', kind: 'colored_box', spaceId: 'inner', position: { x: 1, y: 1 }, color: 'red' },
       ],
     );
     let t = mustInit(level);
-    t = step(t, { type: 'move', direction: 'RIGHT' }).nextState; // b1 -> (3,1) satisfies gExt
-    expect(t.goalProgress.progressBps).toBe(5000);
+    t = step(t, { type: 'move', direction: 'RIGHT' }).nextState; // b1 -> (3,1) satisfies gExt (1/3)
+    expect(t.goalProgress.progressBps).toBe(3333);
     expect(t.status).toBe('playing');
     t = step(t, { type: 'move', direction: 'DOWN' }).nextState; // p -> (2,2)
     t = step(t, { type: 'move', direction: 'RIGHT' }).nextState; // enter cont -> (0,1) inner
-    const solveStep = step(t, { type: 'move', direction: 'RIGHT' }); // push rBox -> (2,1) satisfies gIn
-    expect(solveStep.nextState.goalProgress.satisfiedRequired).toBe(2);
+    const solveStep = step(t, { type: 'move', direction: 'RIGHT' }); // push rBox -> (2,1), p -> (1,1)
+    expect(solveStep.nextState.goalProgress.satisfiedRequired).toBe(3);
     expect(solveStep.nextState.goalProgress.satisfiedOptional).toBe(0);
     expect(solveStep.nextState.goalProgress.progressBps).toBe(10_000);
     expect(solveStep.nextState.status).toBe('solved');
@@ -1077,7 +1119,6 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
     expect(reset.nextState.entities.get('p')!.position).toEqual({ x: 0, y: 0 });
     expect(step(reset.nextState, { type: 'undo' }).rejectedReason).toBe('UNDO_LIMIT_REACHED');
 
-    // Custom room maxUndoCount = 3
     let sc = mustInit(level, { mode: 'competitive', maxUndoCount: 3 });
     for (let i = 0; i < 4; i += 1) {
       sc = step(sc, { type: 'move', direction: i % 2 === 0 ? 'RIGHT' : 'LEFT' }).nextState;
@@ -1096,7 +1137,6 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
       [makeSpace('root', 5, 3, { goals: [makePlayerGoal('g1', 4, 0)] })],
       [{ entityId: 'p', kind: 'player', spaceId: 'root', position: { x: 0, y: 0 } }],
     );
-    // 26 toggling moves + 2 undos + 4 moves to (4,0) => 30 valid moves, 2 undos, solved!
     const inputs = [
       ...Array.from({ length: 26 }, (_, i) => ({
         type: 'move' as const,
@@ -1112,6 +1152,8 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
     const replay = buildReplayFromInputs(level, { mode: 'competitive', maxUndoCount: 10 }, inputs, {
       executionTimeMs: 4200,
     });
+    expect(replay.engineRulesVersion).toBe('2.0.0');
+    expect(replay.levelSchemaVersion).toBe(2);
     expect(replay.stepHashes).toHaveLength(30);
     expect(replay.checkpoints).toHaveLength(1);
     expect(replay.checkpoints[0]!.moveSeq).toBe(25);
@@ -1137,19 +1179,16 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
         stepHashes: replay.stepHashes.map((h, i) => (i === 11 ? badHex : h)),
       }),
     ).toMatchObject({ valid: false, reason: 'STEP_HASH_MISMATCH', failedMoveSeq: 12 });
-
     expect(
       verifyReplay(level, {
         ...replay,
         checkpoints: [{ ...replay.checkpoints[0]!, stateHash: badHex }],
       }),
     ).toMatchObject({ valid: false, reason: 'CHECKPOINT_MISMATCH', failedMoveSeq: 25 });
-
     expect(verifyReplay(level, { ...replay, initialStateHash: badHex })).toMatchObject({
       valid: false,
       reason: 'INITIAL_HASH_MISMATCH',
     });
-
     expect(
       verifyReplay(level, {
         ...replay,
@@ -1158,16 +1197,16 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
     ).toMatchObject({ valid: false, reason: 'FINAL_HASH_MISMATCH' });
   });
 
-  it('EC-32: visual/metadata differences (title, executionTimeMs) do not affect stateHash', () => {
+  it('EC-32: visual/metadata differences (title, themeColor, executionTimeMs) do not affect stateHash', () => {
     const levelA = makeLevel(
       'ec-32',
-      [makeSpace('root', 5, 3, { goals: [makePlayerGoal('g1', 4, 1)] })],
+      [makeSpace('root', 5, 3, { goals: [makePlayerGoal('g1', 4, 1)], themeColor: 'blue' })],
       [{ entityId: 'p', kind: 'player', spaceId: 'root', position: { x: 1, y: 1 } }],
       { title: 'Theme Blue', defaultTimeLimitMs: 60_000 },
     );
     const levelB = makeLevel(
       'ec-32',
-      [makeSpace('root', 5, 3, { goals: [makePlayerGoal('g1', 4, 1)] })],
+      [makeSpace('root', 5, 3, { goals: [makePlayerGoal('g1', 4, 1)], themeColor: 'amber' })],
       [{ entityId: 'p', kind: 'player', spaceId: 'root', position: { x: 1, y: 1 } }],
       { title: 'Theme Neon Red', defaultTimeLimitMs: 300_000 },
     );
@@ -1187,17 +1226,15 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
     expect(ra.finalResult.finalStateHash).toBe(rb.finalResult.finalStateHash);
   });
 
-  it('EC-33: validateLevel catches invalid levels across GR-09 rules 1..6', () => {
+  it('EC-33: validateLevel catches invalid levels across GR-09 rules 1..6 (v2.0.0)', () => {
     const baseSpace = makeSpace('root', 5, 3, { goals: [makePlayerGoal('g1', 4, 1)] });
 
-    // 0 players
     expect(
       validateLevel(
         makeLevel('v-0p', [baseSpace], [{ entityId: 'b', kind: 'solid_box', spaceId: 'root', position: { x: 1, y: 1 } }]),
       ).errors.some((e) => e.rule === 1 && e.code === 'PLAYER_COUNT_INVALID'),
     ).toBe(true);
 
-    // 2 players
     expect(
       validateLevel(
         makeLevel('v-2p', [baseSpace], [
@@ -1207,7 +1244,6 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
       ).errors.some((e) => e.rule === 1 && e.code === 'PLAYER_COUNT_INVALID'),
     ).toBe(true);
 
-    // Dangling targetSpaceId
     expect(
       validateLevel(
         makeLevel('v-ref', [baseSpace], [
@@ -1219,14 +1255,12 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
             position: { x: 2, y: 1 },
             instanceId: 'I_1',
             targetSpaceId: 'missing',
-            openings: ALL_OPEN,
             color: null,
           },
         ]),
       ).errors.some((e) => e.rule === 2 && e.code === 'INVALID_SPACE_REFERENCE'),
     ).toBe(true);
 
-    // Duplicate IDs
     expect(
       validateLevel(
         makeLevel('v-dup', [baseSpace], [
@@ -1236,12 +1270,12 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
       ).errors.some((e) => e.rule === 3 && e.code === 'DUPLICATE_ID'),
     ).toBe(true);
 
-    // Opening on even side (4x5 with UP opening)
+    // 100% sealed container space -> NO_OPEN_BORDER_CELLS
     expect(
       validateLevel(
         makeLevel(
-          'v-even',
-          [baseSpace, makeSpace('even', 4, 5)],
+          'v-sealed',
+          [baseSpace, makeSpace('sealed', 3, 3, { walls: makePerimeterWalls(3, 3) })],
           [
             { entityId: 'p', kind: 'player', spaceId: 'root', position: { x: 1, y: 1 } },
             {
@@ -1250,16 +1284,14 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
               spaceId: 'root',
               position: { x: 2, y: 1 },
               instanceId: 'I_1',
-              targetSpaceId: 'even',
-              openings: makeOpenings({ UP: true }),
+              targetSpaceId: 'sealed',
               color: null,
             },
           ],
         ),
-      ).errors.some((e) => e.rule === 4 && e.code === 'EVEN_SIDE_WITH_OPENING'),
+      ).errors.some((e) => e.rule === 4 && e.code === 'NO_OPEN_BORDER_CELLS'),
     ).toBe(true);
 
-    // 0 required goals
     expect(
       validateLevel(
         makeLevel(
@@ -1270,7 +1302,6 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
       ).errors.some((e) => e.rule === 5 && e.code === 'NO_REQUIRED_GOALS'),
     ).toBe(true);
 
-    // Acyclic depth 17 > 16
     const deepSpaces = Array.from({ length: 18 }, (_, i) =>
       i === 0 ? makeSpace('s0', 3, 3, { goals: [makePlayerGoal('g', 2, 1)] }) : makeSpace(`s${i}`, 3, 3),
     );
@@ -1283,7 +1314,6 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
         position: { x: 1, y: 1 },
         instanceId: `I_${i}`,
         targetSpaceId: `s${i + 1}`,
-        openings: ALL_OPEN,
         color: null,
       })),
     ];
@@ -1293,7 +1323,6 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
       ),
     ).toBe(true);
 
-    // Grid width 33 > 32
     expect(
       validateLevel(
         makeLevel(
@@ -1304,7 +1333,6 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
       ).errors.some((e) => e.rule === 6 && e.code === 'GRID_SIZE_EXCEEDED'),
     ).toBe(true);
 
-    // 257 entities in one space
     const manyEntities = [
       { entityId: 'p', kind: 'player' as const, spaceId: 'root', position: { x: 0, y: 0 } },
       ...Array.from({ length: 256 }, (_, idx) => ({
@@ -1341,7 +1369,6 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
           position: { x: 2, y: 1 },
           instanceId: 'I_B',
           targetSpaceId: 'B',
-          openings: ALL_OPEN,
           color: null,
         },
         {
@@ -1351,7 +1378,6 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
           position: { x: 2, y: 1 },
           instanceId: 'I_A',
           targetSpaceId: 'A',
-          openings: ALL_OPEN,
           color: null,
         },
       ],
@@ -1379,7 +1405,6 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
           position: { x: 2, y: 1 },
           instanceId: 'I_1',
           targetSpaceId: 's1',
-          openings: ALL_OPEN,
           color: null,
         },
       ],
@@ -1387,9 +1412,9 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
     const s0 = mustInit(level, { mode: 'competitive' });
     const v0 = extractMiniBoardView(s0);
     expect(() => MiniBoardViewSchema.parse(v0)).not.toThrow();
-    expect(v0.activeSpaceIndex).toBe(1); // 'root' = 0, 's1' = 1
+    expect(v0.activeSpaceIndex).toBe(1);
     expect(v0.playerDepth).toBe(1);
-    expect(v0.entities).toHaveLength(2); // only p and b inside s1
+    expect(v0.entities).toHaveLength(2);
     expect(diffMiniBoardView(v0, v0)).toBeNull();
 
     const s1 = step(s0, { type: 'move', direction: 'RIGHT' }).nextState;
@@ -1399,12 +1424,11 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
     expect(() => MiniBoardUpdateSchema.parse(patch)).not.toThrow();
     expect(patch && 'updated' in patch).toBe(true);
     if (patch && 'updated' in patch) {
-      expect(patch.updated).toHaveLength(1); // only player moved; box b omitted
+      expect(patch.updated).toHaveLength(1);
       expect(patch.removedEntityIndices).toEqual([]);
     }
     expect(JSON.stringify(patch).length).toBeLessThan(160);
 
-    // Root focus
     const vRoot = extractMiniBoardView(s0, { focus: 'root_space' });
     expect(vRoot.activeSpaceIndex).toBe(0);
     expect(vRoot.entities).toHaveLength(1);
@@ -1432,5 +1456,482 @@ describe('Engine edge-case catalog EC-01..EC-36', () => {
     const r = step(s0, { type: 'move', direction: 'RIGHT' });
     expect(r.accepted).toBe(true);
     expect(r.nextState.entities.get('p')!.position).toEqual({ x: 2, y: 1 });
+  });
+
+  it('EC-37: 5x5 with gaps at (1,0) & (3,0) and wall at (2,0) blocks entry (OPENING_MISSING) but allows exits at both gaps', () => {
+    const innerWalls = makePerimeterWalls(5, 5, {
+      openCells: [
+        { x: 1, y: 0 },
+        { x: 3, y: 0 },
+      ],
+    });
+    // Entry test (pushing DOWN into container anchored against wall at (2,3))
+    const entryLevel = makeLevel(
+      'ec-37-entry',
+      [
+        makeSpace('root', 5, 5, { walls: [{ x: 2, y: 3 }], goals: [makePlayerGoal('gp', 0, 0)] }),
+        makeSpace('inner', 5, 5, { walls: innerWalls }),
+      ],
+      [
+        { entityId: 'p', kind: 'player', spaceId: 'root', position: { x: 2, y: 1 } },
+        {
+          entityId: 'box',
+          kind: 'container_box',
+          spaceId: 'root',
+          position: { x: 2, y: 2 },
+          instanceId: 'I_B',
+          targetSpaceId: 'inner',
+          color: null,
+        },
+      ],
+    );
+    const sEntry = mustInit(entryLevel);
+    const rEntry = step(sEntry, { type: 'move', direction: 'DOWN' });
+    expect(rEntry.accepted).toBe(false);
+    expect(rEntry.rejectedReason).toBe('OPENING_MISSING');
+
+    // Exit test from BOTH (1,0) and (3,0)
+    for (const startX of [1, 3]) {
+      const exitLevel = makeLevel(
+        `ec-37-exit-${startX}`,
+        [
+          makeSpace('root', 5, 5, { goals: [makePlayerGoal('gp', 2, 1)] }),
+          makeSpace('inner', 5, 5, { walls: innerWalls }),
+        ],
+        [
+          {
+            entityId: 'box',
+            kind: 'container_box',
+            spaceId: 'root',
+            position: { x: 2, y: 2 },
+            instanceId: 'I_B',
+            targetSpaceId: 'inner',
+            color: null,
+          },
+          {
+            entityId: 'p',
+            kind: 'player',
+            spaceId: 'inner',
+            position: { x: startX, y: 0 },
+            initialContainmentStack: ['I_B'],
+          },
+        ],
+      );
+      const sExit = mustInit(exitLevel);
+      const rExit = step(sExit, { type: 'move', direction: 'UP' });
+      expect(rExit.accepted).toBe(true);
+      expect(rExit.nextState.entities.get('p')!.spaceId).toBe('root');
+      expect(rExit.nextState.entities.get('p')!.position).toEqual({ x: 2, y: 1 });
+      expect(rExit.nextState.status).toBe('solved');
+      assertEventsValid(rExit.events);
+    }
+  });
+
+  it('EC-38: even 4x4 side with gap at (1,0) blocks entry (OPENING_NOT_CENTERED_OR_EVEN_SIDE) but allows exit', () => {
+    const evenWalls = makePerimeterWalls(4, 4, { openCells: [{ x: 1, y: 0 }] });
+
+    const entryLevel = makeLevel(
+      'ec-38-entry',
+      [
+        makeSpace('root', 5, 5, { walls: [{ x: 2, y: 3 }], goals: [makePlayerGoal('gp', 0, 0)] }),
+        makeSpace('even', 4, 4, { walls: evenWalls }),
+      ],
+      [
+        { entityId: 'p', kind: 'player', spaceId: 'root', position: { x: 2, y: 1 } },
+        {
+          entityId: 'box',
+          kind: 'container_box',
+          spaceId: 'root',
+          position: { x: 2, y: 2 },
+          instanceId: 'I_E',
+          targetSpaceId: 'even',
+          color: null,
+        },
+      ],
+    );
+    const rEntry = step(mustInit(entryLevel), { type: 'move', direction: 'DOWN' });
+    expect(rEntry.accepted).toBe(false);
+    expect(rEntry.rejectedReason).toBe('OPENING_NOT_CENTERED_OR_EVEN_SIDE');
+
+    const exitLevel = makeLevel(
+      'ec-38-exit',
+      [
+        makeSpace('root', 5, 5, { goals: [makePlayerGoal('gp', 2, 1)] }),
+        makeSpace('even', 4, 4, { walls: evenWalls }),
+      ],
+      [
+        {
+          entityId: 'box',
+          kind: 'container_box',
+          spaceId: 'root',
+          position: { x: 2, y: 2 },
+          instanceId: 'I_E',
+          targetSpaceId: 'even',
+          color: null,
+        },
+        {
+          entityId: 'p',
+          kind: 'player',
+          spaceId: 'even',
+          position: { x: 1, y: 0 },
+          initialContainmentStack: ['I_E'],
+        },
+      ],
+    );
+    const rExit = step(mustInit(exitLevel), { type: 'move', direction: 'UP' });
+    expect(rExit.accepted).toBe(true);
+    expect(rExit.nextState.entities.get('p')!.spaceId).toBe('root');
+    expect(rExit.nextState.entities.get('p')!.position).toEqual({ x: 2, y: 1 });
+    assertEventsValid(rExit.events);
+  });
+
+  it('EC-39: Eat / Swallow swallows wall-blocked solid box pushing interior occupant inward, and rolls back if interior jammed', () => {
+    const swallowLevel = makeLevel(
+      'ec-39',
+      [
+        makeSpace('root', 5, 3, { walls: [{ x: 3, y: 1 }], goals: [makePlayerGoal('gp', 1, 1)] }),
+        makeSpace('belly', 5, 3, {
+          walls: makePerimeterWalls(5, 3, { openSides: ['LEFT', 'RIGHT'] }),
+          goals: [makeBoxGoal('gb', 3, 1)],
+        }),
+      ],
+      [
+        { entityId: 'p', kind: 'player', spaceId: 'root', position: { x: 0, y: 1 } },
+        {
+          entityId: 'eater',
+          kind: 'container_box',
+          spaceId: 'root',
+          position: { x: 1, y: 1 },
+          instanceId: 'I_EATER',
+          targetSpaceId: 'belly',
+          color: 'amber',
+        },
+        { entityId: 'prey', kind: 'solid_box', spaceId: 'root', position: { x: 2, y: 1 } },
+        { entityId: 'innerBox', kind: 'solid_box', spaceId: 'belly', position: { x: 4, y: 1 } },
+      ],
+    );
+    const r = step(mustInit(swallowLevel), { type: 'move', direction: 'RIGHT' });
+    expect(r.accepted).toBe(true);
+    expect(r.nextState.entities.get('prey')!.spaceId).toBe('belly');
+    expect(r.nextState.entities.get('prey')!.position).toEqual({ x: 4, y: 1 });
+    expect(r.nextState.entities.get('prey')!.containmentStack).toEqual(['I_EATER']);
+    expect(r.nextState.entities.get('innerBox')!.position).toEqual({ x: 3, y: 1 });
+    expect(r.nextState.entities.get('eater')!.position).toEqual({ x: 2, y: 1 });
+    expect(r.nextState.entities.get('p')!.position).toEqual({ x: 1, y: 1 });
+    expect(r.nextState.status).toBe('solved');
+    expect(r.events[0]).toMatchObject({
+      type: 'entity_moved',
+      entityId: 'innerBox',
+      direction: 'LEFT',
+      cause: 'swallowed',
+    });
+    expect(r.events[1]).toMatchObject({
+      type: 'entered_box',
+      entityId: 'prey',
+      entrySide: 'RIGHT',
+      direction: 'LEFT',
+      containerInstanceId: 'I_EATER',
+      cause: 'swallowed',
+    });
+    expect(r.events[2]).toMatchObject({ type: 'entity_moved', entityId: 'eater', cause: 'pushed' });
+    assertEventsValid(r.events);
+
+    // Jammed interior must roll back atomically
+    const jammedLevel = makeLevel(
+      'ec-39-jam',
+      [
+        makeSpace('root', 5, 3, { walls: [{ x: 3, y: 1 }], goals: [makePlayerGoal('gp', 1, 1)] }),
+        makeSpace('belly', 5, 3, {
+          walls: makePerimeterWalls(5, 3, { openSides: ['RIGHT'], extraWalls: [{ x: 3, y: 1 }] }),
+        }),
+      ],
+      [
+        { entityId: 'p', kind: 'player', spaceId: 'root', position: { x: 0, y: 1 } },
+        {
+          entityId: 'eater',
+          kind: 'container_box',
+          spaceId: 'root',
+          position: { x: 1, y: 1 },
+          instanceId: 'I_EATER',
+          targetSpaceId: 'belly',
+          color: null,
+        },
+        { entityId: 'prey', kind: 'solid_box', spaceId: 'root', position: { x: 2, y: 1 } },
+        { entityId: 'innerBox', kind: 'solid_box', spaceId: 'belly', position: { x: 4, y: 1 } },
+      ],
+    );
+    const sJam = mustInit(jammedLevel);
+    const rJam = step(sJam, { type: 'move', direction: 'RIGHT' });
+    expect(rJam.accepted).toBe(false);
+    expect(rJam.rejectedReason).toBe('OPENING_MISSING');
+    expect(rJam.nextState).toBe(sJam);
+    expect(rJam.nextState.entities.get('prey')!.spaceId).toBe('root');
+    expect(rJam.nextState.entities.get('innerBox')!.position).toEqual({ x: 4, y: 1 });
+  });
+
+  it('EC-40: enforces strict priority Push -> Enter -> Swallow between adjacent containers', () => {
+    const makePair = (wallBehindB: boolean, leftOpenOnB: boolean) =>
+      makeLevel(
+        'ec-40',
+        [
+          makeSpace('root', 5, 3, {
+            walls: wallBehindB ? [{ x: 3, y: 1 }] : [],
+            goals: [makePlayerGoal('gp', 4, 1)],
+          }),
+          makeSpace('spaceA', 3, 3, { walls: makePerimeterWalls(3, 3, { openSides: ['RIGHT'] }) }),
+          makeSpace('spaceB', 3, 3, {
+            walls: makePerimeterWalls(3, 3, { openSides: leftOpenOnB ? ['LEFT'] : ['RIGHT'] }),
+          }),
+        ],
+        [
+          { entityId: 'p', kind: 'player', spaceId: 'root', position: { x: 0, y: 1 } },
+          {
+            entityId: 'A',
+            kind: 'container_box',
+            spaceId: 'root',
+            position: { x: 1, y: 1 },
+            instanceId: 'I_A',
+            targetSpaceId: 'spaceA',
+            color: null,
+          },
+          {
+            entityId: 'B',
+            kind: 'container_box',
+            spaceId: 'root',
+            position: { x: 2, y: 1 },
+            instanceId: 'I_B',
+            targetSpaceId: 'spaceB',
+            color: null,
+          },
+        ],
+      );
+
+    // 1. Space behind B free -> PUSH (A moves to (2,1), B moves to (3,1))
+    const rPush = step(mustInit(makePair(false, true)), { type: 'move', direction: 'RIGHT' });
+    expect(rPush.accepted).toBe(true);
+    expect(rPush.nextState.entities.get('A')!.spaceId).toBe('root');
+    expect(rPush.nextState.entities.get('B')!.position).toEqual({ x: 3, y: 1 });
+    expect(rPush.events.filter((e) => e.type === 'entered_box')).toHaveLength(0);
+
+    // 2. B blocked & LEFT open -> ENTER (A enters B, does NOT swallow B)
+    const rEnter = step(mustInit(makePair(true, true)), { type: 'move', direction: 'RIGHT' });
+    expect(rEnter.accepted).toBe(true);
+    expect(rEnter.nextState.entities.get('A')!.spaceId).toBe('spaceB');
+    expect(rEnter.nextState.entities.get('A')!.containmentStack).toEqual(['I_B']);
+    expect(rEnter.nextState.entities.get('B')!.spaceId).toBe('root');
+    expect(rEnter.events[0]).toMatchObject({ type: 'entered_box', entityId: 'A', containerInstanceId: 'I_B', cause: 'pushed' });
+
+    // 3. B blocked & LEFT closed -> SWALLOW (A swallows B)
+    const rSwallow = step(mustInit(makePair(true, false)), { type: 'move', direction: 'RIGHT' });
+    expect(rSwallow.accepted).toBe(true);
+    expect(rSwallow.nextState.entities.get('B')!.spaceId).toBe('spaceA');
+    expect(rSwallow.nextState.entities.get('B')!.containmentStack).toEqual(['I_A']);
+    expect(rSwallow.nextState.entities.get('A')!.position).toEqual({ x: 2, y: 1 });
+    expect(rSwallow.events[0]).toMatchObject({ type: 'entered_box', entityId: 'B', containerInstanceId: 'I_A', cause: 'swallowed' });
+    assertEventsValid(rSwallow.events);
+  });
+
+  it('EC-41: direct Box→Box transfer (exit A -> enter B) and Exit-Swallow', () => {
+    // Direct transfer: player inside A exits RIGHT toward blocked B (with open LEFT) -> enters B directly
+    const transferLevel = makeLevel(
+      'ec-41-transfer',
+      [
+        makeSpace('root', 5, 3, { walls: [{ x: 3, y: 1 }], goals: [makePlayerGoal('gp', 0, 1)] }),
+        makeSpace('spaceA', 3, 3, { walls: makePerimeterWalls(3, 3, { openSides: ['RIGHT'] }) }),
+        makeSpace('spaceB', 3, 3, { walls: makePerimeterWalls(3, 3, { openSides: ['LEFT'] }) }),
+      ],
+      [
+        {
+          entityId: 'A',
+          kind: 'container_box',
+          spaceId: 'root',
+          position: { x: 1, y: 1 },
+          instanceId: 'I_A',
+          targetSpaceId: 'spaceA',
+          color: null,
+        },
+        {
+          entityId: 'B',
+          kind: 'container_box',
+          spaceId: 'root',
+          position: { x: 2, y: 1 },
+          instanceId: 'I_B',
+          targetSpaceId: 'spaceB',
+          color: null,
+        },
+        {
+          entityId: 'p',
+          kind: 'player',
+          spaceId: 'spaceA',
+          position: { x: 2, y: 1 },
+          initialContainmentStack: ['I_A'],
+        },
+      ],
+    );
+    const rTr = step(mustInit(transferLevel), { type: 'move', direction: 'RIGHT' });
+    expect(rTr.accepted).toBe(true);
+    expect(rTr.nextState.entities.get('p')!.spaceId).toBe('spaceB');
+    expect(rTr.nextState.entities.get('p')!.position).toEqual({ x: 0, y: 1 });
+    expect(rTr.nextState.entities.get('p')!.containmentStack).toEqual(['I_B']);
+    expect(rTr.events[0]).toMatchObject({ type: 'exited_box', containerInstanceId: 'I_A', toSpaceId: 'root', newContainmentDepth: 0 });
+    expect(rTr.events[1]).toMatchObject({ type: 'entered_box', containerInstanceId: 'I_B', toSpaceId: 'spaceB', newContainmentDepth: 1 });
+    assertEventsValid(rTr.events);
+
+    // Exit-Swallow: movable container C exits A RIGHT toward wall-blocked solid box S -> swallows S using post-exit stack []
+    const exitSwallowLevel = makeLevel(
+      'ec-41-exit-swallow',
+      [
+        makeSpace('root', 5, 3, { walls: [{ x: 3, y: 1 }], goals: [makePlayerGoal('gp', 0, 1)] }),
+        makeSpace('spaceA', 3, 3, { walls: makePerimeterWalls(3, 3, { openSides: ['RIGHT'] }) }),
+        makeSpace('spaceC', 3, 3, { walls: makePerimeterWalls(3, 3, { openSides: ['RIGHT'] }) }),
+      ],
+      [
+        {
+          entityId: 'A',
+          kind: 'container_box',
+          spaceId: 'root',
+          position: { x: 1, y: 1 },
+          instanceId: 'I_A',
+          targetSpaceId: 'spaceA',
+          color: null,
+        },
+        { entityId: 'S', kind: 'solid_box', spaceId: 'root', position: { x: 2, y: 1 } },
+        {
+          entityId: 'C',
+          kind: 'container_box',
+          spaceId: 'spaceA',
+          position: { x: 2, y: 1 },
+          instanceId: 'I_C',
+          targetSpaceId: 'spaceC',
+          initialContainmentStack: ['I_A'],
+          color: null,
+        },
+        {
+          entityId: 'p',
+          kind: 'player',
+          spaceId: 'spaceA',
+          position: { x: 1, y: 1 },
+          initialContainmentStack: ['I_A'],
+        },
+      ],
+    );
+    const rEs = step(mustInit(exitSwallowLevel), { type: 'move', direction: 'RIGHT' });
+    expect(rEs.accepted).toBe(true);
+    expect(rEs.nextState.entities.get('S')!.spaceId).toBe('spaceC');
+    expect(rEs.nextState.entities.get('S')!.containmentStack).toEqual(['I_C']); // post-exit stack of C is [] + I_C
+    expect(rEs.nextState.entities.get('C')!.spaceId).toBe('root');
+    expect(rEs.nextState.entities.get('C')!.position).toEqual({ x: 2, y: 1 });
+    expect(rEs.nextState.entities.get('C')!.containmentStack).toEqual([]);
+    expect(rEs.events[0]).toMatchObject({ type: 'entered_box', entityId: 'S', containerInstanceId: 'I_C', cause: 'swallowed' });
+    expect(rEs.events[1]).toMatchObject({ type: 'exited_box', entityId: 'C', containerInstanceId: 'I_A' });
+    assertEventsValid(rEs.events);
+  });
+
+  it('EC-42: immovable container cannot be pushed or swallowed (BLOCKED_BY_IMMOVABLE) but allows entry & exit', () => {
+    const level = makeLevel(
+      'ec-42',
+      [
+        makeSpace('root', 6, 3, { goals: [makePlayerGoal('gp', 4, 1)] }),
+        makeSpace('immSpace', 3, 3, { walls: makePerimeterWalls(3, 3, { openSides: ['LEFT', 'RIGHT'] }) }),
+        makeSpace('eaterSpace', 3, 3, { walls: makePerimeterWalls(3, 3, { openSides: ['RIGHT'] }) }),
+      ],
+      [
+        { entityId: 'p', kind: 'player', spaceId: 'root', position: { x: 0, y: 1 } },
+        {
+          entityId: 'eater',
+          kind: 'container_box',
+          spaceId: 'root',
+          position: { x: 1, y: 1 },
+          instanceId: 'I_EAT',
+          targetSpaceId: 'eaterSpace',
+          color: null,
+        },
+        {
+          entityId: 'imm',
+          kind: 'container_box',
+          spaceId: 'root',
+          position: { x: 2, y: 1 },
+          instanceId: 'I_IMM',
+          targetSpaceId: 'immSpace',
+          immovable: true,
+          color: null,
+        },
+      ],
+    );
+    const s0 = mustInit(level);
+    expect(s0.entities.get('imm')!.immovable).toBe(true);
+
+    // Eater pushed into immovable (even with free space behind imm!) -> enters imm (immovable didn't move!)
+    const rEnter = step(s0, { type: 'move', direction: 'RIGHT' });
+    expect(rEnter.accepted).toBe(true);
+    expect(rEnter.nextState.entities.get('imm')!.position).toEqual({ x: 2, y: 1 });
+    expect(rEnter.nextState.entities.get('eater')!.spaceId).toBe('immSpace');
+
+    // Closed immovable pushed by movable container -> BLOCKED_BY_IMMOVABLE (cannot be swallowed)
+    const closedImm = makeLevel(
+      'ec-42-swallow',
+      [
+        makeSpace('root', 6, 3, { goals: [makePlayerGoal('gp', 4, 1)] }),
+        makeSpace('immClosed', 3, 3, { walls: makePerimeterWalls(3, 3, { openSides: ['UP'] }) }),
+        makeSpace('eaterSpace', 3, 3, { walls: makePerimeterWalls(3, 3, { openSides: ['RIGHT'] }) }),
+      ],
+      [
+        { entityId: 'p', kind: 'player', spaceId: 'root', position: { x: 0, y: 1 } },
+        {
+          entityId: 'eater',
+          kind: 'container_box',
+          spaceId: 'root',
+          position: { x: 1, y: 1 },
+          instanceId: 'I_EAT',
+          targetSpaceId: 'eaterSpace',
+          color: null,
+        },
+        {
+          entityId: 'imm',
+          kind: 'container_box',
+          spaceId: 'root',
+          position: { x: 2, y: 1 },
+          instanceId: 'I_IMM',
+          targetSpaceId: 'immClosed',
+          immovable: true,
+          color: null,
+        },
+      ],
+    );
+    const rBlock = step(mustInit(closedImm), { type: 'move', direction: 'RIGHT' });
+    expect(rBlock.accepted).toBe(false);
+    expect(rBlock.rejectedReason).toBe('BLOCKED_BY_IMMOVABLE');
+    assertEventsValid(rBlock.events);
+  });
+
+  it('EC-43: immovable state participates in PARABOX_STATE_V2 hash while themeColor is excluded', () => {
+    const baseSpaces = [
+      makeSpace('root', 5, 3, { goals: [makePlayerGoal('gp', 4, 1)], themeColor: 'blue' }),
+      makeSpace('inner', 3, 3, { themeColor: 'green' }),
+    ];
+    const recoloredSpaces = [
+      makeSpace('root', 5, 3, { goals: [makePlayerGoal('gp', 4, 1)], themeColor: 'red' }),
+      makeSpace('inner', 3, 3, { themeColor: 'amber' }),
+    ];
+    const movable = makeLevel('ec-43', baseSpaces, [
+      { entityId: 'p', kind: 'player', spaceId: 'root', position: { x: 0, y: 1 } },
+      { entityId: 'c', kind: 'container_box', spaceId: 'root', position: { x: 2, y: 1 }, instanceId: 'I_C', targetSpaceId: 'inner', color: null, immovable: false },
+    ]);
+    const movableRecolored = makeLevel('ec-43', recoloredSpaces, [
+      { entityId: 'p', kind: 'player', spaceId: 'root', position: { x: 0, y: 1 } },
+      { entityId: 'c', kind: 'container_box', spaceId: 'root', position: { x: 2, y: 1 }, instanceId: 'I_C', targetSpaceId: 'inner', color: null, immovable: false },
+    ]);
+    const locked = makeLevel('ec-43', baseSpaces, [
+      { entityId: 'p', kind: 'player', spaceId: 'root', position: { x: 0, y: 1 } },
+      { entityId: 'c', kind: 'container_box', spaceId: 'root', position: { x: 2, y: 1 }, instanceId: 'I_C', targetSpaceId: 'inner', color: null, immovable: true },
+    ]);
+
+    const sMov = mustInit(movable);
+    const sRec = mustInit(movableRecolored);
+    const sLock = mustInit(locked);
+
+    expect(sMov.stateHash).toBe(sRec.stateHash);
+    expect(sMov.compiled.staticDigest).toBe(sRec.compiled.staticDigest);
+    expect(sMov.stateHash).not.toBe(sLock.stateHash);
   });
 });

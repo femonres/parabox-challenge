@@ -49,6 +49,7 @@ export function canonicalizeLevel(level: LevelDefinition): LevelDefinition {
           tileType: tile.tileType,
           config: canonicalJsonValue(tile.config) as Record<string, unknown>,
         })),
+      ...(space.themeColor !== undefined ? { themeColor: space.themeColor } : {}),
     }));
 
   const orderedEntities = [...level.entities]

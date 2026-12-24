@@ -14,24 +14,23 @@ import {
   verifyReplay,
 } from '../index.js';
 import {
-  ALL_OPEN,
   deepFreeze,
   makeBoxGoal,
   makeColoredGoal,
   makeLevel,
-  makeOpenings,
+  makePerimeterWalls,
   makePlayerGoal,
   makeSpace,
 } from './fixtures.js';
 
-describe('validateLevel: 7 GR-09 rules + 3 warnings', () => {
-  it('emits all 3 specified warnings without failing valid levels', () => {
-    // 1. OPENING_BLOCKED_BY_WALL
-    const lvlWallOpening = makeLevel(
-      'warn-wall',
+describe('validateLevel v2.0.0: 7 GR-09 rules + warnings', () => {
+  it('emits v2 warnings (CONTAINER_EXIT_ONLY_NO_CENTRAL_ENTRY, SHARED_SPACE_SPAWN_WITHOUT_STACK, ALREADY_SOLVED_AT_START)', () => {
+    // 1. CONTAINER_EXIT_ONLY_NO_CENTRAL_ENTRY (even 4x4 with open border cell, no odd central entry)
+    const lvlExitOnly = makeLevel(
+      'warn-exit-only',
       [
         makeSpace('root', 5, 3, { goals: [makePlayerGoal('g1', 4, 1)] }),
-        makeSpace('inner', 3, 3, { walls: [{ x: 0, y: 1 }] }),
+        makeSpace('inner', 4, 4, { walls: makePerimeterWalls(4, 4, { openCells: [{ x: 1, y: 0 }] }) }),
       ],
       [
         { entityId: 'p', kind: 'player', spaceId: 'root', position: { x: 1, y: 1 } },
@@ -42,15 +41,16 @@ describe('validateLevel: 7 GR-09 rules + 3 warnings', () => {
           position: { x: 2, y: 1 },
           instanceId: 'I_1',
           targetSpaceId: 'inner',
-          openings: makeOpenings({ LEFT: true }),
           color: null,
         },
       ],
     );
-    const r1 = validateLevel(lvlWallOpening);
+    const r1 = validateLevel(lvlExitOnly);
     expect(() => LevelValidationResultSchema.parse(r1)).not.toThrow();
     expect(r1.valid).toBe(true);
-    expect(r1.warnings.some((w) => w.rule === 4 && w.code === 'OPENING_BLOCKED_BY_WALL')).toBe(true);
+    expect(
+      r1.warnings.some((w) => w.rule === 4 && w.code === 'CONTAINER_EXIT_ONLY_NO_CENTRAL_ENTRY'),
+    ).toBe(true);
 
     // 2. SHARED_SPACE_SPAWN_WITHOUT_STACK (omitted and explicit [])
     const lvlShared = makeLevel(
@@ -67,7 +67,6 @@ describe('validateLevel: 7 GR-09 rules + 3 warnings', () => {
           position: { x: 2, y: 1 },
           instanceId: 'I_1',
           targetSpaceId: 'shared',
-          openings: ALL_OPEN,
           color: null,
         },
         {
@@ -77,15 +76,22 @@ describe('validateLevel: 7 GR-09 rules + 3 warnings', () => {
           position: { x: 2, y: 3 },
           instanceId: 'I_2',
           targetSpaceId: 'shared',
-          openings: ALL_OPEN,
           color: null,
         },
-        { entityId: 'p', kind: 'player', spaceId: 'shared', position: { x: 1, y: 1 }, initialContainmentStack: [] },
+        {
+          entityId: 'p',
+          kind: 'player',
+          spaceId: 'shared',
+          position: { x: 1, y: 1 },
+          initialContainmentStack: [],
+        },
       ],
     );
     const r2 = validateLevel(lvlShared);
     expect(r2.valid).toBe(true);
-    expect(r2.warnings.some((w) => w.rule === 6 && w.code === 'SHARED_SPACE_SPAWN_WITHOUT_STACK')).toBe(true);
+    expect(r2.warnings.some((w) => w.rule === 6 && w.code === 'SHARED_SPACE_SPAWN_WITHOUT_STACK')).toBe(
+      true,
+    );
 
     // 3. ALREADY_SOLVED_AT_START
     const lvlSolved = makeLevel(
@@ -96,6 +102,60 @@ describe('validateLevel: 7 GR-09 rules + 3 warnings', () => {
     const r3 = validateLevel(lvlSolved);
     expect(r3.valid).toBe(true);
     expect(r3.warnings.some((w) => w.rule === 7 && w.code === 'ALREADY_SOLVED_AT_START')).toBe(true);
+  });
+
+  it('rejects sealed containers (NO_OPEN_BORDER_CELLS) and enforces exactly 1 required Player Goal', () => {
+    const sealed = makeLevel(
+      'err-sealed',
+      [
+        makeSpace('root', 5, 3, { goals: [makePlayerGoal('gp', 4, 1)] }),
+        makeSpace('inner', 3, 3, { walls: makePerimeterWalls(3, 3) }),
+      ],
+      [
+        { entityId: 'p', kind: 'player', spaceId: 'root', position: { x: 1, y: 1 } },
+        {
+          entityId: 'c',
+          kind: 'container_box',
+          spaceId: 'root',
+          position: { x: 2, y: 1 },
+          instanceId: 'I_1',
+          targetSpaceId: 'inner',
+          color: null,
+        },
+      ],
+    );
+    expect(
+      validateLevel(sealed).errors.some((e) => e.rule === 4 && e.code === 'NO_OPEN_BORDER_CELLS'),
+    ).toBe(true);
+
+    const noPlayerGoal = makeLevel(
+      'err-no-pg',
+      [makeSpace('root', 5, 3, { goals: [makeBoxGoal('gb', 3, 1)] })],
+      [
+        { entityId: 'p', kind: 'player', spaceId: 'root', position: { x: 0, y: 1 } },
+        { entityId: 'b', kind: 'solid_box', spaceId: 'root', position: { x: 1, y: 1 } },
+      ],
+    );
+    expect(
+      validateLevel(noPlayerGoal).errors.some(
+        (e) => e.rule === 5 && e.code === 'MISSING_REQUIRED_PLAYER_GOAL',
+      ),
+    ).toBe(true);
+
+    const twoPlayerGoals = makeLevel(
+      'err-two-pg',
+      [
+        makeSpace('root', 5, 3, {
+          goals: [makePlayerGoal('gp1', 3, 1), makePlayerGoal('gp2', 4, 1)],
+        }),
+      ],
+      [{ entityId: 'p', kind: 'player', spaceId: 'root', position: { x: 0, y: 1 } }],
+    );
+    expect(
+      validateLevel(twoPlayerGoals).errors.some(
+        (e) => e.rule === 5 && e.code === 'MULTIPLE_REQUIRED_PLAYER_GOALS',
+      ),
+    ).toBe(true);
   });
 
   it('catches conflicting required goals, unsatisfiable colored goals, bad stacks, and invalid limits', () => {
@@ -111,17 +171,25 @@ describe('validateLevel: 7 GR-09 rules + 3 warnings', () => {
         { entityId: 'b', kind: 'solid_box', spaceId: 'root', position: { x: 1, y: 1 } },
       ],
     );
-    expect(validateLevel(lvlConflict).errors.some((e) => e.code === 'CONFLICTING_REQUIRED_GOALS')).toBe(true);
+    expect(validateLevel(lvlConflict).errors.some((e) => e.code === 'CONFLICTING_REQUIRED_GOALS')).toBe(
+      true,
+    );
 
     const lvlMissingColor = makeLevel(
       'err-color',
-      [makeSpace('root', 5, 3, { goals: [makeColoredGoal('gc', 2, 1, 'purple')] })],
+      [
+        makeSpace('root', 5, 3, {
+          goals: [makePlayerGoal('gp', 4, 1), makeColoredGoal('gc', 2, 1, 'purple')],
+        }),
+      ],
       [
         { entityId: 'p', kind: 'player', spaceId: 'root', position: { x: 0, y: 1 } },
         { entityId: 'b', kind: 'colored_box', spaceId: 'root', position: { x: 1, y: 1 }, color: 'red' },
       ],
     );
-    expect(validateLevel(lvlMissingColor).errors.some((e) => e.code === 'GOAL_UNSATISFIABLE_NO_ENTITY')).toBe(true);
+    expect(validateLevel(lvlMissingColor).errors.some((e) => e.code === 'GOAL_UNSATISFIABLE_NO_ENTITY')).toBe(
+      true,
+    );
 
     const lvlBadStack = makeLevel(
       'err-stack',
@@ -138,7 +206,6 @@ describe('validateLevel: 7 GR-09 rules + 3 warnings', () => {
           position: { x: 1, y: 1 },
           instanceId: 'I_1',
           targetSpaceId: 's1',
-          openings: ALL_OPEN,
           color: null,
         },
         {
@@ -148,7 +215,6 @@ describe('validateLevel: 7 GR-09 rules + 3 warnings', () => {
           position: { x: 3, y: 1 },
           instanceId: 'I_2',
           targetSpaceId: 's2',
-          openings: ALL_OPEN,
           color: null,
         },
         {
@@ -160,7 +226,9 @@ describe('validateLevel: 7 GR-09 rules + 3 warnings', () => {
         },
       ],
     );
-    expect(validateLevel(lvlBadStack).errors.some((e) => e.code === 'INVALID_CONTAINMENT_STACK')).toBe(true);
+    expect(validateLevel(lvlBadStack).errors.some((e) => e.code === 'INVALID_CONTAINMENT_STACK')).toBe(
+      true,
+    );
 
     const lvlBadLimit = makeLevel(
       'err-limit',
@@ -177,7 +245,6 @@ describe('validateLevel: 7 GR-09 rules + 3 warnings', () => {
     );
     const entities = [
       { entityId: 'p', kind: 'player' as const, spaceId: 'root', position: { x: 0, y: 1 } },
-      // Two parallel references per level -> 2^17 paths if naive DFS lacked memoization!
       ...Array.from({ length: 17 }, (_, i) => ({
         entityId: `a${i}`,
         kind: 'container_box' as const,
@@ -185,7 +252,6 @@ describe('validateLevel: 7 GR-09 rules + 3 warnings', () => {
         position: { x: 1, y: 0 },
         instanceId: `IA_${i}`,
         targetSpaceId: `d${i + 1}`,
-        openings: ALL_OPEN,
         color: null,
       })),
       ...Array.from({ length: 17 }, (_, i) => ({
@@ -195,7 +261,6 @@ describe('validateLevel: 7 GR-09 rules + 3 warnings', () => {
         position: { x: 1, y: 2 },
         instanceId: `IB_${i}`,
         targetSpaceId: `d${i + 1}`,
-        openings: ALL_OPEN,
         color: null,
       })),
     ];
@@ -217,7 +282,6 @@ describe('validateLevel: 7 GR-09 rules + 3 warnings', () => {
           position: { x: 1, y: 1 },
           instanceId: 'I_1',
           targetSpaceId: 's',
-          openings: ALL_OPEN,
           color: null,
         },
         {
@@ -227,17 +291,18 @@ describe('validateLevel: 7 GR-09 rules + 3 warnings', () => {
           position: { x: 2, y: 1 },
           instanceId: 'I_2',
           targetSpaceId: 's',
-          openings: ALL_OPEN,
           color: null,
         },
       ],
       { limits: { maxReferencesPerSpace: 1 } },
     );
-    expect(validateLevel(level).errors.some((e) => e.code === 'REFERENCES_PER_SPACE_EXCEEDED')).toBe(true);
+    expect(validateLevel(level).errors.some((e) => e.code === 'REFERENCES_PER_SPACE_EXCEEDED')).toBe(
+      true,
+    );
   });
 });
 
-describe('verifyReplay: all 16 ReplayFailureReason codes & normal reset invariant', () => {
+describe('verifyReplay v2.0.0: all 16 ReplayFailureReason codes & normal reset invariant', () => {
   const level = makeLevel(
     'replay-16',
     [makeSpace('root', 5, 3, { goals: [makePlayerGoal('g1', 4, 0)] })],
@@ -267,8 +332,12 @@ describe('verifyReplay: all 16 ReplayFailureReason codes & normal reset invarian
       reason: 'UNSUPPORTED_REPLAY_FORMAT',
     });
 
-    // 2. INCOMPATIBLE_ENGINE_VERSION
-    expect(verifyReplay(level, { ...validReplay, engineRulesVersion: '2.0.0' })).toMatchObject({
+    // 2. INCOMPATIBLE_ENGINE_VERSION (v1.0.0 and v3.0.0 are incompatible with 2.0.0)
+    expect(verifyReplay(level, { ...validReplay, engineRulesVersion: '1.0.0' })).toMatchObject({
+      valid: false,
+      reason: 'INCOMPATIBLE_ENGINE_VERSION',
+    });
+    expect(verifyReplay(level, { ...validReplay, engineRulesVersion: '3.0.0' })).toMatchObject({
       valid: false,
       reason: 'INCOMPATIBLE_ENGINE_VERSION',
     });
@@ -293,7 +362,7 @@ describe('verifyReplay: all 16 ReplayFailureReason codes & normal reset invarian
       }),
     ).toMatchObject({ valid: false, reason: 'INVALID_CHECKPOINT_SCHEDULE' });
 
-    // 6. MODE_CONFIG_MISMATCH (mode tamper & maxUndoCount tamper)
+    // 6. MODE_CONFIG_MISMATCH
     expect(
       verifyReplay(level, validReplay, {
         expectedModeConfig: { mode: 'normal' },
@@ -306,9 +375,11 @@ describe('verifyReplay: all 16 ReplayFailureReason codes & normal reset invarian
     ).toMatchObject({ valid: false, reason: 'MODE_CONFIG_MISMATCH' });
 
     // 7. INVALID_LEVEL
-    const invalidLevel = makeLevel('replay-16', [makeSpace('root', 5, 3)], [
-      { entityId: 'p', kind: 'player', spaceId: 'root', position: { x: 0, y: 0 } },
-    ]);
+    const invalidLevel = makeLevel(
+      'replay-16',
+      [makeSpace('root', 5, 3)],
+      [{ entityId: 'p', kind: 'player', spaceId: 'root', position: { x: 0, y: 0 } }],
+    );
     expect(verifyReplay(invalidLevel, validReplay)).toMatchObject({
       valid: false,
       reason: 'INVALID_LEVEL',
@@ -408,7 +479,7 @@ describe('verifyReplay: all 16 ReplayFailureReason codes & normal reset invarian
     expect(replay.moveCount).toBe(15);
     expect(replay.checkpoints).toHaveLength(1);
     expect(replay.checkpoints[0]!.moveSeq).toBe(25);
-    expect(replay.checkpoints[0]!.moveCount).toBe(10); // 10 moves after reset
+    expect(replay.checkpoints[0]!.moveCount).toBe(10);
 
     const verified = verifyReplay(level, replay, { expectedModeConfig: { mode: 'normal' } });
     expect(verified).toMatchObject({
@@ -430,7 +501,9 @@ describe('verifyReplay: all 16 ReplayFailureReason codes & normal reset invarian
     if (!comp.ok) return;
     const compSolved = step(comp.state, { type: 'move', direction: 'RIGHT' }).nextState;
     expect(compSolved.status).toBe('solved');
-    expect(step(compSolved, { type: 'move', direction: 'RIGHT' }).rejectedReason).toBe('ALREADY_SOLVED');
+    expect(step(compSolved, { type: 'move', direction: 'RIGHT' }).rejectedReason).toBe(
+      'ALREADY_SOLVED',
+    );
     expect(step(compSolved, { type: 'undo' }).rejectedReason).toBe('ALREADY_SOLVED');
     expect(step(compSolved, { type: 'reset' }).rejectedReason).toBe('ALREADY_SOLVED');
 
@@ -438,7 +511,9 @@ describe('verifyReplay: all 16 ReplayFailureReason codes & normal reset invarian
     expect(norm.ok).toBe(true);
     if (!norm.ok) return;
     const normSolved = step(norm.state, { type: 'move', direction: 'RIGHT' }).nextState;
-    expect(step(normSolved, { type: 'move', direction: 'RIGHT' }).rejectedReason).toBe('ALREADY_SOLVED');
+    expect(step(normSolved, { type: 'move', direction: 'RIGHT' }).rejectedReason).toBe(
+      'ALREADY_SOLVED',
+    );
     expect(step(normSolved, { type: 'undo' }).accepted).toBe(true);
     expect(step(normSolved, { type: 'reset' }).accepted).toBe(true);
   });
@@ -456,7 +531,6 @@ describe('verifyReplay: all 16 ReplayFailureReason codes & normal reset invarian
           position: { x: 2, y: 1 },
           instanceId: 'I_R',
           targetSpaceId: 'sR',
-          openings: makeOpenings({ LEFT: true }),
           color: null,
         },
       ],
@@ -470,17 +544,17 @@ describe('verifyReplay: all 16 ReplayFailureReason codes & normal reset invarian
     expect(v0.activeSpaceIndex).toBe(v1.activeSpaceIndex);
     expect(v1.playerDepth).toBe(1);
     const diff = diffMiniBoardView(v0, v1);
-    expect(diff).toEqual(v1); // full snapshot because playerDepth changed
+    expect(diff).toEqual(v1);
   });
 
-  it('passes deterministic seeded fuzzing on recursive/shared spaces with strict immutability and replay parity', () => {
+  it('passes deterministic seeded fuzzing on recursive/shared spaces with swallow/transfer and replay parity', () => {
     const fuzzLevel = deepFreeze(
       makeLevel(
-        'fuzz-recursive',
+        'fuzz-recursive-v2',
         [
           makeSpace('root', 5, 5, {
             walls: [{ x: 4, y: 2 }],
-            goals: [makeBoxGoal('g1', 4, 4)],
+            goals: [makeBoxGoal('g1', 4, 4), makePlayerGoal('gp', 0, 4)],
           }),
           makeSpace('shared', 5, 5),
         ],
@@ -493,7 +567,6 @@ describe('verifyReplay: all 16 ReplayFailureReason codes & normal reset invarian
             position: { x: 3, y: 2 },
             instanceId: 'I_R1',
             targetSpaceId: 'shared',
-            openings: ALL_OPEN,
             color: null,
           },
           {
@@ -503,7 +576,6 @@ describe('verifyReplay: all 16 ReplayFailureReason codes & normal reset invarian
             position: { x: 2, y: 2 },
             instanceId: 'I_R2',
             targetSpaceId: 'root',
-            openings: ALL_OPEN,
             color: null,
           },
           { entityId: 'b1', kind: 'solid_box', spaceId: 'shared', position: { x: 1, y: 2 } },
@@ -524,7 +596,6 @@ describe('verifyReplay: all 16 ReplayFailureReason codes & normal reset invarian
 
     let state = init.state;
     let recorder = createReplayRecorder(state);
-    // Deterministic LCG PRNG strictly inside the test harness (never inside engine).
     let seed = 0x12345678;
     const nextRand = (): number => {
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
