@@ -16,6 +16,7 @@ Suite de pruebas extremo a extremo con **Playwright** para `@parabox/web` (`apps
 | `play.spec.ts` | Renderizado Phaser 3 + responsive en Play View, controles táctiles `PV-01` (4 direcciones, `undo`, `reset`, `ready`), resolución de *Recursive Threshold* (7 movimientos, entrada/salida recursiva y paso a Replay View), reglas `GR-08` (`normal` vs `competitive`) y paradoja `GR-06` (*Ouroboros Paradox*) mediante teclado global. |
 | `editor.spec.ts` | Pintura de muros (`wall`), historial `undo`/`redo`, exportación/importación JSON canónico, validación estructural `GR-09` regla #4 (`EVEN_SIDE_WITH_OPENING`) con bloqueo de Playtest, y flujo Playtest → verificación competitiva (`PUBLISHABLE`, `verified`, `Eligible`). |
 | `replay.spec.ts` | Tablero `readOnly` en Replay View, verificación determinista `VERIFIED`, navegación paso a paso, reproducción automática, `replay-scrubber`, `replay-step-back`, `replay-restart`, checkpoint `@25` (`sample-checkpoint-25`) y detección de manipulación (`STEP_HASH_MISMATCH` y `FINAL_HASH_MISMATCH`). |
+| `hub.spec.ts` | Estado offline seguro de `nav-hub` sin errores/overflow y flujo E2E completo navegador ↔ API Hono real (`InMemoryApiRepository` + JWT firmado): conexión, reto diario, catálogo, leaderboard con empates `#1/#1/#3`, Watch Replay (`BYTEA` gzip -> `ReplayView`), amigos, reto privado `PBOX-SEED01` y resolución/envío autoritativo `POST /solutions`. |
 
 ## Ejecución
 
