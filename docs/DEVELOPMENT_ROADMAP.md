@@ -1,6 +1,6 @@
 # Hoja de Ruta de Desarrollo — Parabox Challenge
 
-> **Estado actual:** Fase 0, Hito M1, Fase 1, Fase 2, Fase 3 y **Fase 4 (`@parabox/api` Hono 5 + Hub Asíncrono/Social en `@parabox/web` + integración dual `InMemory`/PostgreSQL 16 + `55/55` E2E Playwright) completadas y verificadas** (**38 archivos / 214 pruebas Vitest en verde** + **`18/18` integración real sobre Docker PostgreSQL 16** + **`55/55` E2E Playwright** en `chromium`, `firefox`, `webkit`, `mobile-chrome` y `mobile-safari`). Todas las decisiones de **Fase 5 (`MP-01..MP-07`, partida nula en `competitive_moves` e `is_private`)** ya están confirmadas y listas para arrancar cuando el usuario lo autorice.
+> **Estado actual:** Fase 0, Hito M1, Fase 1, Fase 2, Fase 3, Fase 4 y **Fase 4.5 (Evolución Patrick's Parabox `v2.0.0`, reflejo Droste, generador procedural BFS, Mapa de Campaña 5 mundos/15 niveles, Web Audio, celebración y `is_private` en PG16) completadas y verificadas** (**`44` archivos / `252` pruebas Vitest en verde** + **`18/18` integración real sobre Docker PostgreSQL 16** + **`70/70` E2E Playwright** en `chromium`, `firefox`, `webkit`, `mobile-chrome` y `mobile-safari`). Todas las decisiones de **Fase 5 (`MP-01..MP-07`, partida nula en `competitive_moves`)** ya están confirmadas y listas para arrancar cuando el usuario lo autorice.
 
 ```mermaid
 flowchart LR
@@ -9,7 +9,8 @@ flowchart LR
     F1 --> F2["Fase 2: Motor y BD Base"]
     F2 --> F3["Fase 3: Cliente Web y Editor"]
     F3 --> F4["Fase 4: API Asincrona y Social"]
-    F4 --> F5["Fase 5: Multijugador Colyseus"]
+    F4 --> F45["Fase 4.5: Patrick's Parabox v2.0.0"]
+    F45 --> F5["Fase 5: Multijugador Colyseus"]
     F5 --> F6["Fase 6: QA E2E y Pulido"]
 ```
 
@@ -25,5 +26,6 @@ flowchart LR
 | **Fase 2** | Motor determinista `packages/game-engine` + esquema local `supabase/` (migraciones + RLS) | `game-engine-developer`, `qa-engineer`, `database-engineer` | **Completada y verificada** — `packages/game-engine` + 10 *Golden Fixtures* (`137/137` Vitest) y `supabase/` (`11` tablas RLS, `mv_global_leaderboard`, `DB-01..DB-06` verificados en PostgreSQL 16 local) |
 | **Fase 3** | Frontend React + Vite + adaptador Phaser 3, juego local, editor de niveles y reproductor de replays | `game-engine-developer` (`AR-05`), `frontend-developer`, `qa-engineer` | **Completada y verificada** — `@parabox/level-editor` (`22/22`), `@parabox/web` (`15/15`, `vite build`) y Playwright E2E **`45/45`** en Chromium, Firefox, WebKit, Mobile Chrome y Mobile Safari |
 | **Fase 4** | `apps/api`: perfiles, niveles, verificación autoritativa de soluciones, amigos, retos privados/diarios y rankings | `backend-developer`, `frontend-developer`, `qa-engineer` | **Completada y verificada** — `@parabox/api` (`18/18`), `@parabox/web` Hub (`25/25`), `tests/integration/api/` (`18/18` dual Memoria+PG16) y Playwright E2E **`55/55`** |
+| **Fase 4.5** | Evolución **Patrick's Parabox `v2.0.0`**: aperturas perimetrales reales, Eat/Swallow, Transferencia directa Caja→Caja, `immovable`, `Player Goal` obligatorio, reflejo Droste, Web Audio, celebración, Generador Procedural BFS y Mapa de Campaña 5 mundos/15 niveles | `tech-lead`, `game-engine-developer`, `database-engineer`, `backend-developer`, `frontend-developer`, `qa-engineer` | **Completada y verificada (`ADR-0007`)** — **`44` archivos / `252` pruebas Vitest**, **`18/18` PG16 real** (`3` migraciones + `rls_verification.sql` Tests 1–6) y Playwright E2E **`70/70`** en 5 navegadores/dispositivos |
 | **Fase 5** | `apps/multiplayer` (Colyseus): salas en tiempo real, reconexión, persistencia y UI de sala | `multiplayer-engineer`, `frontend-developer`, `qa-engineer` | **Preparada (sin bloqueos abiertos; `MP-01..MP-07` cerrados)** — Pruebas multi-cliente deterministas y E2E de partida simultánea |
 | **Fase 6** | Auditoría integral (`/release-check`), regresión multiplataforma (Win/macOS/Linux) y preparación de release | `qa-engineer`, `tech-lead` | Cero fallos críticos y checklist de release aprobado |
