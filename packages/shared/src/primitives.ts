@@ -16,6 +16,7 @@ export const LevelVisibilitySchema = z.enum(['private', 'friends', 'public']);
 export const EngineModeSchema = z.enum(['normal', 'competitive']);
 export const EngineStatusSchema = z.enum(['playing', 'solved']);
 export const ReplayCompressionCodecSchema = z.enum(['gzip', 'zstd']);
+export const ProceduralDifficultySchema = z.enum(['intro', 'standard', 'advanced', 'paradox']);
 
 export const Sha256HexSchema = z
   .string()
@@ -54,5 +55,6 @@ export type LevelVisibility = z.infer<typeof LevelVisibilitySchema>;
 export type EngineMode = z.infer<typeof EngineModeSchema>;
 export type EngineStatus = z.infer<typeof EngineStatusSchema>;
 export type ReplayCompressionCodec = z.infer<typeof ReplayCompressionCodecSchema>;
+export type ProceduralDifficulty = z.infer<typeof ProceduralDifficultySchema>;
 export type GridPos = z.infer<typeof GridPosSchema>;
 export type Openings = z.infer<typeof OpeningsSchema>;

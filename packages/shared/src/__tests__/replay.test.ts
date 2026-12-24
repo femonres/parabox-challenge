@@ -53,8 +53,8 @@ describe('@parabox/shared — replay & verification schemas', () => {
       replayFormatVersion: 1,
       levelId: 'lvl-1',
       levelVersionId: '550e8400-e29b-41d4-a716-446655440000',
-      levelSchemaVersion: 1,
-      engineRulesVersion: '1.0.0',
+      levelSchemaVersion: 2,
+      engineRulesVersion: '2.0.0',
       modeConfig: { mode: 'competitive', maxUndoCount: 10 },
       initialStateHash: HASH_A,
       inputs: [{ type: 'move', direction: 'RIGHT' }],
@@ -107,7 +107,7 @@ describe('@parabox/shared — replay & verification schemas', () => {
         uncompressedBytes: 120_000,
         compressedBytes: 18_500,
         replayFormatVersion: 1,
-        engineRulesVersion: '1.0.0',
+        engineRulesVersion: '2.0.0',
         finalStateHash: HASH_B,
       }).success,
     ).toBe(true);
@@ -118,7 +118,7 @@ describe('@parabox/shared — replay & verification schemas', () => {
         uncompressedBytes: REPLAY_STORAGE_LIMITS.maxUncompressedBytes + 1,
         compressedBytes: 10_000,
         replayFormatVersion: 1,
-        engineRulesVersion: '1.0.0',
+        engineRulesVersion: '2.0.0',
         finalStateHash: HASH_B,
       }).success,
     ).toBe(false);
@@ -129,7 +129,7 @@ describe('@parabox/shared — replay & verification schemas', () => {
         uncompressedBytes: 600_000,
         compressedBytes: REPLAY_STORAGE_LIMITS.maxCompressedBytes + 1,
         replayFormatVersion: 1,
-        engineRulesVersion: '1.0.0',
+        engineRulesVersion: '2.0.0',
         finalStateHash: HASH_B,
       }).success,
     ).toBe(false);

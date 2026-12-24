@@ -8,7 +8,6 @@ import {
   InstanceIdSchema,
   LevelCategorySchema,
   NonEmptyIdSchema,
-  OpeningsSchema,
   SolvabilityStatusSchema,
   SpaceIdSchema,
   TileIdSchema,
@@ -67,13 +66,14 @@ export const SpaceDefinitionSchema = z.strictObject({
   walls: z.array(GridPosSchema),
   goals: z.array(GoalDefinitionSchema),
   specialTiles: z.array(SpecialTileDefinitionSchema),
+  themeColor: ColorIdSchema.nullable().optional(),
 });
 
 export const BoxContainerPropsSchema = z.strictObject({
   instanceId: InstanceIdSchema,
   targetSpaceId: SpaceIdSchema,
-  openings: OpeningsSchema,
   color: ColorIdSchema.nullable(),
+  immovable: z.boolean().optional(),
 });
 
 const InitialContainmentStackSchema = z.array(InstanceIdSchema).optional();
@@ -110,8 +110,8 @@ export const ContainerBoxEntityDefinitionSchema = z.strictObject({
   position: GridPosSchema,
   instanceId: InstanceIdSchema,
   targetSpaceId: SpaceIdSchema,
-  openings: OpeningsSchema,
   color: ColorIdSchema.nullable(),
+  immovable: z.boolean().optional(),
   initialContainmentStack: InitialContainmentStackSchema,
 });
 
@@ -122,8 +122,8 @@ export const RecursiveBoxEntityDefinitionSchema = z.strictObject({
   position: GridPosSchema,
   instanceId: InstanceIdSchema,
   targetSpaceId: SpaceIdSchema,
-  openings: OpeningsSchema,
   color: ColorIdSchema.nullable(),
+  immovable: z.boolean().optional(),
   initialContainmentStack: InitialContainmentStackSchema,
 });
 

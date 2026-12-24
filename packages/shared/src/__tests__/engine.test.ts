@@ -18,12 +18,13 @@ describe('@parabox/shared — engine actions, events & mini-board schemas', () =
     expect(EngineActionSchema.safeParse({ type: 'move', direction: 'up' }).success).toBe(false);
   });
 
-  it('enumerates all 12 RejectionReason codes', () => {
+  it('enumerates all 13 RejectionReason codes including BLOCKED_BY_IMMOVABLE', () => {
     const reasons = [
       'ALREADY_SOLVED',
       'BLOCKED_BY_WALL',
       'BLOCKED_BY_BOUNDARY',
       'BLOCKED_BY_ENTITY',
+      'BLOCKED_BY_IMMOVABLE',
       'OPENING_MISSING',
       'OPENING_NOT_CENTERED_OR_EVEN_SIDE',
       'AMBIGUOUS_EXIT_STACK',
@@ -34,7 +35,7 @@ describe('@parabox/shared — engine actions, events & mini-board schemas', () =
       'UNDO_LIMIT_REACHED',
     ] as const;
 
-    expect(RejectionReasonSchema.options).toHaveLength(12);
+    expect(RejectionReasonSchema.options).toHaveLength(13);
     for (const reason of reasons) {
       expect(RejectionReasonSchema.safeParse(reason).success).toBe(true);
     }
@@ -69,7 +70,7 @@ describe('@parabox/shared — engine actions, events & mini-board schemas', () =
         entrySide: 'LEFT',
         direction: 'RIGHT',
         newContainmentDepth: 1,
-        cause: 'direct',
+        cause: 'swallowed',
       },
       {
         type: 'exited_box',

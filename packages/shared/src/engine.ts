@@ -31,6 +31,7 @@ export const RejectionReasonSchema = z.enum([
   'BLOCKED_BY_WALL',
   'BLOCKED_BY_BOUNDARY',
   'BLOCKED_BY_ENTITY',
+  'BLOCKED_BY_IMMOVABLE',
   'OPENING_MISSING',
   'OPENING_NOT_CENTERED_OR_EVEN_SIDE',
   'AMBIGUOUS_EXIT_STACK',
@@ -41,7 +42,7 @@ export const RejectionReasonSchema = z.enum([
   'UNDO_LIMIT_REACHED',
 ]);
 
-export const MoveCauseSchema = z.enum(['direct', 'pushed']);
+export const MoveCauseSchema = z.enum(['direct', 'pushed', 'swallowed']);
 
 export const GoalProgressSchema = z.strictObject({
   totalRequired: z.number().int().nonnegative(),

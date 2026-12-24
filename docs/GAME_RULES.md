@@ -21,11 +21,11 @@
 | :--- | :--- | :--- | :--- |
 | `GR-01` | Entidades | 10 tipos de entidades/casillas; `Player` tratado como entidad espacial uniforme; cajas contenedoras anidadas con metas interiores; muros y metas pertenecen a un espacio. | **Confirmado** |
 | `GR-02` | Movimiento | Cuadrícula discreta 4 direcciones (`UP`, `DOWN`, `LEFT`, `RIGHT`); empuje de cadenas de cajas; sin *pulling*; resolución estrictamente atómica. | **Confirmado** |
-| `GR-03` | Entrada recursiva | 1 a 4 aperturas por caja, siempre en el centro de cada lado; entrada condicionada a apertura libre y capacidad; lógica primero y zoom visual en Phaser. | **Confirmado** |
-| `GR-04` | Salida recursiva | Proceso inverso a la entrada hacia la casilla inmediatamente exterior al lado de salida conservando dirección; prohibido salir por apertura bloqueada. | **Confirmado** |
+| `GR-03` | Entrada recursiva | Aperturas definidas directamente por celdas no-muro del perímetro del espacio interior (`v2.0.0`, Opción A); la entrada desde afuera exige lado de longitud impar y celda central libre (no-muro); prioridad Push -> Enter -> Eat/Swallow; lógica primero y zoom visual en Phaser. | **Confirmado (`v2.0.0`)** |
+| `GR-04` | Salida recursiva | Salida posible desde cualquier celda no-muro del borde (incluidos múltiples huecos laterales o lados pares) conservando dirección; simetría de empuje en salida, transferencia directa Caja→Caja (`exit A -> enter B`) y Exit-Swallow; prohibido salir hacia muro bloqueado. | **Confirmado (`v2.0.0`)** |
 | `GR-05` | Referencias y clones | Espacios compartidos mediante referencias múltiples (`spaceId` único por espacio, `instanceId` único por instancia física); cambios visibles en todas las referencias. | **Confirmado** |
 | `GR-06` | Paradojas / Infinitos | Auto-contención, ciclos circulares y espacios compartidos permitidos; ciclos infinitos de resolución detectados por IDs de estado y cancelados atómicamente. | **Confirmado** |
-| `GR-07` | Condición de victoria | Objetivos configurables por nivel (cajas, color, jugador, múltiples, anidados, combinados); victoria al cumplirse simultáneamente todos los obligatorios; soporte a opcionales. | **Confirmado** |
+| `GR-07` | Condición de victoria | Objetivos configurables por nivel (cajas, color, jugador, múltiples, anidados, combinados); todo nivel jugable (`v2.0.0`) exige exactamente 1 `Player Goal` obligatorio junto con las metas de caja definidas; victoria al cumplirse simultáneamente todos los obligatorios; soporte a opcionales. | **Confirmado (`v2.0.0`)** |
 | `GR-08` | Conteo de movimientos | Diferencia Modo Normal (`undo` ilimitado, `reset` permitido) y Modo Competitivo (máx. 10 `undo`, `reset` mantiene costo acumulado); `undo` nunca descuenta; inválidos no cuentan; validación en servidor. | **Confirmado** |
 | `GR-09` | Editor de niveles | Límites iniciales configurables (`32×32`, 64 espacios, profundidad 16, 256 entidades/espacio, refs sin límite fijo); 7 validaciones de publicación; resolubilidad en 3 niveles (oficial, comunitario, competitivo). | **Confirmado** |
 | `GR-10` | Desempate asíncrono | 1.º menor número de movimientos, 2.º menor tiempo de resolución (timestamps del servidor de inicio a fin de tentativa), 3.º empate compartido (no usar fecha de envío). | **Confirmado** |
@@ -91,16 +91,18 @@ Una entidad puede entrar en una caja contenedora cuando se cumplen todas las con
 4. El espacio interior tiene capacidad para recibir la entidad.
 5. No existe una condición de bloqueo que impida completar el desplazamiento.
 
-**Regla de aperturas y alineación central:**
+**Regla de aperturas y alineación central (`v2.0.0` — Opción A, fiel a Patrick's Parabox):**
 
-- Se permiten aperturas en cualquiera de los cuatro lados de una caja (una apertura, dos opuestas, dos adyacentes, tres o cuatro aperturas).
-- **Solo se permiten aperturas en lados de longitud impar** (p. ej., una apertura en el lado superior/inferior exige ancho impar; una apertura en el lado izquierdo/derecho exige alto impar).
-- Cada apertura debe estar ubicada exclusivamente en el **centro exacto** de su respectivo lado (`índice = (longitud - 1) / 2`, p. ej. índice `2` en un lado de `5` celdas); no se permite ingresar por posiciones laterales.
+- Las aperturas de un espacio contenedor son directamente las **celdas no-muro de su perímetro** (se elimina el mapa booleano `openings` en `levelSchemaVersion: 2`, migrable desde `v1` mediante *upcaster*).
+- Un mismo lado de un espacio (p. ej., `5×5` o lados de longitud par) puede tener **una o múltiples celdas de borde sin muro**.
+- **Regla asimétrica de entrada:** para empujar una entidad desde el exterior hacia el interior de una caja por un lado `entrySide = opposite(dir)`, dicho lado debe tener **longitud impar** y su **celda central exacta** (`índice = (longitud - 1) / 2`, p. ej. `(2, 0)` en la cara superior de un `5×5`) debe estar **libre de muro**. Si el lado es par o la celda central es un muro (aunque existan huecos laterales como `(1, 0)` y `(3, 0)`), **no se puede entrar** desde afuera, pero sí se puede salir desde adentro por dichos huecos (`GR-04`).
 
-**Prioridad empuje vs. entrada y ocupación en apertura:**
+**Prioridad empuje vs. entrada vs. Eat/Swallow y ocupación en apertura:**
 
-- Al empujar hacia una caja contenedora con apertura válida, **primero se intenta desplazar la caja contenedora**; la entrada recursiva se intenta **únicamente si el movimiento de la caja está bloqueado**.
-- La entrada es válida si la celda central de entrada en el interior está **vacía** o si contiene una caja empujable que puede desplazarse atómicamente en la misma dirección para liberar la casilla.
+- Al empujar hacia una caja contenedora, el orden estricto de resolución es:
+  1. **Push:** intentar desplazar primero la caja ocupante (salvo que tenga `immovable: true`).
+  2. **Enter:** si el movimiento está bloqueado y la caja ocupante tiene entrada central impar abierta en `opposite(dir)`, intentar entrar en ella (la entrada procede si la celda central interior está vacía o si su ocupante puede empujarse atómicamente en `dir`).
+  3. **Eat / Swallow:** si la entidad que se mueve es un contenedor móvil (`!immovable`) cuya cara frontal `dir` tiene entrada central impar abierta y la entidad bloqueante no es `immovable`, el contenedor **traga** a la entidad bloqueante por su cara `dir` (empujando el interior en `opposite(dir)` si aplica) y avanza atómicamente a la celda liberada.
 
 **Comportamiento visual (capa de presentación en `apps/web` / Phaser 3):**
 
@@ -122,12 +124,15 @@ La salida es el proceso inverso a la entrada. Cuando el jugador o una caja se de
 4. Se calcula su posición de destino.
 5. Se realiza la transición visual de expansión.
 
-**Regla de posición, simetría de empuje y resolución de espacios compartidos:**
+**Regla de posición, múltiples aperturas, simetría de empuje, transferencia directa y espacios compartidos (`v2.0.0`):**
 
-- La entidad aparece en la casilla inmediatamente exterior al lado por el que salió (p. ej., salir por la apertura derecha sitúa a la entidad en la casilla inmediatamente a la derecha de la caja contenedora en el espacio padre).
+- Cualquier entidad situada en **cualquier celda no-muro del borde `dir`** (incluyendo múltiples huecos laterales en bloques `>= 5×5` y bordes de longitud par) puede salir al espacio padre en dirección `dir` apareciendo en la casilla inmediatamente exterior al contenedor (`GR-04`).
 - La dirección de salida debe conservarse.
-- No se permite que una entidad salga por una apertura bloqueada.
-- **Simetría de empuje en salida (confirmado):** la salida procede si la casilla exterior de destino está **vacía** o si contiene una caja empujable que puede desplazarse atómicamente en la misma dirección para liberar la casilla (simétrico con la regla de entrada de `GR-03`).
+- No se permite que una entidad salga hacia un muro exterior bloqueado o contenedor inamovible sin entrada.
+- **Simetría de empuje en salida + Transferencia directa Caja→Caja + Exit-Swallow (confirmado `v2.0.0`):**
+  1. Si la casilla exterior `outPos` contiene una entidad empujable `B`, primero se intenta desplazar `B` atómicamente en dirección `dir`.
+  2. Si `B` está bloqueada y es un contenedor con entrada central impar abierta en `opposite(dir)`, la entidad saliente **transfiere directamente** desde el contenedor actual hacia el interior de `B` (`exit A -> enter B`, emitiendo `exited_box` y `entered_box` en orden causal).
+  3. Si la entidad saliente es un contenedor móvil y `B` no es `immovable` y no pudo ni empujarse ni recibirla, el contenedor saliente intenta **Exit-Swallow** de `B` por su cara `dir` antes de ocupar `outPos`.
 - Cuando una entidad sale de un espacio compartido con múltiples instancias físicas (`GR-05`), la instancia padre de salida se resuelve estrictamente según el **orden del stack de contención** (pila LIFO de instancias atravesadas). Para entidades que comienzan el nivel dentro de un espacio compartido (`>= 2` referencias), el modelo incluye `initialContainmentStack?` opcional (emitiendo advertencia en validación si se omite y rechazando atómicamente con `AMBIGUOUS_EXIT_STACK` en runtime si intenta salir sin stack inequívoco).
 
 ---
@@ -182,8 +187,9 @@ Sistema de objetivos configurables por nivel:
 
 **Reglas generales:**
 
-- Un nivel se considera completado cuando **todas las condiciones obligatorias de victoria se cumplen simultáneamente**.
-- El modelo debe soportar **objetivos opcionales** para futuras modalidades o retos secundarios.
+- **Meta obligatoria del jugador (`v2.0.0`):** todo nivel jugable debe incluir **exactamente 1 `Player Goal` obligatorio (`required: true`)**, además de las metas obligatorias de caja (`Box Goal`, `Colored Goal`) definidas por el nivel.
+- Un nivel se considera completado cuando **todas las condiciones obligatorias de victoria (cajas + posición final del jugador) se cumplen simultáneamente**.
+- El modelo soporta **objetivos opcionales** (`required: false`) para futuras modalidades o retos secundarios.
 
 ---
 
@@ -229,8 +235,8 @@ Los límites deben ser **configurables** (no restricciones rígidas fijas dentro
 1. Debe existir exactamente un jugador inicial.
 2. Todas las referencias a espacios (`spaceId`) deben ser válidas.
 3. No deben existir identificadores duplicados (`spaceId`, `instanceId`, `entityId`).
-4. Las aperturas deben ser válidas geométricamente (solo en lados de longitud impar y ubicadas en el centro exacto de su lado).
-5. Los objetivos deben estar correctamente configurados.
+4. Las aperturas perimetrales deben ser válidas: todo contenedor debe apuntar a un espacio con al menos una celda de borde no-muro (`v2.0.0`, Opción A; la entrada externa exige lado impar con celda central abierta, mientras la salida permite cualquier celda no-muro del borde).
+5. Los objetivos deben estar correctamente configurados, incluyendo **exactamente 1 `Player Goal` obligatorio (`required: true`)**.
 6. Debe existir una estructura de contención válida.
 7. Debe verificarse que el nivel puede cargarse y ejecutarse sin errores.
 
@@ -313,6 +319,10 @@ Los 5 detalles de frontera identificados tras confirmar `GR-01..GR-12` han sido 
 
 6. **Simetría de empuje en salida recursiva (`GR-04`):** **Confirmado** — se permite empuje atómico en la salida cuando la celda exterior de destino está vacía o contiene una caja empujable que puede desplazarse atómicamente en la misma dirección (simétrico a `GR-03`).
 7. **Stack inicial en espacios compartidos (`GR-04`, `GR-05`):** **Confirmado (opción recomendada)** — `EntityDefinition` soporta `initialContainmentStack?` opcional; el validador emite advertencia (`SHARED_SPACE_SPAWN_WITHOUT_STACK`) si una entidad nace en un espacio con `>= 2` referencias sin stack declarado, y en runtime cualquier intento de salida sin stack válido se rechaza atómicamente con `AMBIGUOUS_EXIT_STACK`.
+8. **Aperturas perimetrales reales — Opción A (`GR-03`, `GR-04`, Fase 4.5 `v2.0.0`):** **Confirmado** — en `levelSchemaVersion: 2` las aperturas se derivan de celdas no-muro del perímetro del espacio; un borde puede tener múltiples aperturas o longitud par (permitiendo salida desde cualquier hueco), pero la entrada externa sigue exigiendo lado de longitud impar y celda central no-muro (ver [ADR-0007](./ADR/0007-phase4-5-patricks-parabox-v2.md)).
+9. **Eat/Swallow, Transferencia directa Caja→Caja e `immovable` (Fase 4.5 `v2.0.0`):** **Confirmado** — prioridad `Push -> Enter -> Swallow`, transferencia directa `exit A -> enter B` (y Exit-Swallow), atributo opcional `immovable?: boolean` en contenedores (`BLOCKED_BY_IMMOVABLE`); *Infinity/Epsilon* y *Swap* diferidos a Post-MVP.
+10. **Meta obligatoria del jugador (`GR-07`, `GR-09` Regla #5, Fase 4.5 `v2.0.0`):** **Confirmado** — todo nivel válido exige exactamente 1 `Player Goal` obligatorio (`MISSING_REQUIRED_PLAYER_GOAL` / `MULTIPLE_REQUIRED_PLAYER_GOALS`).
+11. **Pulido audiovisual, celebración y campaña procedural (Fase 4.5):** **Confirmado** — reflejo Droste real en cajas recursivas, contexto exterior atenuado + *Peek Out*, `SpaceDefinition.themeColor?` excluido del `stateHash` (`GR-12`), celebración con auto-avance en campaña/local, sintetizador Web Audio con `Mute`, generador procedural determinista + solver BFS y mapa de campaña solitario.
 
 ---
 

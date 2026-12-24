@@ -1,15 +1,29 @@
 import { describe, expect, it } from 'vitest';
 import {
+  CURRENT_LEVEL_SCHEMA_VERSION,
   DEFAULT_ENGINE_LIMITS,
+  ENGINE_RULES_VERSION,
   EngineLimitsSchema,
   EngineModeConfigSchema,
   EntityDefinitionSchema,
   GoalDefinitionSchema,
   LevelDefinitionSchema,
   LevelValidationResultSchema,
+  ProceduralDifficultySchema,
 } from '../index.js';
 
 describe('@parabox/shared — level schemas', () => {
+  it('exposes Phase 4.5 v2.0.0 schema and engine constants', () => {
+    expect(CURRENT_LEVEL_SCHEMA_VERSION).toBe(2);
+    expect(ENGINE_RULES_VERSION).toBe('2.0.0');
+    expect(ProceduralDifficultySchema.options).toEqual([
+      'intro',
+      'standard',
+      'advanced',
+      'paradox',
+    ]);
+  });
+
   it('validates DEFAULT_ENGINE_LIMITS against EngineLimitsSchema', () => {
     const parsed = EngineLimitsSchema.parse(DEFAULT_ENGINE_LIMITS);
     expect(parsed.maxGridWidth).toBe(32);
@@ -81,8 +95,8 @@ describe('@parabox/shared — level schemas', () => {
         position: { x: 2, y: 1 },
         instanceId: 'inst_1',
         targetSpaceId: 's_shared',
-        openings: { UP: false, DOWN: false, LEFT: true, RIGHT: true },
         color: 'blue',
+        immovable: true,
       },
       {
         entityId: 'r1',
@@ -91,7 +105,6 @@ describe('@parabox/shared — level schemas', () => {
         position: { x: 2, y: 2 },
         instanceId: 'inst_rec',
         targetSpaceId: 's_shared',
-        openings: { UP: true, DOWN: false, LEFT: false, RIGHT: false },
         color: null,
       },
     ] as const;
@@ -99,12 +112,26 @@ describe('@parabox/shared — level schemas', () => {
     for (const entity of validEntities) {
       expect(EntityDefinitionSchema.safeParse(entity).success).toBe(true);
     }
+
+    // Legacy v1 `openings` field is rejected by strict v2 schema (must pass through v1->v2 upcaster).
+    expect(
+      EntityDefinitionSchema.safeParse({
+        entityId: 'c_legacy',
+        kind: 'container_box',
+        spaceId: 'root',
+        position: { x: 2, y: 1 },
+        instanceId: 'inst_legacy',
+        targetSpaceId: 's_shared',
+        openings: { UP: false, DOWN: false, LEFT: true, RIGHT: true },
+        color: null,
+      }).success,
+    ).toBe(false);
   });
 
-  it('rejects unknown fields in strict LevelDefinitionSchema', () => {
+  it('rejects unknown fields in strict LevelDefinitionSchema and accepts optional SpaceDefinition.themeColor', () => {
     const validLevel = {
       levelId: 'lvl-001',
-      levelSchemaVersion: 1,
+      levelSchemaVersion: 2,
       title: 'Intro Recursive Box',
       category: 'official',
       solvabilityStatus: 'verified',
@@ -115,6 +142,7 @@ describe('@parabox/shared — level schemas', () => {
           spaceId: 'root',
           width: 5,
           height: 5,
+          themeColor: 'amber',
           walls: [{ x: 0, y: 0 }],
           goals: [
             {

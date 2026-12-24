@@ -1,8 +1,8 @@
 # Diseño del Motor de Juego — `packages/game-engine`
 
-> **Estado del documento (`M1-B`):** Especificación técnica formal completa derivada de las reglas confirmadas `GR-01..GR-12` y los 5 detalles de frontera cerrados en [GAME_RULES.md](./GAME_RULES.md), alineada con [ADR-0002](./ADR/0002-game-rules-and-competitive-contracts.md), [API_CONTRACTS.md](./API_CONTRACTS.md), [MULTIPLAYER_DESIGN.md](./MULTIPLAYER_DESIGN.md) y [DATABASE_DESIGN.md](./DATABASE_DESIGN.md).
+> **Estado del documento (`v2.0.0` — Fase 4.5):** Especificación técnica formal vigente derivada de [GAME_RULES.md](./GAME_RULES.md) y [ADR-0007](./ADR/0007-phase4-5-patricks-parabox-v2.md) (actualizada sobre la base original `M1-B` de `v1.0.0` con aperturas perimetrales reales Opción A, Eat/Swallow, transferencia directa Caja→Caja, contenedores `immovable`, `Player Goal` obligatorio y `SpaceDefinition.themeColor?` puramente visual).
 >
-> **Restricción del Hito M1:** Todos los bloques TypeScript de este documento son **especificaciones conceptuales** de tipos y algoritmos. No constituyen código ejecutable ni implican la creación de `packages/game-engine/**` hasta la Fase 2.
+> **Nota histórica:** Las secciones 4–10 describen la base estructural original (`v1.0.0`); las enmiendas autoritativas de `v2.0.0` (`levelSchemaVersion: 2`, `engineRulesVersion: "2.0.0"`) se resumen de forma exacta y sin ambigüedad en la **Sección 14 (Enmienda `v2.0.0` — Fase 4.5)** al final de este documento.
 
 ---
 
@@ -1087,5 +1087,46 @@ La siguiente tabla sirve como fuente trazable directa para que `qa-engineer` der
 | **`GE-02`** | **Política resuelta (`GR-08`); compactación propuesta en `M1-B`** | Pila enlazada persistente `O(1)` de `UndoDelta` (solo entidades afectadas), *zero-copy* de `CompiledStaticLevel`, ventana acotada a `remainingUndos` en modo competitivo y checkpoints completos únicamente cada 25 movimientos en replays (§6.2). |
 | **`GE-03`** | **Propuesto en `M1-B`** *(aprobación final pendiente)* | Unión discriminada `EngineEvent[]` con `eventIndex` y `stepDepth` (`entity_moved`, `entered_box`, `exited_box`, `goal_state_changed`, `level_solved`, `undo_applied`, `reset_applied`, `action_rejected`) + proyecciones compactas `MiniBoardView` / `MiniBoardPatch` para `MP-02` (§8). |
 | **`GE-04`** | **Propuesto en `M1-B`** *(aprobación final pendiente)* | `maxResolutionStepsPerMove = 1024` configurable en `EngineLimits`, complementando detección de ciclos (`activePushKeys`, `activeEntryKeys`, `visitedSubStates`) y `maxContainmentDepth = 16` (§9.1). |
-| **`GE-05`** | **Resuelto** *(coordinado con `API-05`)* | Versionado tripartito definido en [API_CONTRACTS.md](./API_CONTRACTS.md): `levelSchemaVersion` entero incremental + *upcasters* sobre `level_versions` inmutables, `engineRulesVersion` SemVer (`MAJOR.MINOR.PATCH`, inicial `"1.0.0"`) y `replayFormatVersion` entero incremental (inicial `1`). |
+| **`GE-05`** | **Resuelto** *(coordinado con `API-05` y `ADR-0007`)* | Versionado tripartito definido en [API_CONTRACTS.md](./API_CONTRACTS.md): `levelSchemaVersion` entero incremental (actual **`2`**, con *upcaster* `v1 -> v2` en `@parabox/level-editor`), `engineRulesVersion` SemVer (actual **`"2.0.0"`**) y `replayFormatVersion` entero incremental (`1`). |
 | **`GE-06`** | **Fuera de MVP** | Soporte opcional de *hints* o detección automática de *deadlock* — diferido fuera de MVP salvo confirmación futura. |
+
+---
+
+## 14. Enmienda Autoritativa `v2.0.0` (Fase 4.5 — Patrick's Parabox)
+
+Conforme a [ADR-0007](./ADR/0007-phase4-5-patricks-parabox-v2.md), el motor **`engineRulesVersion = "2.0.0"`** (`CURRENT_LEVEL_SCHEMA_VERSION = 2`) introduce los siguientes cambios normativos sobre la especificación base `v1.0.0`:
+
+1. **Modelo de datos (`@parabox/shared`):**
+   - `ContainerBoxEntityDefinition` y `RecursiveBoxEntityDefinition` eliminan `openings` y añaden `immovable?: boolean` (defecto `false`).
+   - `SpaceDefinition` añade `themeColor?: ColorId | null` (**puramente visual**, estrictamente excluido de `computeStaticDigest` y `computeStateHash` por `GR-12`).
+   - `MoveCause = "direct" | "pushed" | "swallowed"`.
+   - `RejectionReason` añade `"BLOCKED_BY_IMMOVABLE"` (13 códigos totales).
+   - Hash canónico actualizado con etiquetas de dominio `PARABOX_STATIC_V2`, `PARABOX_STATE_V2` y `PARABOX_BOARD_V2` (reemplazando `openings` por `e.immovable` en la serialización de entidades).
+2. **Aperturas perimetrales reales (Opción A):**
+   - **Entrada (`canEnterSpaceFromSide(space, entrySide)`):** válida solo si la dimensión perpendicular a `entrySide` es **impar** (`OPENING_NOT_CENTERED_OR_EVEN_SIDE` si es par) y la celda central exacta `(len - 1) / 2` en el borde `entrySide` **no es un muro** (`OPENING_MISSING` si es muro).
+   - **Salida (`canExitFromBorderCell(space, pos, dir)`):** válida desde **cualquier celda no-muro** situada en el borde `dir` (`y === 0` para `UP`, `y === h - 1` para `DOWN`, `x === 0` para `LEFT`, `x === w - 1` para `RIGHT`), incluso en lados pares o con múltiples aperturas laterales en bloques `>= 5×5`.
+3. **Prioridad de resolución en Rama A (`resolvePush`):**
+   - Si `entity.immovable === true`: rechazar inmediatamente con `BLOCKED_BY_IMMOVABLE` (nunca se mueve ni puede ser tragada).
+   - Ante celda ocupada por `occupant` en `dest`:
+     1. **Push:** intentar `resolvePush(occupant, dir, stepDepth + 1, "pushed", ctx)`.
+     2. **Enter:** si Push falla (con error recuperable) y `occupant` es contenedor, intentar introducir `entity` en `occupant` por `entrySide = opposite(dir)` si `canEnterSpaceFromSide(occupant.targetSpace, entrySide)`.
+     3. **Eat / Swallow:** si Enter falla (con error recuperable), `entity` es contenedor móvil (`!entity.immovable`), `occupant` no es `immovable` y `canEnterSpaceFromSide(entity.targetSpace, dir)`:
+        - Validar `entity.containmentStack.length + 1 <= maxContainmentDepth` y `activeEntryKeys` para `(occupant.entityId, entity.instanceId, dir)`.
+        - Calcular celda central interior `swallowPos = getCentralOpeningCell(entity.targetSpace, dir)`. Si está ocupada, empujar su ocupante en dirección **`opposite(dir)`** con `cause: "swallowed"`.
+        - Trasladar `occupant` a `(entity.targetSpaceId, swallowPos)` con `containmentStack = [...entity.containmentStack, entity.instanceId]`, emitir `entered_box` (`entrySide: dir`, `direction: opposite(dir)`, `cause: "swallowed"`), y mover `entity` a `dest` emitiendo `entity_moved`.
+4. **Transferencia directa Caja→Caja y Exit-Swallow en Rama B (`resolveExitChain`):**
+   - Al salir `entity` de `parentContainer` hacia `(parentSpace, outPos)` ocupada por `outerOccupant`:
+     1. **Push exterior (`§11a`):** intentar `resolvePush(outerOccupant, dir, stepDepth + 1, "pushed", ctx)`.
+     2. **Direct Box→Box Transfer:** si Push falla (recuperable) y `outerOccupant` es contenedor con `canEnterSpaceFromSide(outerOccupant.targetSpace, opposite(dir))`, ejecutar transferencia atómica: `entity` hace `pop` de los contenedores salidos, `push` de `outerOccupant.instanceId` y aterriza en el centro de `opposite(dir)` dentro de `outerOccupant.targetSpace` (empujando ocupantes interiores en `dir` si procede), emitiendo `exited_box` por cada contenedor abandonado seguido de `entered_box` hacia `outerOccupant`.
+     3. **Exit-Swallow:** si ni Push ni Transfer tuvieron éxito, `entity` es contenedor móvil, `outerOccupant` no es `immovable` y `canEnterSpaceFromSide(entity.targetSpace, dir)`, `entity` traga a `outerOccupant` (asignando `outerOccupant.containmentStack = [...postExitStackOfEntity, entity.instanceId]`) y luego completa su salida a `(parentSpace, outPos)`.
+5. **Validación estructural `GR-09` (`v2.0.0`):**
+   - **Regla #4:** rechaza contenedores cuyo `targetSpace` tiene 0 celdas de borde no-muro (`NO_OPEN_BORDER_CELLS`); emite advertencia no bloqueante (`CONTAINER_EXIT_ONLY_NO_CENTRAL_ENTRY`) si existen salidas de borde pero ninguna entrada central impar.
+   - **Regla #5:** exige exactamente 1 `Player Goal` obligatorio (`MISSING_REQUIRED_PLAYER_GOAL` si `0`, `MULTIPLE_REQUIRED_PLAYER_GOALS` si `> 1`).
+6. **Nuevos casos límite (`EC-37..EC-43`):**
+   - `EC-37`: Bloque `5×5` con aperturas en `(1,0)` y `(3,0)` y muro en `(2,0)` -> entrada externa desde arriba rechazada (`OPENING_MISSING`), salida interna por `(1,0)` y `(3,0)` aceptada.
+   - `EC-38`: Bloque de lado par `4×4` con hueco en `(1,0)` -> entrada rechazada (`OPENING_NOT_CENTERED_OR_EVEN_SIDE`), salida interna aceptada.
+   - `EC-39`: Eat / Swallow de `Solid Box` bloqueada contra muro por contenedor abierto en `dir` -> `entered_box` (`cause: "swallowed"`, `entrySide: dir`, `direction: opposite(dir)`) + avance atómico del contenedor.
+   - `EC-40`: Prioridad `Push -> Enter -> Swallow` entre dos contenedores adyacentes.
+   - `EC-41`: Transferencia directa Caja→Caja (`exit A -> enter B` cuando `B` está bloqueado contra muro) -> `exited_box(A)` + `entered_box(B)`.
+   - `EC-42`: Contenedor `immovable: true` -> no puede ser empujado ni tragado (`BLOCKED_BY_IMMOVABLE`), pero admite entrada/salida normal.
+   - `EC-43`: Validación Regla #5 exige exactamente 1 `Player Goal` obligatorio y `SpaceDefinition.themeColor` no altera `stateHash` (`GR-12`).
