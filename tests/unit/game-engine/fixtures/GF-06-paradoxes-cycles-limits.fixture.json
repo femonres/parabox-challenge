@@ -8,7 +8,7 @@
   ],
   "level": {
     "levelId": "lvl-gf-06",
-    "levelSchemaVersion": 2,
+    "levelSchemaVersion": 3,
     "title": "GF-06 Paradoxes & Mutual Cycles",
     "category": "official",
     "solvabilityStatus": "verified",
@@ -260,7 +260,7 @@
     "mode": "normal"
   },
   "expectedWarnings": [],
-  "initialStateHash": "f0c69620512d7196c848423b349a4ae0b0fa3b8eabc24bbaa855b4087882c27c",
+  "initialStateHash": "c6bf54683c93f97dd298e1a762392a0915a7c85d220b84c37acfe3e77c9e5e95",
   "inputs": [
     {
       "type": "move",
@@ -393,22 +393,22 @@
     }
   ],
   "stepHashes": [
-    "a244505ce8000be70dbee8886992072727aece5a8afa129f4a82a26bab35291a",
-    "801379aedfa9006aed685c85375a2a15f85220db4e1a052a4a796d047f059e28",
-    "8ff32f925fe11ec441d3ed6e00add1e219ecf1eb2a77ad4af216e7c35029cfd2",
-    "6ecd85fc7332741a83f5a002001e105a7d7a8264664b968b609ffc3a2eea3667",
-    "034c2a7f272f99f0c5ec7dabead866cd4ec2856b5e95c819c3ab68b426d82255",
-    "604cd07ac6bfeaefb2f20c3813bebe8071d781ad96e72971af0779e70d521777",
-    "e48e8b670cd04c44125ac08e077c5e536f5daeb1069215bac22a86a8a99d3cc3",
-    "a8f04e3a1217161ab732d116ee330868fe079df8d1a29591c40116018b6d7a18",
-    "cb57d3daaec9eeda59b895a6c969e0666c22f0dd2aa3abedfdbde346f5ad1549",
-    "b9d2ead0e69b6e419a7bf89e5709251acce2dd5f558b69c47c03540be912d8b5"
+    "1972bde07335b219772970b2da6857610a96abf1cd0984b52f38e2bb9b871d95",
+    "48b30444b9b471cfc9a8a890c9171497bdee4e9e06b9c5da2cad2b6eee63487d",
+    "232e02d0f6301831c59adb60de2506e1778d781b198afee02c65bb6970d6600c",
+    "86861528364c82f22683794cbe793e146aeeed4807cb31c5856d170f5969a00c",
+    "bf92cd3346241d92722aecd88c492c03311acaa91c81e1d2f26b18be5ccc4655",
+    "25a2a88d1b9dc6531c3464fd49806b028579d29845ab7d89d9b1bf94fce8f4c0",
+    "47276e0545d3d241a506aa2c2d4d9a91f1cadc2271ddcf71789f2f8119823cd9",
+    "11de561c07867643974f480d4452bb12ac029a8c4fbd0bb17b3d048f7113aecc",
+    "fcacc815366bfe59f8ae5fa1c5e1c107c78b60234358e081ffa763d263fe3b66",
+    "6fc25788217227b9eabb8dc57ebe38d76f47689340df24a2ea2d7cec3e19cdf7"
   ],
   "checkpoints": [],
   "finalResult": {
     "solved": true,
     "status": "solved",
-    "finalStateHash": "b9d2ead0e69b6e419a7bf89e5709251acce2dd5f558b69c47c03540be912d8b5"
+    "finalStateHash": "6fc25788217227b9eabb8dc57ebe38d76f47689340df24a2ea2d7cec3e19cdf7"
   },
   "moveCount": 10,
   "undoCount": 0,
@@ -416,12 +416,12 @@
   "replayPayload": {
     "replayFormatVersion": 1,
     "levelId": "lvl-gf-06",
-    "levelSchemaVersion": 2,
-    "engineRulesVersion": "2.0.0",
+    "levelSchemaVersion": 3,
+    "engineRulesVersion": "3.0.0",
     "modeConfig": {
       "mode": "normal"
     },
-    "initialStateHash": "f0c69620512d7196c848423b349a4ae0b0fa3b8eabc24bbaa855b4087882c27c",
+    "initialStateHash": "c6bf54683c93f97dd298e1a762392a0915a7c85d220b84c37acfe3e77c9e5e95",
     "inputs": [
       {
         "type": "move",
@@ -465,22 +465,22 @@
       }
     ],
     "stepHashes": [
-      "a244505ce8000be70dbee8886992072727aece5a8afa129f4a82a26bab35291a",
-      "801379aedfa9006aed685c85375a2a15f85220db4e1a052a4a796d047f059e28",
-      "8ff32f925fe11ec441d3ed6e00add1e219ecf1eb2a77ad4af216e7c35029cfd2",
-      "6ecd85fc7332741a83f5a002001e105a7d7a8264664b968b609ffc3a2eea3667",
-      "034c2a7f272f99f0c5ec7dabead866cd4ec2856b5e95c819c3ab68b426d82255",
-      "604cd07ac6bfeaefb2f20c3813bebe8071d781ad96e72971af0779e70d521777",
-      "e48e8b670cd04c44125ac08e077c5e536f5daeb1069215bac22a86a8a99d3cc3",
-      "a8f04e3a1217161ab732d116ee330868fe079df8d1a29591c40116018b6d7a18",
-      "cb57d3daaec9eeda59b895a6c969e0666c22f0dd2aa3abedfdbde346f5ad1549",
-      "b9d2ead0e69b6e419a7bf89e5709251acce2dd5f558b69c47c03540be912d8b5"
+      "1972bde07335b219772970b2da6857610a96abf1cd0984b52f38e2bb9b871d95",
+      "48b30444b9b471cfc9a8a890c9171497bdee4e9e06b9c5da2cad2b6eee63487d",
+      "232e02d0f6301831c59adb60de2506e1778d781b198afee02c65bb6970d6600c",
+      "86861528364c82f22683794cbe793e146aeeed4807cb31c5856d170f5969a00c",
+      "bf92cd3346241d92722aecd88c492c03311acaa91c81e1d2f26b18be5ccc4655",
+      "25a2a88d1b9dc6531c3464fd49806b028579d29845ab7d89d9b1bf94fce8f4c0",
+      "47276e0545d3d241a506aa2c2d4d9a91f1cadc2271ddcf71789f2f8119823cd9",
+      "11de561c07867643974f480d4452bb12ac029a8c4fbd0bb17b3d048f7113aecc",
+      "fcacc815366bfe59f8ae5fa1c5e1c107c78b60234358e081ffa763d263fe3b66",
+      "6fc25788217227b9eabb8dc57ebe38d76f47689340df24a2ea2d7cec3e19cdf7"
     ],
     "checkpoints": [],
     "finalResult": {
       "solved": true,
       "status": "solved",
-      "finalStateHash": "b9d2ead0e69b6e419a7bf89e5709251acce2dd5f558b69c47c03540be912d8b5"
+      "finalStateHash": "6fc25788217227b9eabb8dc57ebe38d76f47689340df24a2ea2d7cec3e19cdf7"
     },
     "moveCount": 10,
     "undoCount": 0,

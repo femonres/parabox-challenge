@@ -70,6 +70,7 @@ for (const backend of getConfiguredBackends()) {
       const created = LevelDetailResponseSchema.parse(await createRes.json());
       expect(created.level.solvabilityStatus).toBe('unverified');
       expect(created.level.competitiveEnabled).toBe(false);
+      expect(created.definition.levelSchemaVersion).toBe(3);
       const levelId = created.level.id;
       const version1Id = created.versionId;
 
@@ -113,6 +114,7 @@ for (const backend of getConfiguredBackends()) {
           [{ type: 'move', direction: 'RIGHT' }],
           { levelVersionId: version2Id, executionTimeMs: 900 },
         );
+        expect(publishReplay.engineRulesVersion).toBe('3.0.0');
         const publishRes = await app.request(`/api/v1/levels/${levelId}/publish`, {
           method: 'POST',
           headers: {

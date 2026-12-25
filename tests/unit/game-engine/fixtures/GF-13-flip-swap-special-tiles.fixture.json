@@ -1,0 +1,599 @@
+{
+  "fixtureFormatVersion": 1,
+  "fixtureId": "GF-13",
+  "title": "Contenedor FlipH, Swap Box (cause: swapped), Pressure Plate/Gate inter-espacial, One-Way e Ice",
+  "coveredScenarios": [
+    "EC-44",
+    "EC-45",
+    "EC-46",
+    "EC-47",
+    "EC-48"
+  ],
+  "level": {
+    "levelId": "lvl-gf-13",
+    "levelSchemaVersion": 3,
+    "title": "GF-13 Flip, Swap & Special Tiles",
+    "category": "official",
+    "solvabilityStatus": "verified",
+    "defaultTimeLimitMs": 120000,
+    "rootSpaceId": "root",
+    "spaces": [
+      {
+        "spaceId": "root",
+        "width": 7,
+        "height": 5,
+        "themeColor": "slate",
+        "walls": [
+          {
+            "x": 3,
+            "y": 0
+          },
+          {
+            "x": 3,
+            "y": 1
+          },
+          {
+            "x": 3,
+            "y": 3
+          },
+          {
+            "x": 3,
+            "y": 4
+          }
+        ],
+        "goals": [
+          {
+            "goalId": "g-player",
+            "position": {
+              "x": 6,
+              "y": 2
+            },
+            "kind": "player",
+            "requiredColor": null,
+            "required": true
+          }
+        ],
+        "specialTiles": [
+          {
+            "tileId": "gate-alpha",
+            "position": {
+              "x": 3,
+              "y": 2
+            },
+            "tileType": "gate",
+            "config": {
+              "channel": "alpha"
+            }
+          },
+          {
+            "tileId": "ow-right",
+            "position": {
+              "x": 4,
+              "y": 2
+            },
+            "tileType": "one_way",
+            "config": {
+              "direction": "RIGHT"
+            }
+          },
+          {
+            "tileId": "ice-bridge",
+            "position": {
+              "x": 5,
+              "y": 2
+            },
+            "tileType": "ice",
+            "config": {}
+          }
+        ]
+      },
+      {
+        "spaceId": "mirror",
+        "width": 7,
+        "height": 5,
+        "themeColor": "purple",
+        "walls": [
+          {
+            "x": 0,
+            "y": 0
+          },
+          {
+            "x": 1,
+            "y": 0
+          },
+          {
+            "x": 2,
+            "y": 0
+          },
+          {
+            "x": 3,
+            "y": 0
+          },
+          {
+            "x": 4,
+            "y": 0
+          },
+          {
+            "x": 5,
+            "y": 0
+          },
+          {
+            "x": 6,
+            "y": 0
+          },
+          {
+            "x": 0,
+            "y": 4
+          },
+          {
+            "x": 1,
+            "y": 4
+          },
+          {
+            "x": 2,
+            "y": 4
+          },
+          {
+            "x": 3,
+            "y": 4
+          },
+          {
+            "x": 4,
+            "y": 4
+          },
+          {
+            "x": 5,
+            "y": 4
+          },
+          {
+            "x": 6,
+            "y": 4
+          },
+          {
+            "x": 0,
+            "y": 1
+          },
+          {
+            "x": 0,
+            "y": 2
+          },
+          {
+            "x": 0,
+            "y": 3
+          },
+          {
+            "x": 6,
+            "y": 1
+          },
+          {
+            "x": 6,
+            "y": 3
+          },
+          {
+            "x": 1,
+            "y": 2
+          }
+        ],
+        "goals": [
+          {
+            "goalId": "g-swap",
+            "position": {
+              "x": 3,
+              "y": 2
+            },
+            "kind": "colored",
+            "requiredColor": "amber",
+            "required": true
+          }
+        ],
+        "specialTiles": [
+          {
+            "tileId": "plate-alpha",
+            "position": {
+              "x": 3,
+              "y": 2
+            },
+            "tileType": "pressure_plate",
+            "config": {
+              "channel": "alpha"
+            }
+          }
+        ]
+      }
+    ],
+    "entities": [
+      {
+        "entityId": "player-1",
+        "kind": "player",
+        "spaceId": "root",
+        "position": {
+          "x": 1,
+          "y": 1
+        }
+      },
+      {
+        "entityId": "mirror-box",
+        "kind": "container_box",
+        "spaceId": "root",
+        "position": {
+          "x": 2,
+          "y": 1
+        },
+        "instanceId": "I_MIR",
+        "targetSpaceId": "mirror",
+        "color": "purple",
+        "flipH": true,
+        "immovable": true
+      },
+      {
+        "entityId": "swap-1",
+        "kind": "swap_box",
+        "spaceId": "mirror",
+        "position": {
+          "x": 2,
+          "y": 2
+        },
+        "color": "amber",
+        "initialContainmentStack": [
+          "I_MIR"
+        ]
+      }
+    ]
+  },
+  "modeConfig": {
+    "mode": "competitive",
+    "maxUndoCount": 10
+  },
+  "expectedWarnings": [],
+  "initialStateHash": "25a93463e0d838a3c7a5d0e1aef486f5f796e71f3da3d8944894f4dc6179e2fb",
+  "inputs": [
+    {
+      "type": "move",
+      "direction": "RIGHT"
+    },
+    {
+      "type": "move",
+      "direction": "LEFT"
+    },
+    {
+      "type": "move",
+      "direction": "LEFT"
+    },
+    {
+      "type": "move",
+      "direction": "LEFT"
+    },
+    {
+      "type": "move",
+      "direction": "LEFT"
+    },
+    {
+      "type": "move",
+      "direction": "UP"
+    },
+    {
+      "type": "move",
+      "direction": "RIGHT"
+    },
+    {
+      "type": "move",
+      "direction": "RIGHT"
+    },
+    {
+      "type": "move",
+      "direction": "RIGHT"
+    },
+    {
+      "type": "move",
+      "direction": "DOWN"
+    },
+    {
+      "type": "move",
+      "direction": "RIGHT"
+    },
+    {
+      "type": "move",
+      "direction": "RIGHT"
+    },
+    {
+      "type": "move",
+      "direction": "DOWN"
+    },
+    {
+      "type": "move",
+      "direction": "RIGHT"
+    },
+    {
+      "type": "move",
+      "direction": "RIGHT"
+    },
+    {
+      "type": "move",
+      "direction": "RIGHT"
+    },
+    {
+      "type": "move",
+      "direction": "RIGHT"
+    }
+  ],
+  "expectedStepEvents": [
+    {
+      "inputIndex": 0,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entered_box"
+      ]
+    },
+    {
+      "inputIndex": 1,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 2,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 3,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 4,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved",
+        "entity_moved",
+        "goal_state_changed"
+      ]
+    },
+    {
+      "inputIndex": 5,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 6,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 7,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 8,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 9,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 10,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 11,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "exited_box"
+      ]
+    },
+    {
+      "inputIndex": 12,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 13,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 14,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 15,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved"
+      ]
+    },
+    {
+      "inputIndex": 16,
+      "accepted": true,
+      "countsAsValidMove": true,
+      "eventTypes": [
+        "entity_moved",
+        "entity_moved",
+        "goal_state_changed",
+        "level_solved"
+      ]
+    }
+  ],
+  "stepHashes": [
+    "e10ee01ff5643d2076659f5a87ac60c3fb8a3ba35d994e106f49127cdf101980",
+    "eaaa0969302fec7c3bfb1748c32472426d55ab12d15c17a6b1fe4a404a0da083",
+    "bb5992446ea4f45d2a4111e85e45b98dd6c473fbd790e534538ea1e6e06fc96f",
+    "63b1f159bf1af20f6b34299694af41030f5dc3732511d129300f1195c98d9247",
+    "2f4fda80c974e359e1876a0cc13dbe9be5e8fc1d2ae7419bbd0a50f40f7d528a",
+    "ee7b1a284f46ab407a54e3152f766171b60eaa90b2854a880a829ad259f76989",
+    "84bab4d4d4226106acf44e531b8efab8feeafcc3e9e2ff99001aa9595ec02524",
+    "9a4f526276ba2bd8ddb73a7c70049b0d8c44e9453ff1861b0dbea73688f53344",
+    "9fbca08dca3f846fe87bad12aa229c49631b55584952121503b01539d9d73d80",
+    "d887cd3d34bde0696bf670c8794ebc651fe999c4d78cfaf6e99e5db4acc1cb0e",
+    "0bc28bcf7097b1869be8ec2c2b62310408932aac82b8b505f2a48f64c9f4f719",
+    "cbc16ab458ef95f911bf6c0a800ea3404d499f95319668871ec5b4eb8a6ee15e",
+    "b2b2ef7434763584dbc717a32ce040bece398bc015233305d4a235d05ea3b733",
+    "6157d17da2053229c722c72c90b2da90bf11399534e2c65fbf2fcde8ca07bd94",
+    "c78057ab694c62e9135c60d733347b67956dbd82b1b6e1c9bb6c95d3cffe4182",
+    "a6a1eefdfa458c617ed949573e70cccc26aabd01a7ed94b82ad259f20ae5c740",
+    "6316368ee11e413cde1166ecf94cd71ea45e8de77e29ce19ad17eb963db66844"
+  ],
+  "checkpoints": [],
+  "finalResult": {
+    "solved": true,
+    "status": "solved",
+    "finalStateHash": "6316368ee11e413cde1166ecf94cd71ea45e8de77e29ce19ad17eb963db66844"
+  },
+  "moveCount": 17,
+  "undoCount": 0,
+  "progressBps": 10000,
+  "replayPayload": {
+    "replayFormatVersion": 1,
+    "levelId": "lvl-gf-13",
+    "levelSchemaVersion": 3,
+    "engineRulesVersion": "3.0.0",
+    "modeConfig": {
+      "mode": "competitive",
+      "maxUndoCount": 10
+    },
+    "initialStateHash": "25a93463e0d838a3c7a5d0e1aef486f5f796e71f3da3d8944894f4dc6179e2fb",
+    "inputs": [
+      {
+        "type": "move",
+        "direction": "RIGHT"
+      },
+      {
+        "type": "move",
+        "direction": "LEFT"
+      },
+      {
+        "type": "move",
+        "direction": "LEFT"
+      },
+      {
+        "type": "move",
+        "direction": "LEFT"
+      },
+      {
+        "type": "move",
+        "direction": "LEFT"
+      },
+      {
+        "type": "move",
+        "direction": "UP"
+      },
+      {
+        "type": "move",
+        "direction": "RIGHT"
+      },
+      {
+        "type": "move",
+        "direction": "RIGHT"
+      },
+      {
+        "type": "move",
+        "direction": "RIGHT"
+      },
+      {
+        "type": "move",
+        "direction": "DOWN"
+      },
+      {
+        "type": "move",
+        "direction": "RIGHT"
+      },
+      {
+        "type": "move",
+        "direction": "RIGHT"
+      },
+      {
+        "type": "move",
+        "direction": "DOWN"
+      },
+      {
+        "type": "move",
+        "direction": "RIGHT"
+      },
+      {
+        "type": "move",
+        "direction": "RIGHT"
+      },
+      {
+        "type": "move",
+        "direction": "RIGHT"
+      },
+      {
+        "type": "move",
+        "direction": "RIGHT"
+      }
+    ],
+    "stepHashes": [
+      "e10ee01ff5643d2076659f5a87ac60c3fb8a3ba35d994e106f49127cdf101980",
+      "eaaa0969302fec7c3bfb1748c32472426d55ab12d15c17a6b1fe4a404a0da083",
+      "bb5992446ea4f45d2a4111e85e45b98dd6c473fbd790e534538ea1e6e06fc96f",
+      "63b1f159bf1af20f6b34299694af41030f5dc3732511d129300f1195c98d9247",
+      "2f4fda80c974e359e1876a0cc13dbe9be5e8fc1d2ae7419bbd0a50f40f7d528a",
+      "ee7b1a284f46ab407a54e3152f766171b60eaa90b2854a880a829ad259f76989",
+      "84bab4d4d4226106acf44e531b8efab8feeafcc3e9e2ff99001aa9595ec02524",
+      "9a4f526276ba2bd8ddb73a7c70049b0d8c44e9453ff1861b0dbea73688f53344",
+      "9fbca08dca3f846fe87bad12aa229c49631b55584952121503b01539d9d73d80",
+      "d887cd3d34bde0696bf670c8794ebc651fe999c4d78cfaf6e99e5db4acc1cb0e",
+      "0bc28bcf7097b1869be8ec2c2b62310408932aac82b8b505f2a48f64c9f4f719",
+      "cbc16ab458ef95f911bf6c0a800ea3404d499f95319668871ec5b4eb8a6ee15e",
+      "b2b2ef7434763584dbc717a32ce040bece398bc015233305d4a235d05ea3b733",
+      "6157d17da2053229c722c72c90b2da90bf11399534e2c65fbf2fcde8ca07bd94",
+      "c78057ab694c62e9135c60d733347b67956dbd82b1b6e1c9bb6c95d3cffe4182",
+      "a6a1eefdfa458c617ed949573e70cccc26aabd01a7ed94b82ad259f20ae5c740",
+      "6316368ee11e413cde1166ecf94cd71ea45e8de77e29ce19ad17eb963db66844"
+    ],
+    "checkpoints": [],
+    "finalResult": {
+      "solved": true,
+      "status": "solved",
+      "finalStateHash": "6316368ee11e413cde1166ecf94cd71ea45e8de77e29ce19ad17eb963db66844"
+    },
+    "moveCount": 17,
+    "undoCount": 0,
+    "executionTimeMs": 4800
+  }
+}

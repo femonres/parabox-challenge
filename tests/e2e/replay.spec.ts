@@ -96,7 +96,12 @@ test.describe('Replay View — deterministic verification, playback controls, ch
     const sampleSelect = page.getByTestId('replay-sample-select');
     const badge = page.getByTestId('replay-verification-badge');
 
-    // 1. 28-move sample with periodic checkpoint @25
+    // 1. v3.0.0 Option B showcase (Infinity Mirror Lab, 13 moves)
+    await sampleSelect.selectOption('sample-infinity-mirror-lab');
+    await expect(badge).toHaveAttribute('data-verdict', 'VERIFIED');
+    await expect(page.getByTestId('replay-step-counter')).toHaveText('0 / 13');
+
+    // 2. 28-move sample with periodic checkpoint @25
     await sampleSelect.selectOption('sample-checkpoint-25');
     await expect(badge).toHaveAttribute('data-verdict', 'VERIFIED');
     await expect(badge).toContainText('Checkpoints (every 25): 1');

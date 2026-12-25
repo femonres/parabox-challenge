@@ -108,3 +108,102 @@ export async function expectNoHorizontalOverflow(page: Page): Promise<void> {
 
   expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.innerWidth + 2);
 }
+
+/**
+ * Returns true when PlayView is rendered in Mobile Game Mode (<= 768px) with `mobile-drawer-btn`.
+ */
+export async function isMobilePlayMode(page: Page): Promise<boolean> {
+  await expect(
+    page.locator('[data-testid="mobile-drawer-btn"], [data-testid="level-select"]').first(),
+  ).toBeVisible();
+  return page.getByTestId('mobile-drawer-btn').isVisible();
+}
+
+/**
+ * Opens `mobile-details-drawer` when running in Mobile Game Mode; no-op on desktop.
+ */
+export async function openMobileDrawerIfNeeded(page: Page): Promise<boolean> {
+  const isMobile = await isMobilePlayMode(page);
+  if (!isMobile) {
+    return false;
+  }
+  const drawer = page.getByTestId('mobile-details-drawer');
+  if (!(await drawer.isVisible())) {
+    await page.getByTestId('mobile-drawer-btn').click();
+    await expect(drawer).toBeVisible();
+  }
+  return true;
+}
+
+/**
+ * Closes `mobile-details-drawer` if currently open.
+ */
+export async function closeMobileDrawerIfOpen(page: Page): Promise<void> {
+  const drawer = page.getByTestId('mobile-details-drawer');
+  if (await drawer.isVisible()) {
+    await page.getByRole('button', { name: 'Close puzzle details' }).click();
+    await expect(drawer).toBeHidden();
+  }
+}
+
+/**
+ * Selects a catalog level in PlayView (handling mobile drawer transparently) and blurs the select.
+ */
+export async function selectPlayLevel(page: Page, levelId: string): Promise<void> {
+  const isMobile = await openMobileDrawerIfNeeded(page);
+  const levelSelect = page.getByTestId('level-select');
+  await levelSelect.selectOption(levelId);
+  if (isMobile) {
+    await expect(page.getByTestId('mobile-details-drawer')).toBeHidden();
+  } else {
+    await levelSelect.blur();
+  }
+}
+
+/**
+ * Selects a rules mode (`normal` | `competitive`) in PlayView across desktop and mobile.
+ */
+export async function selectPlayMode(
+  page: Page,
+  mode: 'normal' | 'competitive',
+): Promise<void> {
+  const isMobile = await openMobileDrawerIfNeeded(page);
+  const modeSelect = page.getByTestId('mode-select');
+  await modeSelect.selectOption(mode);
+  if (isMobile) {
+    await closeMobileDrawerIfOpen(page);
+  }
+}
+
+/**
+ * Opens the recorded replay from PlayView (inside the mobile drawer on <= 768px viewports).
+ */
+export async function openRecordedReplayFromPlay(page: Page): Promise<void> {
+  await openMobileDrawerIfNeeded(page);
+  await page.getByTestId('open-replay-btn').click();
+}
+
+/**
+ * Performs a directional pointer swipe gesture directly on `game-board-stage`.
+ */
+export async function swipeOnBoard(
+  page: Page,
+  direction: 'UP' | 'DOWN' | 'LEFT' | 'RIGHT',
+): Promise<void> {
+  const stage = page.getByTestId('game-board-stage');
+  await expect(stage).toBeVisible();
+  const box = await stage.boundingBox();
+  if (box === null) {
+    throw new Error('Expected game-board-stage boundingBox to be non-null');
+  }
+  const cx = box.x + box.width / 2;
+  const cy = box.y + box.height / 2;
+  const delta = 64;
+  const dx = direction === 'RIGHT' ? delta : direction === 'LEFT' ? -delta : 0;
+  const dy = direction === 'DOWN' ? delta : direction === 'UP' ? -delta : 0;
+
+  await page.mouse.move(cx, cy);
+  await page.mouse.down();
+  await page.mouse.move(cx + dx, cy + dy, { steps: 6 });
+  await page.mouse.up();
+}

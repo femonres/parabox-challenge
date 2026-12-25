@@ -282,6 +282,7 @@ describe('API Security, Boundary JWT Auth, Rate Limiting (API-03), Compression/Z
     });
     expect(allowedGet.status).toBe(200);
     expect(allowedGet.headers.get('Access-Control-Allow-Origin')).toBe('http://127.0.0.1:4173');
+    expect(ENGINE_RULES_VERSION).toBe('3.0.0');
     expect(HealthResponseSchema.parse(await allowedGet.json()).engineRulesVersion).toBe(
       ENGINE_RULES_VERSION,
     );

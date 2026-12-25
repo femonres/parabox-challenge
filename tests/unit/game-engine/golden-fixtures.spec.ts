@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   buildReplayFromInputs,
   createInitialState,
+  extractMiniBoardView,
+  formatEpsSpaceId,
+  formatInfSpaceId,
   step,
   validateLevel,
   verifyReplay,
@@ -9,6 +12,7 @@ import {
 import {
   EngineEventSchema,
   LevelDefinitionSchema,
+  MiniBoardViewSchema,
   ReplayPayloadSchema,
   type EngineAction,
   type EngineModeConfig,
@@ -28,6 +32,8 @@ import gf09 from './fixtures/GF-09-long-normal-reset-52moves.fixture.json' with 
 import gf10 from './fixtures/GF-10-miniboard-projection.fixture.json' with { type: 'json' };
 import gf11 from './fixtures/GF-11-multi-opening-swallow.fixture.json' with { type: 'json' };
 import gf12 from './fixtures/GF-12-direct-transfer-immovable.fixture.json' with { type: 'json' };
+import gf13 from './fixtures/GF-13-flip-swap-special-tiles.fixture.json' with { type: 'json' };
+import gf14 from './fixtures/GF-14-infinity-epsilon-virtual.fixture.json' with { type: 'json' };
 import { deepFreeze } from './helpers/deep-freeze.js';
 import { makeGoal, makeLevel, makePerimeterWalls, makePlayer, makeSpace } from './helpers/level-builders.js';
 
@@ -73,10 +79,12 @@ const FIXTURES: ReadonlyArray<GoldenFixture> = [
   gf10,
   gf11,
   gf12,
+  gf13,
+  gf14,
 ] as unknown as ReadonlyArray<GoldenFixture>;
 
-describe('golden-fixtures.spec.ts — Integral execution & Zod validation of GF-01..GF-12 (v2.0.0)', () => {
-  it('covers all 12 golden fixtures GF-01..GF-12 including v2.0.0 GF-11 & GF-12 and long fixtures GF-08 & GF-09', () => {
+describe('golden-fixtures.spec.ts — Integral execution & Zod validation of GF-01..GF-14 (v3.0.0)', () => {
+  it('covers all 14 golden fixtures GF-01..GF-14 including v3.0.0 Option B GF-13 & GF-14', () => {
     expect(FIXTURES.map((f) => f.fixtureId)).toEqual([
       'GF-01',
       'GF-02',
@@ -90,6 +98,8 @@ describe('golden-fixtures.spec.ts — Integral execution & Zod validation of GF-
       'GF-10',
       'GF-11',
       'GF-12',
+      'GF-13',
+      'GF-14',
     ]);
 
     // Verify GF-08 long competitive invariants
@@ -166,6 +176,50 @@ describe('golden-fixtures.spec.ts — Integral execution & Zod validation of GF-
         expect(blocked.accepted).toBe(false);
         expect(blocked.rejectedReason).toBe('BLOCKED_BY_IMMOVABLE');
       }
+    }
+
+    // Verify GF-13 flipH, swap_box (cause: swapped), gate/pressure_plate, one_way, and ice
+    const f13 = FIXTURES[12]!;
+    const init13 = createInitialState(f13.level, f13.modeConfig);
+    expect(init13.ok).toBe(true);
+    if (init13.ok) {
+      let s = init13.state;
+      // Moving DOWN then RIGHT x2 hits closed gate before swap activates pressure_plate
+      const d = step(deepFreeze(s), { type: 'move', direction: 'DOWN' }).nextState;
+      const r = step(deepFreeze(d), { type: 'move', direction: 'RIGHT' }).nextState;
+      const gateBlocked = step(deepFreeze(r), { type: 'move', direction: 'RIGHT' });
+      expect(gateBlocked.accepted).toBe(false);
+      expect(gateBlocked.rejectedReason).toBe('BLOCKED_BY_GATE');
+
+      // Step 5 (index 4) triggers atomic swap with cause: 'swapped'
+      for (let i = 0; i < 4; i += 1) {
+        s = step(deepFreeze(s), f13.inputs[i]!).nextState;
+      }
+      const swapRes = step(deepFreeze(s), f13.inputs[4]!);
+      expect(swapRes.accepted).toBe(true);
+      expect(swapRes.events.filter((e) => e.type === 'entity_moved' && e.cause === 'swapped')).toHaveLength(2);
+    }
+
+    // Verify GF-14 virtual __eps & __inf spaces, undo/reset, and MiniBoardView validity
+    const f14 = FIXTURES[13]!;
+    const init14 = createInitialState(f14.level, f14.modeConfig);
+    expect(init14.ok).toBe(true);
+    if (init14.ok) {
+      let s = init14.state;
+      // Step 0 -> __eps:I_EPS:1, Step 1 -> __eps:I_EPS:2
+      s = step(deepFreeze(s), f14.inputs[0]!).nextState;
+      expect(s.entities.get('player-1')?.spaceId).toBe(formatEpsSpaceId('I_EPS', 1));
+      expect(() => MiniBoardViewSchema.parse(extractMiniBoardView(s))).not.toThrow();
+      s = step(deepFreeze(s), f14.inputs[1]!).nextState;
+      expect(s.entities.get('player-1')?.spaceId).toBe(formatEpsSpaceId('I_EPS', 2));
+      expect(() => MiniBoardViewSchema.parse(extractMiniBoardView(s))).not.toThrow();
+
+      // Continue through reset + __inf:I_INF:1 at step index 10
+      for (let i = 2; i <= 10; i += 1) {
+        s = step(deepFreeze(s), f14.inputs[i]!).nextState;
+      }
+      expect(s.entities.get('player-1')?.spaceId).toBe(formatInfSpaceId('I_INF', 1));
+      expect(() => MiniBoardViewSchema.parse(extractMiniBoardView(s))).not.toThrow();
     }
   });
 

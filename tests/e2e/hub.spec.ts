@@ -7,10 +7,13 @@ import {
   signJwtForTests,
 } from '../../apps/api/dist/index.js';
 import {
+  closeMobileDrawerIfOpen,
   expect,
   expectNoHorizontalOverflow,
   expectRealPhaserBoard,
   gotoApp,
+  isMobilePlayMode,
+  openMobileDrawerIfNeeded,
   test,
 } from './helpers.js';
 
@@ -145,7 +148,14 @@ test.describe('Hub View — offline safety and end-to-end Web ↔ Hono API integ
     await page.getByTestId(`hub-level-play-${SEED_IDS.level1Id}`).click();
     const attemptBanner = page.getByTestId('async-attempt-banner');
     await expect(attemptBanner).toBeVisible();
-    await expect(attemptBanner).toContainText('mode: competitive');
+    if (await isMobilePlayMode(page)) {
+      await expect(attemptBanner).toContainText('Intro Recursive Push');
+      await openMobileDrawerIfNeeded(page);
+      await expect(page.getByTestId('mode-select')).toHaveValue('competitive');
+      await closeMobileDrawerIfOpen(page);
+    } else {
+      await expect(attemptBanner).toContainText('mode: competitive');
+    }
 
     await expectRealPhaserBoard(page);
     await expectNoHorizontalOverflow(page);

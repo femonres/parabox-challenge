@@ -5,12 +5,20 @@ import {
   deserializeLevel,
   generateProceduralLevel,
   migrateLevel,
+  solveLevelBfs,
 } from '@parabox/level-editor';
 
 const TIERS: ReadonlyArray<ProceduralDifficulty> = ['intro', 'standard', 'advanced', 'paradox'];
 
-describe('level-editor v2.0.0 — upcaster v1->v2 and procedural generator determinism & certification', () => {
-  it('upcasts legacy v1 level JSON (with openings and missing Player Goal) to valid v2 level', () => {
+const MIN_PAR_BY_TIER: Record<ProceduralDifficulty, number> = {
+  intro: 8,
+  standard: 12,
+  advanced: 15,
+  paradox: 14,
+};
+
+describe('level-editor v3.0.0 — upcaster v1->v2->v3 and BFS anti-trivial procedural generator', () => {
+  it('upcasts legacy v1 level JSON (v1 -> v2 -> v3) and v2 JSON (v2 -> v3) cleanly', () => {
     const legacyV1 = {
       levelId: 'legacy-v1-test',
       levelSchemaVersion: 1,
@@ -67,57 +75,78 @@ describe('level-editor v2.0.0 — upcaster v1->v2 and procedural generator deter
       ],
     };
 
-    const migrated = migrateLevel(legacyV1);
-    expect(migrated.ok).toBe(true);
-    if (!migrated.ok) return;
+    const migratedV1 = migrateLevel(legacyV1);
+    expect(migratedV1.ok).toBe(true);
+    if (!migratedV1.ok) return;
 
-    expect(migrated.migratedFromVersion).toBe(1);
-    expect(migrated.migratedToVersion).toBe(2);
-    const level = LevelDefinitionSchema.parse(migrated.data);
-    expect(level.levelSchemaVersion).toBe(2);
+    expect(migratedV1.migratedFromVersion).toBe(1);
+    expect(migratedV1.migratedToVersion).toBe(3);
+    const levelV3 = LevelDefinitionSchema.parse(migratedV1.data);
+    expect(levelV3.levelSchemaVersion).toBe(3);
 
-    const inner = level.spaces.find((s) => s.spaceId === 'inner');
+    const inner = levelV3.spaces.find((s) => s.spaceId === 'inner');
     expect(inner).toBeDefined();
-    // Wrapped in +2 perimeter ring -> 5x5 with LEFT central cell (0,2) open
     expect(inner?.width).toBe(5);
     expect(inner?.height).toBe(5);
     expect(inner?.walls.some((w) => w.x === 0 && w.y === 2)).toBe(false);
     expect(inner?.walls.some((w) => w.x === 4 && w.y === 2)).toBe(true);
 
-    // Openings field stripped on v2 entities
-    const cont = level.entities.find((e) => e.entityId === 'cont-1');
+    const cont = levelV3.entities.find((e) => e.entityId === 'cont-1');
     expect(cont && 'openings' in cont).toBe(false);
 
-    // Mandatory Player Goal synthesized
-    const playerGoalCount = level.spaces
+    const playerGoalCount = levelV3.spaces
       .flatMap((s) => s.goals)
       .filter((g) => g.kind === 'player' && g.required).length;
     expect(playerGoalCount).toBe(1);
+    expect(validateLevel(levelV3).valid).toBe(true);
 
-    expect(validateLevel(level).valid).toBe(true);
+    const parsedV1 = deserializeLevel(JSON.stringify(legacyV1));
+    expect(parsedV1.ok).toBe(true);
+    if (parsedV1.ok) {
+      expect(parsedV1.migratedFromVersion).toBe(1);
+      expect(parsedV1.level.levelSchemaVersion).toBe(3);
+    }
 
-    // Deserialize JSON round-trip also succeeds
-    const parsed = deserializeLevel(JSON.stringify(legacyV1));
-    expect(parsed.ok).toBe(true);
-    if (parsed.ok) {
-      expect(parsed.migratedFromVersion).toBe(1);
-      expect(parsed.level.levelSchemaVersion).toBe(2);
+    // Also verify direct v2 -> v3 upcast
+    const legacyV2 = migrateLevel(legacyV1, { targetVersion: 2 });
+    expect(legacyV2.ok).toBe(true);
+    if (legacyV2.ok) {
+      const v2ToV3 = deserializeLevel(JSON.stringify(legacyV2.data));
+      expect(v2ToV3.ok).toBe(true);
+      if (v2ToV3.ok) {
+        expect(v2ToV3.migratedFromVersion).toBe(2);
+        expect(v2ToV3.level.levelSchemaVersion).toBe(3);
+      }
     }
   });
 
-  it('generates deterministic, structurally valid, BFS-solved and verifyReplay-certified puzzles in all 4 tiers', () => {
+  it('generates deterministic, anti-trivial BFS-solved and verifyReplay-certified v3 puzzles in all 4 tiers', () => {
     for (const difficulty of TIERS) {
       const a = generateProceduralLevel({ seed: `qa-seed-${difficulty}`, difficulty });
       const b = generateProceduralLevel({ seed: `qa-seed-${difficulty}`, difficulty });
 
       expect(JSON.stringify(a)).toBe(JSON.stringify(b));
       expect(() => LevelDefinitionSchema.parse(a.level)).not.toThrow();
-      expect(a.level.levelSchemaVersion).toBe(2);
+      expect(a.level.levelSchemaVersion).toBe(3);
 
       const validation = validateLevel(a.level);
       expect(validation.valid).toBe(true);
-      expect(a.parMoves).toBeGreaterThanOrEqual(4);
+      expect(validation.warnings.some((w) => w.code === 'ALREADY_SOLVED_AT_START')).toBe(false);
+      expect(a.parMoves).toBeGreaterThanOrEqual(MIN_PAR_BY_TIER[difficulty]);
       expect(a.solutionInputs).toHaveLength(a.parMoves);
+
+      const bfs = solveLevelBfs(a.level, {
+        maxNodes: 6_000,
+        maxDepth: 36,
+        mode: 'competitive',
+        maxUndoCount: 10,
+      });
+      expect(bfs.solved).toBe(true);
+      if (bfs.solved) {
+        expect(bfs.parMoves).toBe(a.parMoves);
+        expect(bfs.portalTransitions).toBeGreaterThanOrEqual(2);
+        expect(bfs.distinctDirections).toBeGreaterThanOrEqual(3);
+      }
 
       const verified = verifyReplay(a.level, a.verificationReplay, {
         expectedModeConfig: { mode: 'competitive', maxUndoCount: 10 },
@@ -128,5 +157,5 @@ describe('level-editor v2.0.0 — upcaster v1->v2 and procedural generator deter
         moveCount: a.parMoves,
       });
     }
-  });
+  }, 15_000);
 });

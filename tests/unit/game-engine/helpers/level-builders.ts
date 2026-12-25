@@ -159,6 +159,28 @@ export function makeColoredBox(
   };
 }
 
+export function makeSwapBox(
+  entityId: string,
+  spaceId: string,
+  x: number,
+  y: number,
+  options?: {
+    readonly color?: ColorId | null;
+    readonly initialContainmentStack?: ReadonlyArray<string>;
+  },
+): EntityDefinition {
+  return {
+    entityId,
+    kind: 'swap_box',
+    spaceId,
+    position: { x, y },
+    ...(options?.color !== undefined ? { color: options.color } : {}),
+    ...(options?.initialContainmentStack !== undefined
+      ? { initialContainmentStack: [...options.initialContainmentStack] }
+      : {}),
+  };
+}
+
 export function makeContainerBox(
   entityId: string,
   instanceId: string,
@@ -167,9 +189,11 @@ export function makeContainerBox(
   y: number,
   targetSpaceId: string,
   options?: {
-    readonly kind?: 'container_box' | 'recursive_box';
+    readonly kind?: 'container_box' | 'recursive_box' | 'infinity_box';
     readonly color?: ColorId | null;
     readonly immovable?: boolean;
+    readonly flipH?: boolean;
+    readonly flipV?: boolean;
     readonly initialContainmentStack?: ReadonlyArray<string>;
   },
 ): EntityDefinition {
@@ -182,6 +206,38 @@ export function makeContainerBox(
     targetSpaceId,
     color: options?.color ?? null,
     ...(options?.immovable !== undefined ? { immovable: options.immovable } : {}),
+    ...(options?.flipH !== undefined ? { flipH: options.flipH } : {}),
+    ...(options?.flipV !== undefined ? { flipV: options.flipV } : {}),
+    ...(options?.initialContainmentStack !== undefined
+      ? { initialContainmentStack: [...options.initialContainmentStack] }
+      : {}),
+  };
+}
+
+export function makeEpsilonBox(
+  entityId: string,
+  instanceId: string,
+  spaceId: string,
+  x: number,
+  y: number,
+  options?: {
+    readonly color?: ColorId | null;
+    readonly immovable?: boolean;
+    readonly flipH?: boolean;
+    readonly flipV?: boolean;
+    readonly initialContainmentStack?: ReadonlyArray<string>;
+  },
+): EntityDefinition {
+  return {
+    entityId,
+    kind: 'epsilon_box',
+    spaceId,
+    position: { x, y },
+    instanceId,
+    color: options?.color ?? null,
+    ...(options?.immovable !== undefined ? { immovable: options.immovable } : {}),
+    ...(options?.flipH !== undefined ? { flipH: options.flipH } : {}),
+    ...(options?.flipV !== undefined ? { flipV: options.flipV } : {}),
     ...(options?.initialContainmentStack !== undefined
       ? { initialContainmentStack: [...options.initialContainmentStack] }
       : {}),
