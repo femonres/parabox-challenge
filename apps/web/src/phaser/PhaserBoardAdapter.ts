@@ -1,7 +1,9 @@
-import type { ColorId, EngineAction, EngineEvent, SpaceId } from '@parabox/shared';
+import type { ColorId, Direction, EngineAction, EngineEvent, SpaceId } from '@parabox/shared';
 import type { EngineState } from '@parabox/game-engine';
 import type { MountedPhaserInstance } from './createPhaserGame';
 import type { BoardRenderOptions } from './RecursiveBoardScene';
+
+export const SWIPE_THRESHOLD_PX = 24;
 
 export type BoardRendererType = 'webgl' | 'canvas' | 'fallback';
 
@@ -102,6 +104,14 @@ export class PhaserBoardAdapter {
   private pendingEvents: ReadonlyArray<EngineEvent> = [];
   private pendingOptions: BoardRenderOptions = {};
   private resizeObserver: ResizeObserver | null = null;
+  private hostContainer: HTMLElement | null = null;
+  private swipeOrigin: {
+    readonly x: number;
+    readonly y: number;
+    readonly pointerId: number | null;
+    readonly source: 'pointer' | 'touch';
+  } | null = null;
+  private lastSwipeAtMs = 0;
   private destroyed = false;
   private keyListenerAttached = false;
   private spaceHeld = false;
@@ -129,9 +139,11 @@ export class PhaserBoardAdapter {
     this.onPeekOutChange = callback;
   }
 
-  public mount(container: HTMLElement): void {
+  public mount(container: HTMLElement, swipeTarget: HTMLElement = container): void {
     this.destroyed = false;
+    this.hostContainer = swipeTarget;
     this.attachKeyboardListener();
+    this.attachSwipeListeners(swipeTarget);
 
     const detected = detectPreferredRenderer();
     if (detected === 'fallback') {
@@ -163,6 +175,11 @@ export class PhaserBoardAdapter {
   public destroy(): void {
     this.destroyed = true;
     this.detachKeyboardListener();
+    if (this.hostContainer) {
+      this.detachSwipeListeners(this.hostContainer);
+      this.hostContainer = null;
+    }
+    this.swipeOrigin = null;
     if (this.resizeObserver) {
       this.resizeObserver.disconnect();
       this.resizeObserver = null;
@@ -301,5 +318,125 @@ export class PhaserBoardAdapter {
     window.removeEventListener('blur', this.handleWindowBlur);
     this.spaceHeld = false;
     this.keyListenerAttached = false;
+  }
+
+  private emitSwipeDirection(dx: number, dy: number): void {
+    if (this.destroyed || this.readOnly || !this.onAction) {
+      return;
+    }
+    if (Math.hypot(dx, dy) < SWIPE_THRESHOLD_PX) {
+      return;
+    }
+    const now = Date.now();
+    if (now - this.lastSwipeAtMs < 40) {
+      return;
+    }
+    this.lastSwipeAtMs = now;
+    const direction: Direction =
+      Math.abs(dx) >= Math.abs(dy)
+        ? dx > 0
+          ? 'RIGHT'
+          : 'LEFT'
+        : dy > 0
+          ? 'DOWN'
+          : 'UP';
+    this.onAction({ type: 'move', direction });
+  }
+
+  private isInteractiveTarget(target: EventTarget | null): boolean {
+    if (typeof HTMLElement === 'undefined' || !(target instanceof HTMLElement)) {
+      return false;
+    }
+    return target.closest('button, a, input, select, textarea, .victory-overlay') !== null;
+  }
+
+  private readonly handlePointerDown = (event: PointerEvent): void => {
+    if (this.destroyed || this.readOnly || this.isInteractiveTarget(event.target)) {
+      return;
+    }
+    if (!Number.isFinite(event.clientX) || !Number.isFinite(event.clientY)) {
+      return;
+    }
+    if (event.pointerType === 'mouse' && event.button !== 0) {
+      return;
+    }
+    this.swipeOrigin = {
+      x: event.clientX,
+      y: event.clientY,
+      pointerId: event.pointerId,
+      source: 'pointer',
+    };
+  };
+
+  private readonly handlePointerUp = (event: PointerEvent): void => {
+    const origin = this.swipeOrigin;
+    if (!origin || origin.source !== 'pointer') {
+      return;
+    }
+    if (!Number.isFinite(event.clientX) || !Number.isFinite(event.clientY)) {
+      this.swipeOrigin = null;
+      return;
+    }
+    if (origin.pointerId !== null && event.pointerId !== origin.pointerId) {
+      return;
+    }
+    this.swipeOrigin = null;
+    this.emitSwipeDirection(event.clientX - origin.x, event.clientY - origin.y);
+  };
+
+  private readonly handlePointerCancel = (): void => {
+    this.swipeOrigin = null;
+  };
+
+  private readonly handleTouchStart = (event: TouchEvent): void => {
+    if (
+      this.destroyed ||
+      this.readOnly ||
+      this.swipeOrigin?.source === 'pointer' ||
+      this.isInteractiveTarget(event.target)
+    ) {
+      return;
+    }
+    const touch = event.changedTouches[0] ?? event.touches[0];
+    if (!touch) {
+      return;
+    }
+    this.swipeOrigin = {
+      x: touch.clientX,
+      y: touch.clientY,
+      pointerId: touch.identifier,
+      source: 'touch',
+    };
+  };
+
+  private readonly handleTouchEnd = (event: TouchEvent): void => {
+    const origin = this.swipeOrigin;
+    if (!origin || origin.source !== 'touch') {
+      return;
+    }
+    const touch = event.changedTouches[0];
+    this.swipeOrigin = null;
+    if (!touch) {
+      return;
+    }
+    this.emitSwipeDirection(touch.clientX - origin.x, touch.clientY - origin.y);
+  };
+
+  private attachSwipeListeners(container: HTMLElement): void {
+    container.addEventListener('pointerdown', this.handlePointerDown);
+    container.addEventListener('pointerup', this.handlePointerUp);
+    container.addEventListener('pointercancel', this.handlePointerCancel);
+    container.addEventListener('touchstart', this.handleTouchStart, { passive: true });
+    container.addEventListener('touchend', this.handleTouchEnd, { passive: true });
+    container.addEventListener('touchcancel', this.handlePointerCancel, { passive: true });
+  }
+
+  private detachSwipeListeners(container: HTMLElement): void {
+    container.removeEventListener('pointerdown', this.handlePointerDown);
+    container.removeEventListener('pointerup', this.handlePointerUp);
+    container.removeEventListener('pointercancel', this.handlePointerCancel);
+    container.removeEventListener('touchstart', this.handleTouchStart);
+    container.removeEventListener('touchend', this.handleTouchEnd);
+    container.removeEventListener('touchcancel', this.handlePointerCancel);
   }
 }

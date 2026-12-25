@@ -221,8 +221,29 @@ export function resolveSpaceTheme(
   return AUTO_SPACE_ROTATION[hash % AUTO_SPACE_ROTATION.length] ?? SLATE_SWATCH;
 }
 
+export function resolveChannelSwatch(channel: string | null | undefined): ColorSwatch {
+  if (!channel) {
+    return SWATCH_BY_ID.get('cyan') ?? SLATE_SWATCH;
+  }
+  const lower = channel.toLowerCase();
+  if (lower === 'alpha' || lower === 'a' || lower === '1') {
+    return SWATCH_BY_ID.get('emerald') ?? SLATE_SWATCH;
+  }
+  if (lower === 'beta' || lower === 'b' || lower === '2') {
+    return SWATCH_BY_ID.get('amber') ?? SLATE_SWATCH;
+  }
+  if (lower === 'gamma' || lower === 'c' || lower === '3') {
+    return SWATCH_BY_ID.get('cyan') ?? SLATE_SWATCH;
+  }
+  if (lower === 'omega' || lower === 'd' || lower === '4') {
+    return SWATCH_BY_ID.get('purple') ?? SLATE_SWATCH;
+  }
+  return resolveColorSwatch(channel);
+}
+
 export const BOARD_COLORS = {
   background: 0x080d19,
+  parentVeil: 0x040711,
   frameBg: 0x0f172a,
   frameStroke: 0x2b3c5e,
   gridLine: 0x233352,
@@ -232,8 +253,21 @@ export const BOARD_COLORS = {
   solidBoxFill: 0xd97706,
   solidBoxDark: 0x78350f,
   solidBoxLight: 0xfcd34d,
+  swapBoxFill: 0xea580c,
+  swapBoxBorder: 0xfdba74,
+  swapArrow: 0xf8fafc,
   containerBorder: 0x60a5fa,
   recursiveBorder: 0xc084fc,
+  infinityOuter: 0xa855f7,
+  infinityGold: 0xfbbf24,
+  infinityFloorA: 0x16102d,
+  infinityFloorB: 0x1c1438,
+  epsilonOuter: 0x06b6d4,
+  epsilonGlow: 0x67e8f9,
+  epsilonFloorA: 0x09202b,
+  epsilonFloorB: 0x0d2a38,
+  flipAxisH: 0xf472b6,
+  flipAxisV: 0x38bdf8,
   openingEntryExit: 0x2dd4bf,
   openingExitOnly: 0xf59e0b,
   immovableMetal: 0x94a3b8,
@@ -244,7 +278,14 @@ export const BOARD_COLORS = {
   goalOptionalStroke: 0x64748b,
   goalSatisfiedFill: 0x10b981,
   specialTileStroke: 0x38bdf8,
+  iceFill: 0x38bdf8,
+  iceBorder: 0xbae6fd,
+  iceShine: 0xe0f2fe,
+  oneWayFill: 0x0ea5e9,
+  oneWayArrow: 0x7dd3fc,
+  gateMetal: 0x475569,
   rejectFlash: 0xf43f5e,
   swallowGlow: 0xf59e0b,
+  swapGlow: 0xfb923c,
   solvedGlow: 0x34d399,
 } as const;

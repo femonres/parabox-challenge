@@ -23,6 +23,7 @@ export function createSampleReplays(): ReadonlyArray<ReplaySample> {
   const chromatic = CURATED_LEVELS.find((c) => c.id === 'chromatic-nest')!;
   const ouroboros = CURATED_LEVELS.find((c) => c.id === 'ouroboros-paradox')!;
   const checkpoint = CURATED_LEVELS.find((c) => c.id === 'checkpoint-relay')!;
+  const infinityLab = CURATED_LEVELS.find((c) => c.id === 'infinity-mirror-lab')!;
 
   const introReplay = buildReplayFromInputs(
     intro.level,
@@ -59,6 +60,13 @@ export function createSampleReplays(): ReadonlyArray<ReplaySample> {
     { executionTimeMs: 14_820 },
   );
 
+  const infinityLabReplay = buildReplayFromInputs(
+    infinityLab.level,
+    { mode: 'competitive', maxUndoCount: 10 },
+    infinityLab.solutionInputs,
+    { executionTimeMs: 6_410 },
+  );
+
   const tamperedStepHashes = [...introReplay.stepHashes];
   if (tamperedStepHashes[0] !== undefined) {
     tamperedStepHashes[0] = flipLastHexChar(tamperedStepHashes[0]);
@@ -72,9 +80,18 @@ export function createSampleReplays(): ReadonlyArray<ReplaySample> {
     {
       id: 'sample-recursive-threshold',
       label: 'Verified · Recursive Threshold (7 moves)',
-      description: 'Competitive v2.0.0 solve entering & exiting an anchored container.',
+      description: 'Competitive v3.0.0 solve entering & exiting an anchored container.',
       level: intro.level,
       replay: introReplay,
+      expectedValid: true,
+    },
+    {
+      id: 'sample-infinity-mirror-lab',
+      label: 'Verified · Infinity Mirror Lab (13 moves, v3.0.0 Option B)',
+      description:
+        'Showcases flipH mirror container, swap_box, pressure_plate/gate circuit, ∞, and ε.',
+      level: infinityLab.level,
+      replay: infinityLabReplay,
       expectedValid: true,
     },
     {

@@ -232,8 +232,8 @@ export function App() {
   );
 
   return (
-    <div className="app-shell">
-      <header className="app-header">
+    <div className={`app-shell ${activeView === 'play' ? 'app-shell-play' : ''}`}>
+      <header className={`app-header ${activeView === 'play' ? 'app-header-play' : ''}`}>
         <div className="brand-block">
           <span className="brand-mark" aria-hidden="true">
             ▣
@@ -297,13 +297,14 @@ export function App() {
 
           <button
             type="button"
-            className={`btn btn-sm ${audioMuted ? 'btn-outline' : 'btn-secondary'}`}
+            className={`btn btn-sm audio-mute-btn ${audioMuted ? 'btn-outline' : 'btn-secondary'}`}
             data-testid="audio-mute-btn"
             aria-pressed={audioMuted}
             aria-label={audioMuted ? 'Unmute audio' : 'Mute audio'}
             onClick={handleToggleMute}
           >
-            {audioMuted ? '🔇 Muted' : '🔊 Sound'}
+            <span aria-hidden="true">{audioMuted ? '🔇' : '🔊'}</span>
+            <span className="audio-mute-label">{audioMuted ? 'Muted' : 'Sound'}</span>
           </button>
         </div>
       </header>

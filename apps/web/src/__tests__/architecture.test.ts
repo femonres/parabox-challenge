@@ -21,7 +21,7 @@ function collectSourceFiles(dir: string): string[] {
   return results;
 }
 
-describe('Architectural separation — React vs Phaser 3 (ADR-0005)', () => {
+describe('Architectural separation — React vs Phaser 3 (ADR-0005 / ADR-0008)', () => {
   it('src/phaser/** never invokes step(), createInitialState(), validateLevel(), or verifyReplay()', () => {
     const phaserFiles = collectSourceFiles(PHASER_DIR);
     expect(phaserFiles.length).toBeGreaterThanOrEqual(3);
@@ -46,10 +46,18 @@ describe('Architectural separation — React vs Phaser 3 (ADR-0005)', () => {
     }
   });
 
-  it('RecursiveBoardScene implements live Droste recursion up to MAX_VISUAL_DEPTH = 4 without visitedSpaces early cutoff', () => {
+  it('RecursiveBoardScene implements v3 RTT ping-pong, Nested Viewports, logarithmic zoom, and Option B rendering without visitedSpaces cutoff', () => {
     const sceneContent = fs.readFileSync(path.join(PHASER_DIR, 'RecursiveBoardScene.ts'), 'utf8');
     expect(sceneContent).toContain('MAX_VISUAL_DEPTH = 4');
     expect(sceneContent).toContain('inspectSpaceOpenings');
+    expect(sceneContent).toContain('getActiveParentContext');
+    expect(sceneContent).toContain('getEffectiveSpace');
+    expect(sceneContent).toContain('getVirtualAnchorEntity');
+    expect(sceneContent).toContain('getChannelStates');
+    expect(sceneContent).toContain('isGateOpenAt');
+    expect(sceneContent).toContain('transformDirection');
+    expect(sceneContent).toContain('renderTexture');
+    expect(sceneContent).toContain('Math.pow');
     expect(sceneContent).not.toContain('visitedSpaces');
   });
 

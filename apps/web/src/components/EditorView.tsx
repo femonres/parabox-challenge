@@ -11,13 +11,17 @@ import {
   type ReplayPayload,
   type SpaceDefinition,
 } from '@parabox/shared';
-import { DIRECTIONS, inspectSpaceOpenings } from '@parabox/game-engine';
+import { DIRECTIONS, inspectSpaceOpenings, isContainerKind } from '@parabox/game-engine';
 import {
   applyEditorCommand,
   canRedoEditor,
   canUndoEditor,
   createBlankLevel,
   createEditorDocument,
+  createGateTile,
+  createIceTile,
+  createOneWayTile,
+  createPressurePlateTile,
   createStarterTemplates,
   deserializeLevel,
   generateProceduralLevel,
@@ -40,12 +44,17 @@ export type EditorTool =
   | 'player'
   | 'solid_box'
   | 'colored_box'
+  | 'swap_box'
   | 'container_box'
   | 'recursive_box'
+  | 'infinity_box'
+  | 'epsilon_box'
   | 'goal_box'
   | 'goal_colored'
   | 'goal_player'
   | 'special_tile';
+
+export type SpecialTilePreset = 'pressure_plate' | 'gate' | 'gate_inverted' | 'one_way' | 'ice';
 
 interface ToolOption {
   readonly id: EditorTool;
@@ -60,8 +69,11 @@ const EDITOR_TOOLS: ReadonlyArray<ToolOption> = [
   { id: 'player', label: 'Player', short: 'Ply' },
   { id: 'solid_box', label: 'Solid Box', short: 'Box' },
   { id: 'colored_box', label: 'Colored Box', short: 'ClrBox' },
+  { id: 'swap_box', label: 'Swap Box', short: '⇄Swp' },
   { id: 'container_box', label: 'Container Box', short: 'Cont' },
-  { id: 'recursive_box', label: 'Recursive Box', short: 'Rec∞' },
+  { id: 'recursive_box', label: 'Recursive Box', short: '↻Rec' },
+  { id: 'infinity_box', label: 'Infinity Box (∞)', short: '∞Inf' },
+  { id: 'epsilon_box', label: 'Epsilon Box (ε)', short: 'εEps' },
   { id: 'goal_box', label: 'Box Goal', short: 'G:Box' },
   { id: 'goal_colored', label: 'Colored Goal', short: 'G:Clr' },
   { id: 'goal_player', label: 'Player Goal', short: 'G:Ply' },
@@ -72,7 +84,7 @@ const GR09_RULES: ReadonlyArray<{ readonly rule: 1 | 2 | 3 | 4 | 5 | 6 | 7; read
   { rule: 1, label: 'Exactly one initial player' },
   { rule: 2, label: 'Valid space & stack references' },
   { rule: 3, label: 'Unique IDs & no cell collisions' },
-  { rule: 4, label: 'Real open perimeter cells on containers (v2)' },
+  { rule: 4, label: 'Real open perimeter cells on containers (v3)' },
   { rule: 5, label: 'Exactly 1 required Player Goal & valid box goals (GR-07)' },
   { rule: 6, label: 'Containment depth & limits compliance' },
   { rule: 7, label: 'Deterministic load & dry-run execution' },
@@ -101,10 +113,19 @@ function collectEntityIds(level: LevelDefinition): Set<string> {
   return new Set(level.entities.map((e) => e.entityId));
 }
 
+type AnyContainerEntity = Extract<
+  EntityDefinition,
+  { kind: 'container_box' | 'recursive_box' | 'infinity_box' | 'epsilon_box' }
+>;
+
+function isContainerEntity(entity: EntityDefinition): entity is AnyContainerEntity {
+  return isContainerKind(entity.kind);
+}
+
 function collectInstanceIds(level: LevelDefinition): Set<string> {
   const ids = new Set<string>();
   for (const entity of level.entities) {
-    if (entity.kind === 'container_box' || entity.kind === 'recursive_box') {
+    if (isContainerEntity(entity)) {
       ids.add(entity.instanceId);
     }
   }
@@ -131,12 +152,6 @@ function collectTileIds(level: LevelDefinition): Set<string> {
   return ids;
 }
 
-function isContainerEntity(
-  entity: EntityDefinition,
-): entity is Extract<EntityDefinition, { kind: 'container_box' | 'recursive_box' }> {
-  return entity.kind === 'container_box' || entity.kind === 'recursive_box';
-}
-
 export function EditorView({
   document,
   onDocumentChange,
@@ -153,6 +168,9 @@ export function EditorView({
   const [activeColor, setActiveColor] = useState<ColorId>('blue');
   const [containerColor, setContainerColor] = useState<ColorId | ''>('');
   const [goalRequired, setGoalRequired] = useState<boolean>(true);
+  const [tilePreset, setTilePreset] = useState<SpecialTilePreset>('pressure_plate');
+  const [tileChannel, setTileChannel] = useState<string>('alpha');
+  const [tileDirection, setTileDirection] = useState<Direction>('RIGHT');
   const [selectedEntityId, setSelectedEntityId] = useState<string | null>(null);
   const [titleDraft, setTitleDraft] = useState<string>(document.level.title);
   const [newSpaceId, setNewSpaceId] = useState<string>('sub-1');
@@ -252,7 +270,7 @@ export function EditorView({
       const blank = createBlankLevel();
       onDocumentChange(createEditorDocument(blank), true);
       setSelectedEntityId(null);
-      setStatusMessage({ tone: 'info', text: 'Loaded blank 5×5 v2 level.' });
+      setStatusMessage({ tone: 'info', text: 'Loaded blank 5×5 v3 level.' });
       return;
     }
     const found = templates.find((t) => t.id === templateId);
@@ -489,15 +507,40 @@ export function EditorView({
       return;
     }
 
-    if (activeTool === 'container_box' || activeTool === 'recursive_box') {
-      const entityId = nextUniqueId(
-        activeTool === 'recursive_box' ? 'recursive' : 'container',
-        collectEntityIds(document.level),
-      );
+    if (activeTool === 'swap_box') {
+      const entityId = nextUniqueId('swap', collectEntityIds(document.level));
+      const ok = runCommand({
+        type: 'upsert_entity',
+        entity: {
+          entityId,
+          kind: 'swap_box',
+          spaceId: selectedSpace.spaceId,
+          position: pos,
+          color: containerColor ? containerColor : null,
+        },
+      });
+      if (ok) {
+        setSelectedEntityId(entityId);
+      }
+      return;
+    }
+
+    if (
+      activeTool === 'container_box' ||
+      activeTool === 'recursive_box' ||
+      activeTool === 'infinity_box'
+    ) {
+      const prefix =
+        activeTool === 'recursive_box'
+          ? 'recursive'
+          : activeTool === 'infinity_box'
+            ? 'inf'
+            : 'container';
+      const entityId = nextUniqueId(prefix, collectEntityIds(document.level));
       const instanceId = nextUniqueId('inst', collectInstanceIds(document.level));
       const alternateSpace = document.level.spaces.find((s) => s.spaceId !== selectedSpace.spaceId);
       const targetSpaceId =
-        activeTool === 'recursive_box'
+        activeTool === 'recursive_box' || activeTool === 'infinity_box'
           ? selectedSpace.spaceId
           : (alternateSpace?.spaceId ?? selectedSpace.spaceId);
 
@@ -512,6 +555,31 @@ export function EditorView({
           targetSpaceId,
           color: containerColor ? containerColor : null,
           immovable: false,
+          flipH: false,
+          flipV: false,
+        },
+      });
+      if (ok) {
+        setSelectedEntityId(entityId);
+      }
+      return;
+    }
+
+    if (activeTool === 'epsilon_box') {
+      const entityId = nextUniqueId('eps', collectEntityIds(document.level));
+      const instanceId = nextUniqueId('inst-eps', collectInstanceIds(document.level));
+      const ok = runCommand({
+        type: 'upsert_entity',
+        entity: {
+          entityId,
+          kind: 'epsilon_box',
+          spaceId: selectedSpace.spaceId,
+          position: pos,
+          instanceId,
+          color: containerColor ? containerColor : 'cyan',
+          immovable: false,
+          flipH: false,
+          flipV: false,
         },
       });
       if (ok) {
@@ -557,15 +625,21 @@ export function EditorView({
 
     if (activeTool === 'special_tile') {
       const tileId = existingTile?.tileId ?? nextUniqueId('tile', collectTileIds(document.level));
+      const channel = tileChannel.trim() || 'alpha';
+      const tile =
+        tilePreset === 'pressure_plate'
+          ? createPressurePlateTile(tileId, pos, channel)
+          : tilePreset === 'gate'
+            ? createGateTile(tileId, pos, channel, false)
+            : tilePreset === 'gate_inverted'
+              ? createGateTile(tileId, pos, channel, true)
+              : tilePreset === 'one_way'
+                ? createOneWayTile(tileId, pos, tileDirection)
+                : createIceTile(tileId, pos);
       runCommand({
         type: 'upsert_special_tile',
         spaceId: selectedSpace.spaceId,
-        tile: {
-          tileId,
-          position: pos,
-          tileType: 'marker',
-          config: { label: 'extension' },
-        },
+        tile,
       });
     }
   };
@@ -646,9 +720,10 @@ export function EditorView({
 
   const inspectedContainer =
     inspectedEntity && isContainerEntity(inspectedEntity) ? inspectedEntity : null;
-  const inspectedTargetSpace = inspectedContainer
-    ? document.level.spaces.find((s) => s.spaceId === inspectedContainer.targetSpaceId) ?? null
-    : null;
+  const inspectedTargetSpace =
+    inspectedContainer && inspectedContainer.kind !== 'epsilon_box'
+      ? (document.level.spaces.find((s) => s.spaceId === inspectedContainer.targetSpaceId) ?? null)
+      : null;
   const inspectedTargetPerimeter = useMemo(
     () => (inspectedTargetSpace ? inspectSpaceOpenings(inspectedTargetSpace) : null),
     [inspectedTargetSpace],
@@ -667,7 +742,7 @@ export function EditorView({
       <div className="editor-left-column">
         <section className="panel">
           <div className="panel-header">
-            <h2>Level Setup (v2)</h2>
+            <h2>Level Setup (v3)</h2>
             <div className="inline-actions">
               <button
                 type="button"
@@ -978,6 +1053,64 @@ export function EditorView({
               />
               <span>New goals are required (GR-07)</span>
             </label>
+
+            <div className="field-group">
+              <label className="field-label" htmlFor="editor-tile-preset-select">
+                Special Tile Preset (v3)
+              </label>
+              <select
+                id="editor-tile-preset-select"
+                className="select-control"
+                data-testid="editor-tile-preset-select"
+                value={tilePreset}
+                onChange={(e) => setTilePreset(e.target.value as SpecialTilePreset)}
+              >
+                <option value="pressure_plate">Pressure Plate (Channel)</option>
+                <option value="gate">Gate (Opens on Active Channel)</option>
+                <option value="gate_inverted">Inverted Gate (Closes on Active)</option>
+                <option value="one_way">One-Way Arrow</option>
+                <option value="ice">Ice (Frictionless Slide)</option>
+              </select>
+            </div>
+
+            {tilePreset === 'pressure_plate' ||
+            tilePreset === 'gate' ||
+            tilePreset === 'gate_inverted' ? (
+              <div className="field-group">
+                <label className="field-label" htmlFor="editor-tile-channel-input">
+                  Tile Channel
+                </label>
+                <input
+                  id="editor-tile-channel-input"
+                  type="text"
+                  className="text-input mono"
+                  data-testid="editor-tile-channel-input"
+                  value={tileChannel}
+                  onChange={(e) => setTileChannel(e.target.value)}
+                />
+              </div>
+            ) : null}
+
+            {tilePreset === 'one_way' ? (
+              <div className="field-group">
+                <label className="field-label" htmlFor="editor-tile-direction-select">
+                  One-Way Direction
+                </label>
+                <select
+                  id="editor-tile-direction-select"
+                  className="select-control"
+                  data-testid="editor-tile-direction-select"
+                  value={tileDirection}
+                  onChange={(e) => setTileDirection(e.target.value as Direction)}
+                >
+                  {DIRECTIONS.map((dir) => (
+                    <option key={dir} value={dir}>
+                      {dir}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : null}
           </div>
         </section>
       </div>
@@ -1064,18 +1197,38 @@ export function EditorView({
                     } else if (entity.kind === 'colored_box') {
                       glyph = 'C';
                       cellTone = 'cell-colored-box';
+                    } else if (entity.kind === 'swap_box') {
+                      glyph = '⇄';
+                      cellTone = 'cell-swap-box';
                     } else if (entity.kind === 'container_box') {
                       glyph = '▣';
                       cellTone = 'cell-container';
-                    } else {
+                    } else if (entity.kind === 'infinity_box') {
                       glyph = '∞';
+                      cellTone = 'cell-infinity';
+                    } else if (entity.kind === 'epsilon_box') {
+                      glyph = 'ε';
+                      cellTone = 'cell-epsilon';
+                    } else {
+                      glyph = '↻';
                       cellTone = 'cell-recursive';
                     }
                   } else if (goal) {
                     glyph = goal.kind === 'player' ? '◎' : goal.kind === 'colored' ? '◆' : '□';
                     cellTone = 'cell-goal';
                   } else if (tile) {
-                    glyph = '◇';
+                    if (tile.tileType === 'pressure_plate') {
+                      glyph = '⬡';
+                    } else if (tile.tileType === 'gate') {
+                      glyph = '▦';
+                    } else if (tile.tileType === 'ice') {
+                      glyph = '❄';
+                    } else if (tile.tileType === 'one_way') {
+                      const d = tile.config.direction;
+                      glyph = d === 'UP' ? '↑' : d === 'DOWN' ? '↓' : d === 'LEFT' ? '←' : '→';
+                    } else {
+                      glyph = '◇';
+                    }
                     cellTone = 'cell-special';
                   }
 
@@ -1088,7 +1241,8 @@ export function EditorView({
                       data-wall={isWall ? 'true' : 'false'}
                       data-entity-kind={entity?.kind ?? ''}
                       data-goal-kind={goal?.kind ?? ''}
-                      aria-label={`Cell ${x},${y}${isWall ? ' wall' : ''}${entity ? ` ${entity.kind} ${entity.entityId}` : ''}${goal ? ` ${goal.kind} goal` : ''}`}
+                      data-tile-type={tile?.tileType ?? ''}
+                      aria-label={`Cell ${x},${y}${isWall ? ' wall' : ''}${entity ? ` ${entity.kind} ${entity.entityId}` : ''}${goal ? ` ${goal.kind} goal` : ''}${tile ? ` ${tile.tileType} tile` : ''}`}
                       style={{
                         ...(entitySwatch ? { borderColor: entitySwatch.hex } : {}),
                         ...(!entity && goalSwatch ? { borderColor: goalSwatch.hex } : {}),
@@ -1109,13 +1263,23 @@ export function EditorView({
                           ◈
                         </span>
                       ) : null}
-                      {entity && isContainerEntity(entity) && entity.immovable ? (
+                      {entity &&
+                      isContainerEntity(entity) &&
+                      (entity.immovable || entity.flipH || entity.flipV) ? (
                         <span
                           className="cell-openings-dots"
-                          title="Immovable container"
+                          title={[
+                            entity.immovable ? 'Immovable' : '',
+                            entity.flipH ? 'FlipH' : '',
+                            entity.flipV ? 'FlipV' : '',
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
                           aria-hidden="true"
                         >
-                          🔒
+                          {entity.immovable ? '🔒' : ''}
+                          {entity.flipH ? '↔' : ''}
+                          {entity.flipV ? '↕' : ''}
                         </span>
                       ) : null}
                     </button>
@@ -1138,7 +1302,8 @@ export function EditorView({
               >
                 {containerEntities.map((c) => (
                   <option key={c.entityId} value={c.entityId}>
-                    {c.entityId} ({c.instanceId} → {c.targetSpaceId})
+                    {c.entityId} ({c.instanceId} →{' '}
+                    {c.kind === 'epsilon_box' ? `__eps:${c.instanceId}:1` : c.targetSpaceId})
                   </option>
                 ))}
               </select>
@@ -1156,42 +1321,67 @@ export function EditorView({
                     id="inspector-kind"
                     className="select-control"
                     value={inspectedContainer.kind}
-                    onChange={(e) =>
-                      runCommand({
-                        type: 'update_container_props',
-                        entityId: inspectedContainer.entityId,
-                        kind: e.target.value as 'container_box' | 'recursive_box',
-                      })
-                    }
+                    onChange={(e) => {
+                      const nextKind = e.target.value as AnyContainerEntity['kind'];
+                      if (nextKind === 'epsilon_box') {
+                        runCommand({
+                          type: 'update_container_props',
+                          entityId: inspectedContainer.entityId,
+                          kind: 'epsilon_box',
+                        });
+                      } else {
+                        const fallbackTarget =
+                          inspectedContainer.kind !== 'epsilon_box'
+                            ? inspectedContainer.targetSpaceId
+                            : document.level.rootSpaceId;
+                        runCommand({
+                          type: 'update_container_props',
+                          entityId: inspectedContainer.entityId,
+                          kind: nextKind,
+                          targetSpaceId: fallbackTarget,
+                        });
+                      }
+                    }}
                   >
                     <option value="container_box">container_box</option>
                     <option value="recursive_box">recursive_box</option>
+                    <option value="infinity_box">infinity_box (∞)</option>
+                    <option value="epsilon_box">epsilon_box (ε)</option>
                   </select>
                 </div>
 
-                <div className="field-group">
-                  <label className="field-label" htmlFor="inspector-target">
-                    Target Space (targetSpaceId)
-                  </label>
-                  <select
-                    id="inspector-target"
-                    className="select-control"
-                    value={inspectedContainer.targetSpaceId}
-                    onChange={(e) =>
-                      runCommand({
-                        type: 'update_container_props',
-                        entityId: inspectedContainer.entityId,
-                        targetSpaceId: e.target.value,
-                      })
-                    }
-                  >
-                    {document.level.spaces.map((s) => (
-                      <option key={s.spaceId} value={s.spaceId}>
-                        {s.spaceId} ({s.width}×{s.height})
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                {inspectedContainer.kind !== 'epsilon_box' ? (
+                  <div className="field-group">
+                    <label className="field-label" htmlFor="inspector-target">
+                      Target Space (targetSpaceId)
+                    </label>
+                    <select
+                      id="inspector-target"
+                      className="select-control"
+                      value={inspectedContainer.targetSpaceId}
+                      onChange={(e) =>
+                        runCommand({
+                          type: 'update_container_props',
+                          entityId: inspectedContainer.entityId,
+                          targetSpaceId: e.target.value,
+                        })
+                      }
+                    >
+                      {document.level.spaces.map((s) => (
+                        <option key={s.spaceId} value={s.spaceId}>
+                          {s.spaceId} ({s.width}×{s.height})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                ) : (
+                  <div className="field-group">
+                    <span className="field-label">Virtual Chamber Chain</span>
+                    <span className="pill pill-accent mono">
+                      __eps:{inspectedContainer.instanceId}:k (3×3)
+                    </span>
+                  </div>
+                )}
 
                 <div className="field-group">
                   <label className="field-label" htmlFor="inspector-color">
@@ -1219,77 +1409,122 @@ export function EditorView({
                 </div>
               </div>
 
-              <label className="checkbox-row">
-                <input
-                  type="checkbox"
-                  data-testid="inspector-immovable-checkbox"
-                  checked={inspectedContainer.immovable === true}
-                  onChange={(e) =>
-                    runCommand({
-                      type: 'update_container_props',
-                      entityId: inspectedContainer.entityId,
-                      immovable: e.target.checked,
-                    })
-                  }
-                />
-                <span>
-                  <strong>Immovable container</strong> (cannot be pushed or swallowed; pushing
-                  enters directly)
-                </span>
-              </label>
+              <div className="inspector-flags-row">
+                <label className="checkbox-row">
+                  <input
+                    type="checkbox"
+                    data-testid="inspector-immovable-checkbox"
+                    checked={inspectedContainer.immovable === true}
+                    onChange={(e) =>
+                      runCommand({
+                        type: 'update_container_props',
+                        entityId: inspectedContainer.entityId,
+                        immovable: e.target.checked,
+                      })
+                    }
+                  />
+                  <span>
+                    <strong>Immovable</strong> (cannot be pushed/swallowed)
+                  </span>
+                </label>
 
-              <div className="openings-inspector">
-                <span className="field-label">
-                  Derived Perimeter Openings of <code>{inspectedContainer.targetSpaceId}</code>{' '}
-                  (paint/erase border walls in target space to configure)
-                </span>
-                <div className="openings-toggle-grid">
-                  {DIRECTIONS.map((dir) => {
-                    const info = inspectedTargetPerimeter?.[dir];
-                    const statusLabel = !info
-                      ? 'Missing Space'
-                      : info.canEnter
-                        ? 'Entry + Exit'
-                        : info.exitOnly
-                          ? 'Exit Only'
-                          : 'Closed';
-                    const cardClass = !info
-                      ? 'opening-toggle-error'
-                      : info.canEnter
-                        ? 'opening-toggle-on'
-                        : info.exitOnly
-                          ? 'opening-toggle-exit-only'
-                          : '';
-                    const cellsSummary =
-                      info && info.openCells.length > 0
-                        ? info.openCells.map((c) => `(${c.x},${c.y})`).join(' ')
-                        : 'all walled';
+                <label className="checkbox-row">
+                  <input
+                    type="checkbox"
+                    data-testid="inspector-fliph-checkbox"
+                    checked={inspectedContainer.flipH === true}
+                    onChange={(e) =>
+                      runCommand({
+                        type: 'update_container_props',
+                        entityId: inspectedContainer.entityId,
+                        flipH: e.target.checked,
+                      })
+                    }
+                  />
+                  <span>
+                    <strong>Flip H (↔)</strong> mirror LEFT/RIGHT
+                  </span>
+                </label>
 
-                    return (
-                      <div key={dir} className={`opening-toggle ${cardClass}`}>
-                        <span>
-                          <strong>
-                            {dir} · {statusLabel}
-                          </strong>
-                          <small>{cellsSummary}</small>
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
+                <label className="checkbox-row">
+                  <input
+                    type="checkbox"
+                    data-testid="inspector-flipv-checkbox"
+                    checked={inspectedContainer.flipV === true}
+                    onChange={(e) =>
+                      runCommand({
+                        type: 'update_container_props',
+                        entityId: inspectedContainer.entityId,
+                        flipV: e.target.checked,
+                      })
+                    }
+                  />
+                  <span>
+                    <strong>Flip V (↕)</strong> mirror UP/DOWN
+                  </span>
+                </label>
               </div>
+
+              {inspectedContainer.kind === 'epsilon_box' ? (
+                <p className="muted-copy">
+                  Virtual <code>3×3</code> wall-free chambers — all 4 sides open Entry + Exit
+                  recursively into <code>__eps:{inspectedContainer.instanceId}:k</code>.
+                </p>
+              ) : (
+                <div className="openings-inspector">
+                  <span className="field-label">
+                    Derived Perimeter Openings of <code>{inspectedContainer.targetSpaceId}</code>{' '}
+                    (paint/erase border walls in target space to configure)
+                  </span>
+                  <div className="openings-toggle-grid">
+                    {DIRECTIONS.map((dir) => {
+                      const info = inspectedTargetPerimeter?.[dir];
+                      const statusLabel = !info
+                        ? 'Missing Space'
+                        : info.canEnter
+                          ? 'Entry + Exit'
+                          : info.exitOnly
+                            ? 'Exit Only'
+                            : 'Closed';
+                      const cardClass = !info
+                        ? 'opening-toggle-error'
+                        : info.canEnter
+                          ? 'opening-toggle-on'
+                          : info.exitOnly
+                            ? 'opening-toggle-exit-only'
+                            : '';
+                      const cellsSummary =
+                        info && info.openCells.length > 0
+                          ? info.openCells.map((c) => `(${c.x},${c.y})`).join(' ')
+                          : 'all walled';
+
+                      return (
+                        <div key={dir} className={`opening-toggle ${cardClass}`}>
+                          <span>
+                            <strong>
+                              {dir} · {statusLabel}
+                            </strong>
+                            <small>{cellsSummary}</small>
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
           ) : (
             <p className="muted-copy">
-              Place a <code>container_box</code> or <code>recursive_box</code> on the grid to
-              inspect its target space perimeter gates, immovable flag, and orthogonal color.
+              Place a <code>container_box</code>, <code>recursive_box</code>,{' '}
+              <code>infinity_box</code>, or <code>epsilon_box</code> on the grid to inspect its
+              perimeter gates, flip axes, immovable flag, and orthogonal color.
             </p>
           )}
         </section>
 
         <section className="panel">
           <div className="panel-header">
-            <h2>Canonical Level JSON (v2 + v1 Upcaster)</h2>
+            <h2>Canonical Level JSON (v3 + v1/v2 Upcaster)</h2>
             <div className="inline-actions">
               <button
                 type="button"
@@ -1315,7 +1550,7 @@ export function EditorView({
             data-testid="editor-json-textarea"
             aria-label="Level definition JSON"
             rows={7}
-            placeholder="Export v2 canonical JSON, or paste a v1/v2 LevelDefinition JSON and click Import JSON (v1 levels automatically upcast to v2)."
+            placeholder="Export v3 canonical JSON, or paste a v1/v2/v3 LevelDefinition JSON and click Import JSON (older levels automatically upcast to v3)."
             value={jsonText}
             onChange={(e) => setJsonText(e.target.value)}
           />
@@ -1426,7 +1661,7 @@ export function EditorView({
           ) : null}
 
           <div className="rules-checklist">
-            <h3>7 Structural Rules (v2.0.0)</h3>
+            <h3>7 Structural Rules (v3.0.0)</h3>
             <ul>
               {GR09_RULES.map((item) => {
                 const errCount = structuralErrorsByRule.get(item.rule) ?? 0;

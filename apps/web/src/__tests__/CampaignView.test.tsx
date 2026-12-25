@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import type { Direction } from '@parabox/shared';
 import { App } from '../App';
+import { findCampaignLevelById } from '../data/campaign';
 import { CAMPAIGN_PROGRESS_STORAGE_KEY } from '../data/campaignProgress';
 
 afterEach(() => {
@@ -8,8 +10,24 @@ afterEach(() => {
   window.localStorage.removeItem(CAMPAIGN_PROGRESS_STORAGE_KEY);
 });
 
-describe('CampaignView — 5-world map, progression, celebration auto-advance, and Infinite Procedural Generator', () => {
-  it('displays 15 campaign nodes with progressive unlocking, solves 1-1, and auto-advances to 1-2', () => {
+const DIR_TESTID: Record<Direction, string> = {
+  UP: 'touch-up',
+  DOWN: 'touch-down',
+  LEFT: 'touch-left',
+  RIGHT: 'touch-right',
+};
+
+function clickSolution(campaignId: string): void {
+  const entry = findCampaignLevelById(campaignId)!;
+  for (const action of entry.solutionInputs) {
+    if (action.type === 'move') {
+      fireEvent.click(screen.getByTestId(DIR_TESTID[action.direction]));
+    }
+  }
+}
+
+describe('CampaignView v3 — 5-world map, progression, celebration auto-advance, and Infinite Procedural Generator', () => {
+  it('displays 15 challenging campaign nodes with progressive unlocking, solves 1-1 (13 moves), and auto-advances to 1-2', () => {
     vi.useFakeTimers();
     render(<App />);
 
@@ -22,23 +40,17 @@ describe('CampaignView — 5-world map, progression, celebration auto-advance, a
     expect(node2.getAttribute('data-status')).toBe('locked');
     expect(node2.hasAttribute('disabled')).toBe(true);
 
-    // Launch 1-1 First Threshold
+    // Launch 1-1 Anchored Alcove
     fireEvent.click(node1);
     expect(screen.getByTestId('campaign-banner').textContent).toContain('1-1');
 
-    // Solve 1-1 in 7 moves: R, R, R, L, L, L, U
-    fireEvent.click(screen.getByTestId('touch-right'));
-    fireEvent.click(screen.getByTestId('touch-right'));
-    fireEvent.click(screen.getByTestId('touch-right'));
-    fireEvent.click(screen.getByTestId('touch-left'));
-    fireEvent.click(screen.getByTestId('touch-left'));
-    fireEvent.click(screen.getByTestId('touch-left'));
-    fireEvent.click(screen.getByTestId('touch-up'));
+    // Solve 1-1 via its BFS-optimal 13-move sequence
+    clickSolution('w1-1-threshold');
 
     expect(screen.getByTestId('victory-overlay')).toBeDefined();
     expect(screen.getByTestId('victory-countdown').textContent).toContain('1-2');
 
-    // Advance timer past 2.8s -> automatically transitions to 1-2 Push Before Enter
+    // Advance timer past 2.8s -> automatically transitions to 1-2 Corner Backstop
     act(() => {
       vi.advanceTimersByTime(3_000);
     });
@@ -57,25 +69,22 @@ describe('CampaignView — 5-world map, progression, celebration auto-advance, a
     );
   });
 
-  it('cancels auto-advance when clicking Stay and supports Unlock All', () => {
+  it('cancels auto-advance when clicking Stay and supports Unlock All including Infinity & Epsilon levels', () => {
     vi.useFakeTimers();
     render(<App />);
     fireEvent.click(screen.getByTestId('nav-campaign'));
 
-    // Unlock all makes World 5 Finale clickable immediately
+    // Unlock all makes World 5 Infinity & Epsilon Finale clickable immediately
     fireEvent.click(screen.getByTestId('campaign-unlock-all-btn'));
-    const node53 = screen.getByTestId('campaign-node-w5-3-ouroboros-finale');
+    expect(screen.getByTestId('campaign-node-w5-2-infinity-horizon').getAttribute('data-status')).toBe(
+      'unlocked',
+    );
+    const node53 = screen.getByTestId('campaign-node-w5-3-epsilon-abyss');
     expect(node53.getAttribute('data-status')).toBe('unlocked');
 
     // Launch 1-1, solve, click Stay -> stays on 1-1 even after 5 seconds
     fireEvent.click(screen.getByTestId('campaign-node-w1-1-threshold'));
-    fireEvent.click(screen.getByTestId('touch-right'));
-    fireEvent.click(screen.getByTestId('touch-right'));
-    fireEvent.click(screen.getByTestId('touch-right'));
-    fireEvent.click(screen.getByTestId('touch-left'));
-    fireEvent.click(screen.getByTestId('touch-left'));
-    fireEvent.click(screen.getByTestId('touch-left'));
-    fireEvent.click(screen.getByTestId('touch-up'));
+    clickSolution('w1-1-threshold');
 
     expect(screen.getByTestId('victory-countdown')).toBeDefined();
     fireEvent.click(screen.getByTestId('victory-stay-btn'));
@@ -87,7 +96,7 @@ describe('CampaignView — 5-world map, progression, celebration auto-advance, a
     expect(screen.getByTestId('campaign-banner').textContent).toContain('1-1');
   });
 
-  it('generates deterministic BFS-certified procedural puzzles and launches them in Play or Editor', () => {
+  it('generates deterministic v3 BFS-certified procedural puzzles and launches them in Play or Editor', () => {
     render(<App />);
     fireEvent.click(screen.getByTestId('nav-campaign'));
 

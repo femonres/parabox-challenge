@@ -7,6 +7,10 @@ export interface TouchControlsProps {
   readonly moveDisabled?: boolean;
   readonly undoDisabled?: boolean;
   readonly resetDisabled?: boolean;
+  readonly compactMobile?: boolean;
+  readonly canPeekOut?: boolean;
+  readonly peekOut?: boolean;
+  readonly onTogglePeekOut?: () => void;
 }
 
 export function TouchControls({
@@ -16,10 +20,14 @@ export function TouchControls({
   moveDisabled = false,
   undoDisabled = false,
   resetDisabled = false,
+  compactMobile = false,
+  canPeekOut = false,
+  peekOut = false,
+  onTogglePeekOut,
 }: TouchControlsProps) {
   return (
     <section
-      className="touch-controls-panel"
+      className={`touch-controls-panel ${compactMobile ? 'touch-controls-mobile' : ''}`}
       data-testid="touch-controls"
       aria-label="Touch and quick controls"
     >
@@ -75,7 +83,11 @@ export function TouchControls({
         <div className="touch-dpad-spacer" aria-hidden="true" />
       </div>
 
-      <div className="touch-actions" role="group" aria-label="Session actions">
+      <div
+        className={`touch-actions ${compactMobile ? 'touch-actions-mobile' : ''}`}
+        role="group"
+        aria-label="Session actions"
+      >
         <button
           type="button"
           className="btn btn-secondary"
@@ -96,6 +108,18 @@ export function TouchControls({
         >
           ↺ Reset
         </button>
+        {compactMobile && canPeekOut && onTogglePeekOut ? (
+          <button
+            type="button"
+            className={`btn ${peekOut ? 'btn-primary' : 'btn-outline'}`}
+            data-testid="peek-out-btn"
+            aria-pressed={peekOut}
+            aria-label={peekOut ? 'Stop peeking outside' : 'Peek outside into parent space'}
+            onClick={onTogglePeekOut}
+          >
+            {peekOut ? '◉ Peeking' : '◎ Peek'}
+          </button>
+        ) : null}
         <button
           type="button"
           className={`btn ${isReady ? 'btn-success' : 'btn-outline'}`}

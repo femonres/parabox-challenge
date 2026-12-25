@@ -27,10 +27,10 @@ const DIFFICULTY_OPTIONS: ReadonlyArray<{
   readonly label: string;
   readonly hint: string;
 }> = [
-  { id: 'intro', label: 'Intro', hint: 'Single container entry & exit' },
-  { id: 'standard', label: 'Standard', hint: 'Push-before-enter & nested boxes' },
-  { id: 'advanced', label: 'Advanced', hint: 'Multi-gate swallow & colored vaults' },
-  { id: 'paradox', label: 'Paradox', hint: 'Self-containing recursive rooms' },
+  { id: 'intro', label: 'Intro', hint: '8–14 moves · Container entry, exit & obstacles' },
+  { id: 'standard', label: 'Standard', hint: '12–22 moves · Swallow, Swap & Flip containers' },
+  { id: 'advanced', label: 'Advanced', hint: '15–28 moves · Plates, Gates, Ice & Clones' },
+  { id: 'paradox', label: 'Paradox', hint: '14–30 moves · Ouroboros, ∞ & ε spaces' },
 ];
 
 function createRandomSeed(): string {
@@ -187,8 +187,8 @@ export function CampaignView({
             <span className="pill pill-ok">BFS Certified</span>
           </div>
           <p className="muted-copy">
-            Generate deterministic <code>v2.0.0</code> recursive puzzles from any shareable seed.
-            Every puzzle is solved by BFS and verified via <code>verifyReplay</code>.
+            Generate deterministic <code>v3.0.0</code> BFS anti-triviality puzzles from any shareable
+            seed. Every puzzle is solved by BFS and verified via <code>verifyReplay</code>.
           </p>
 
           <div className="form-stack" style={{ marginTop: '0.8rem' }}>

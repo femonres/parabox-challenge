@@ -13,6 +13,8 @@ import {
   createInitialState,
   createReplayRecorder,
   finalizeReplay,
+  getActiveParentContext,
+  getChannelStates,
   recordReplayStep,
   step,
   type EngineState,
@@ -28,9 +30,41 @@ import {
 import { CURATED_LEVELS, findCatalogLevel } from '../data/catalog';
 import { GameBoard } from './GameBoard';
 import type { AsyncAttemptLaunch } from './HubView';
+import {
+  MultiplayerLiveStrip,
+  type MultiplayerOpponentSummary,
+} from './MultiplayerLiveStrip';
 import { TouchControls } from './TouchControls';
 
 const AUTO_ADVANCE_MS = 2_800;
+const MOBILE_MEDIA_QUERY = '(max-width: 768px)';
+
+function useIsMobileViewport(): boolean {
+  const [isMobile, setIsMobile] = useState<boolean>(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return false;
+    }
+    return window.matchMedia(MOBILE_MEDIA_QUERY).matches;
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return;
+    }
+    const mql = window.matchMedia(MOBILE_MEDIA_QUERY);
+    setIsMobile(mql.matches);
+    const onChange = (event: MediaQueryListEvent) => {
+      setIsMobile(event.matches);
+    };
+    if (typeof mql.addEventListener === 'function') {
+      mql.addEventListener('change', onChange);
+      return () => mql.removeEventListener('change', onChange);
+    }
+    return undefined;
+  }, []);
+
+  return isMobile;
+}
 
 export interface PlaytestSession {
   readonly id: number;
@@ -56,6 +90,7 @@ export interface PlayViewProps {
   readonly asyncAttempt: AsyncAttemptSession | null;
   readonly campaignSession: CampaignPlaySession | null;
   readonly apiClient: ParaboxApiClient;
+  readonly opponents?: ReadonlyArray<MultiplayerOpponentSummary>;
   readonly onExitPlaytest: () => void;
   readonly onClearPlaytest: () => void;
   readonly onExitAsyncAttempt: () => void;
@@ -74,6 +109,7 @@ interface PlaySessionState {
   readonly state: EngineState;
   readonly recorder: ReplayRecorderState;
   readonly lastEvents: ReadonlyArray<EngineEvent>;
+  readonly lastGateOpened: boolean;
   readonly actionSeq: number;
   readonly startedAtMs: number;
   readonly capturedSolvedReplay: ReplayPayload | null;
@@ -112,6 +148,7 @@ function createSession(
       state: fallbackInit.state,
       recorder: createReplayRecorder(fallbackInit.state),
       lastEvents: [],
+      lastGateOpened: false,
       actionSeq: 0,
       startedAtMs: Date.now(),
       capturedSolvedReplay: null,
@@ -127,6 +164,7 @@ function createSession(
       ...(options?.levelVersionId !== undefined ? { levelVersionId: options.levelVersionId } : {}),
     }),
     lastEvents: [],
+    lastGateOpened: false,
     actionSeq: 0,
     startedAtMs: Date.now(),
     capturedSolvedReplay: null,
@@ -149,6 +187,10 @@ function formatLastEvent(events: ReadonlyArray<EngineEvent>): string {
   const swallowed = events.find((e) => e.type === 'entered_box' && e.cause === 'swallowed');
   if (swallowed && swallowed.type === 'entered_box') {
     return `entered_box [swallowed] (${swallowed.fromSpaceId} → ${swallowed.toSpaceId})`;
+  }
+  const swapped = events.find((e) => e.type === 'entity_moved' && e.cause === 'swapped');
+  if (swapped && swapped.type === 'entity_moved') {
+    return `entity_moved [swapped] (${swapped.direction})`;
   }
   const entered = events.find((e) => e.type === 'entered_box');
   if (entered && entered.type === 'entered_box') {
@@ -173,11 +215,26 @@ function formatLastEvent(events: ReadonlyArray<EngineEvent>): string {
   return last?.type ?? 'ready';
 }
 
+function didAnyChannelActivate(prevState: EngineState, nextState: EngineState): boolean {
+  if (prevState.compiled.pressurePlates.length === 0) {
+    return false;
+  }
+  const prevChannels = getChannelStates(prevState);
+  const nextChannels = getChannelStates(nextState);
+  for (const [channel, active] of nextChannels) {
+    if (active && prevChannels.get(channel) !== true) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export function PlayView({
   playtest,
   asyncAttempt,
   campaignSession,
   apiClient,
+  opponents = [],
   onExitPlaytest,
   onClearPlaytest,
   onExitAsyncAttempt,
@@ -189,8 +246,12 @@ export function PlayView({
   onPlaytestSolved,
   onOpenReplay,
 }: PlayViewProps) {
+  const isMobile = useIsMobileViewport();
   const [selectedCatalogId, setSelectedCatalogId] = useState<string>(CURATED_LEVELS[0]!.id);
   const [isReady, setIsReady] = useState<boolean>(false);
+  const [peekOut, setPeekOut] = useState<boolean>(false);
+  const [focusMode, setFocusMode] = useState<boolean>(false);
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState<boolean>(false);
   const [isSubmittingSolution, setIsSubmittingSolution] = useState<boolean>(false);
   const [submitResult, setSubmitResult] = useState<SubmitSolutionResponse | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -222,6 +283,26 @@ export function PlayView({
   const lastAsyncIdRef = useRef<number | null>(asyncAttempt?.id ?? null);
   const lastCampaignIdRef = useRef<number | null>(campaignSession?.id ?? null);
 
+  // Close mobile drawer cleanly on Escape or viewport switch to desktop
+  useEffect(() => {
+    if (!isMobile && mobileDrawerOpen) {
+      setMobileDrawerOpen(false);
+    }
+  }, [isMobile, mobileDrawerOpen]);
+
+  useEffect(() => {
+    if (!mobileDrawerOpen) {
+      return;
+    }
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setMobileDrawerOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [mobileDrawerOpen]);
+
   // Sync whenever a new playtest session is launched from Editor View.
   useEffect(() => {
     if (playtest && playtest.id !== lastPlaytestIdRef.current) {
@@ -229,6 +310,7 @@ export function PlayView({
       lastNotifiedPlaytestRef.current = null;
       setVictoryDismissed(false);
       setCountdownMs(null);
+      setPeekOut(false);
       const defaultMode: EngineMode =
         playtest.level.category === 'competitive' ? 'competitive' : 'normal';
       setSession(createSession(playtest.level, defaultMode));
@@ -237,6 +319,7 @@ export function PlayView({
       lastNotifiedPlaytestRef.current = null;
       setVictoryDismissed(false);
       setCountdownMs(null);
+      setPeekOut(false);
       const catalogEntry = findCatalogLevel(selectedCatalogId) ?? CURATED_LEVELS[0]!;
       setSession((prev) => createSession(catalogEntry.level, prev.mode));
     } else if (!playtest) {
@@ -254,6 +337,7 @@ export function PlayView({
       setIsSubmittingSolution(false);
       setVictoryDismissed(false);
       setCountdownMs(null);
+      setPeekOut(false);
       setSession(
         createSession(asyncAttempt.definition, asyncAttempt.attempt?.mode ?? 'competitive', {
           maxUndoCount: asyncAttempt.attempt?.maxUndoCount,
@@ -266,6 +350,7 @@ export function PlayView({
       setSubmitError(null);
       setVictoryDismissed(false);
       setCountdownMs(null);
+      setPeekOut(false);
       const catalogEntry = findCatalogLevel(selectedCatalogId) ?? CURATED_LEVELS[0]!;
       setSession((prev) => createSession(catalogEntry.level, prev.mode));
     } else if (!asyncAttempt) {
@@ -280,12 +365,14 @@ export function PlayView({
       lastNotifiedCampaignSolveRef.current = null;
       setVictoryDismissed(false);
       setCountdownMs(null);
+      setPeekOut(false);
       setSession(createSession(campaignSession.level, 'normal'));
     } else if (!campaignSession && lastCampaignIdRef.current !== null && !playtest && !asyncAttempt) {
       lastCampaignIdRef.current = null;
       lastNotifiedCampaignSolveRef.current = null;
       setVictoryDismissed(false);
       setCountdownMs(null);
+      setPeekOut(false);
       const catalogEntry = findCatalogLevel(selectedCatalogId) ?? CURATED_LEVELS[0]!;
       setSession((prev) => createSession(catalogEntry.level, prev.mode));
     } else if (!campaignSession) {
@@ -297,9 +384,9 @@ export function PlayView({
   // Play procedural Web Audio feedback after each dispatched action.
   useEffect(() => {
     if (session.actionSeq > 0 && session.lastEvents.length > 0) {
-      playSoundForEvents(session.lastEvents);
+      playSoundForEvents(session.lastEvents, { gateOpened: session.lastGateOpened });
     }
-  }, [session.actionSeq, session.lastEvents]);
+  }, [session.actionSeq, session.lastEvents, session.lastGateOpened]);
 
   // Notify Editor View cleanly after React commits a solved playtest replay.
   useEffect(() => {
@@ -357,8 +444,6 @@ export function PlayView({
     return CURATED_LEVELS[idx + 1] ?? null;
   }, [playtest, asyncAttempt, campaignSession, selectedCatalogId]);
 
-  // Auto-advance timer: strictly enabled ONLY in Campaign progression when next level exists
-  // (never during Playtest, Ranked Async Attempt, or Quick Play catalog).
   const autoAdvanceEligible =
     campaignSession !== null &&
     campaignSession.kind === 'campaign' &&
@@ -397,6 +482,7 @@ export function PlayView({
       const result = step(prev.state, action);
       const nextRecorder = recordReplayStep(prev.recorder, action, result);
       const nextState = result.nextState;
+      const gateOpened = result.accepted && didAnyChannelActivate(prev.state, nextState);
 
       let capturedSolvedReplay = prev.capturedSolvedReplay;
       if (result.accepted && nextState.status === 'solved' && prev.state.status !== 'solved') {
@@ -409,6 +495,7 @@ export function PlayView({
         state: nextState,
         recorder: nextRecorder,
         lastEvents: result.events,
+        lastGateOpened: gateOpened,
         actionSeq: prev.actionSeq + 1,
         capturedSolvedReplay,
       };
@@ -438,12 +525,14 @@ export function PlayView({
     setSubmitError(null);
     setVictoryDismissed(false);
     setCountdownMs(null);
+    setPeekOut(false);
     setSession((prev) => createSession(entry.level, prev.mode));
   };
 
   const handleModeChange = (nextMode: EngineMode) => {
     setVictoryDismissed(false);
     setCountdownMs(null);
+    setPeekOut(false);
     setSession((prev) =>
       createSession(prev.level, nextMode, {
         ...(asyncAttempt ? { levelVersionId: asyncAttempt.levelVersionId } : {}),
@@ -476,6 +565,7 @@ export function PlayView({
 
   const handleOpenRecordedReplay = () => {
     setVictoryDismissed(true);
+    setMobileDrawerOpen(false);
     const elapsedMs = Math.max(0, Date.now() - session.startedAtMs);
     const replay =
       session.capturedSolvedReplay ??
@@ -512,6 +602,9 @@ export function PlayView({
   const player = session.state.entities.get(session.state.compiled.playerEntityId);
   const activeSpaceId = player?.spaceId ?? session.state.compiled.rootSpaceId;
   const containmentDepth = player?.containmentStack.length ?? 0;
+  const parentCtx = useMemo(() => getActiveParentContext(session.state), [session.state]);
+  const canPeekOut = containmentDepth > 0 || parentCtx !== null;
+
   const remainingUndos =
     session.state.maxUndoCount === null
       ? '∞'
@@ -577,171 +670,497 @@ export function PlayView({
     </div>
   ) : null;
 
-  return (
-    <div className="view-grid view-grid-play">
-      <div className="primary-column">
-        {campaignSession ? (
-          <div className="banner banner-campaign" data-testid="campaign-banner" role="status">
-            <div className="banner-content">
-              <strong>
-                {campaignSession.worldTitle} · {campaignSession.stageLabel}{' '}
-                {campaignSession.level.title}
-              </strong>
+  const bannersNode = (
+    <>
+      {campaignSession ? (
+        <div
+          className={`banner banner-campaign ${isMobile ? 'banner-compact' : ''}`}
+          data-testid="campaign-banner"
+          role="status"
+        >
+          <div className="banner-content">
+            <strong>
+              {campaignSession.stageLabel} · {campaignSession.level.title}
+            </strong>
+            {!isMobile ? (
               <span>
-                Par: <strong>{campaignSession.parMoves} moves</strong>
+                {campaignSession.worldTitle} · Par: <strong>{campaignSession.parMoves} moves</strong>
                 {campaignSession.kind === 'campaign'
                   ? ' · Auto-advances on completion'
                   : ' · Certified procedural puzzle'}
               </span>
-            </div>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={onExitCampaign}
-            >
-              ← Back to Map
-            </button>
+            ) : (
+              <span>Par {campaignSession.parMoves}</span>
+            )}
           </div>
-        ) : null}
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={onExitCampaign}
+          >
+            ← Map
+          </button>
+        </div>
+      ) : null}
 
-        {asyncAttempt ? (
-          <div className="banner banner-playtest" data-testid="async-attempt-banner" role="status">
-            <div className="banner-content">
-              <strong>{asyncAttempt.sourceLabel}</strong>
+      {asyncAttempt ? (
+        <div
+          className={`banner banner-playtest ${isMobile ? 'banner-compact' : ''}`}
+          data-testid="async-attempt-banner"
+          role="status"
+        >
+          <div className="banner-content">
+            <strong>{asyncAttempt.sourceLabel}</strong>
+            {!isMobile ? (
               <span>
                 {asyncAttempt.attempt
                   ? `Server Attempt ${asyncAttempt.attempt.attemptId.slice(0, 8)} · mode: ${asyncAttempt.attempt.mode} · started ${asyncAttempt.attempt.startedAt}`
                   : 'Guest preview (connect with a JWT in Hub to submit ranked solutions).'}
               </span>
-              {submitResult || submitError ? (
-                <div
-                  className={`async-submit-box ${submitError ? 'async-submit-error' : 'async-submit-ok'}`}
-                  data-testid="async-submit-result"
+            ) : null}
+            {submitResult || submitError ? (
+              <div
+                className={`async-submit-box ${submitError ? 'async-submit-error' : 'async-submit-ok'}`}
+                data-testid="async-submit-result"
+              >
+                {submitError ? (
+                  <span>Submission failed: {submitError}</span>
+                ) : submitResult ? (
+                  <span>
+                    Verified! Rank:{' '}
+                    <strong>
+                      {submitResult.rank !== null ? `#${submitResult.rank}` : 'Unranked'}
+                    </strong>{' '}
+                    · {submitResult.moveCount} moves · Server time:{' '}
+                    <strong>{submitResult.durationMs} ms</strong> ·{' '}
+                    <strong>
+                      {submitResult.improved ? 'New Personal Best (improved)' : 'Verified'}
+                    </strong>
+                  </span>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+          <div className="inline-actions">
+            <button
+              type="button"
+              className="btn btn-success btn-sm"
+              data-testid="submit-solution-btn"
+              disabled={
+                !asyncAttempt.attempt ||
+                session.state.status !== 'solved' ||
+                isSubmittingSolution ||
+                submitResult !== null
+              }
+              onClick={() => void handleSubmitAsyncSolution()}
+            >
+              {isSubmittingSolution
+                ? 'Submitting…'
+                : submitResult
+                  ? '✓ Submitted'
+                  : 'Submit Solution'}
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={onExitAsyncAttempt}
+            >
+              ← Hub
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {playtest ? (
+        <div
+          className={`banner banner-playtest ${isMobile ? 'banner-compact' : ''}`}
+          data-testid="playtest-banner"
+          role="status"
+        >
+          <div className="banner-content">
+            <strong>Playtest: {playtest.level.title}</strong>
+            <span>
+              {session.capturedSolvedReplay
+                ? `Solved in ${session.capturedSolvedReplay.moveCount} moves — verified replay attached!`
+                : 'Solve this level to attach an authoritative verification replay.'}
+            </span>
+          </div>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            data-testid="return-to-editor-btn"
+            onClick={onExitPlaytest}
+          >
+            ← Editor
+          </button>
+        </div>
+      ) : null}
+
+      {session.initError ? (
+        <div className="banner banner-error" role="alert">
+          {session.initError}
+        </div>
+      ) : null}
+    </>
+  );
+
+  const legendNode = (
+    <div className="legend-list" aria-label="Visual legend">
+      <div className="legend-item">
+        <span className="legend-swatch swatch-player" />
+        <span>Player (Space / Peek Out to inspect parent room)</span>
+      </div>
+      <div className="legend-item">
+        <span className="legend-swatch swatch-entry-exit" />
+        <span>Cyan notch = Central Entry + Exit / Swallow gate</span>
+      </div>
+      <div className="legend-item">
+        <span className="legend-swatch swatch-exit-only" />
+        <span>Amber notch = Lateral / Even Exit-Only gate</span>
+      </div>
+      <div className="legend-item">
+        <span className="legend-swatch swatch-swap" />
+        <span>Swap Box (⇄ trades places when blocked)</span>
+      </div>
+      <div className="legend-item">
+        <span className="legend-swatch swatch-infinity" />
+        <span>∞ Infinity Shell / ε Epsilon Fractal Chamber</span>
+      </div>
+      <div className="legend-item">
+        <span className="legend-swatch swatch-ice" />
+        <span>Ice · One-Way · Pressure Plate &amp; Channel Gate</span>
+      </div>
+    </div>
+  );
+
+  // =========================================================================
+  // MOBILE GAME MODE (<= 768px): Clean 100dvh layout without page scroll
+  // =========================================================================
+  if (isMobile) {
+    return (
+      <div className="mobile-play-shell">
+        <header className="mobile-game-bar" data-testid="mobile-game-bar">
+          <div className="mobile-bar-title" title={session.level.title}>
+            {session.level.title}
+          </div>
+          <div className="mobile-bar-pills">
+            <span className="mobile-stat-pill" title="Moves">
+              M <strong data-testid="hud-moves">{session.state.moveCount}</strong>
+            </span>
+            <span className="mobile-stat-pill" title="Goals">
+              G <strong data-testid="hud-goals">{goalsText}</strong>
+            </span>
+            <span className="mobile-stat-pill" title="Depth">
+              D <strong data-testid="hud-depth">{containmentDepth}</strong>
+            </span>
+            <span
+              className={`status-badge status-badge-xs ${
+                session.state.status === 'solved' ? 'status-badge-solved' : 'status-badge-playing'
+              }`}
+              data-testid="hud-status"
+              role="status"
+              aria-live="polite"
+            >
+              {session.state.status}
+            </span>
+            <button
+              type="button"
+              className="btn btn-secondary btn-icon-compact"
+              data-testid="mobile-drawer-btn"
+              aria-expanded={mobileDrawerOpen}
+              aria-controls="mobile-details-drawer"
+              aria-label="Toggle puzzle details and controls"
+              onClick={() => setMobileDrawerOpen((prev) => !prev)}
+            >
+              ⋮
+            </button>
+          </div>
+        </header>
+
+        {bannersNode}
+
+        <MultiplayerLiveStrip opponents={opponents} />
+
+        <div className="mobile-board-slot">
+          <GameBoard
+            state={session.state}
+            events={session.lastEvents}
+            level={session.level}
+            onAction={handleAction}
+            overlay={victoryOverlayNode}
+            compactMobile
+            peekOut={peekOut}
+            onPeekOutChange={setPeekOut}
+          />
+        </div>
+
+        <TouchControls
+          onAction={handleAction}
+          isReady={isReady}
+          onToggleReady={() => setIsReady((prev) => !prev)}
+          compactMobile
+          canPeekOut={canPeekOut}
+          peekOut={peekOut}
+          onTogglePeekOut={() => setPeekOut((prev) => !prev)}
+        />
+
+        {mobileDrawerOpen ? (
+          <div
+            className="mobile-drawer-backdrop"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) {
+                setMobileDrawerOpen(false);
+              }
+            }}
+          >
+            <div
+              id="mobile-details-drawer"
+              className="mobile-details-drawer"
+              data-testid="mobile-details-drawer"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Puzzle controls and telemetry"
+            >
+              <div className="panel-header">
+                <h2>Puzzle Details &amp; Settings</h2>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  aria-label="Close puzzle details"
+                  onClick={() => setMobileDrawerOpen(false)}
                 >
-                  {submitError ? (
-                    <span>Submission failed: {submitError}</span>
-                  ) : submitResult ? (
-                    <span>
-                      Verified! Rank:{' '}
-                      <strong>
-                        {submitResult.rank !== null ? `#${submitResult.rank}` : 'Unranked'}
-                      </strong>{' '}
-                      · {submitResult.moveCount} moves · Server time:{' '}
-                      <strong>{submitResult.durationMs} ms</strong> ·{' '}
-                      <strong>
-                        {submitResult.improved ? 'New Personal Best (improved)' : 'Verified'}
-                      </strong>
-                    </span>
-                  ) : null}
+                  ✕ Close
+                </button>
+              </div>
+
+              <div className="form-stack">
+                <div className="field-group">
+                  <label className="field-label" htmlFor="play-level-select">
+                    Puzzle
+                  </label>
+                  <select
+                    id="play-level-select"
+                    className="select-control"
+                    data-testid="level-select"
+                    value={selectedCatalogId}
+                    onChange={(e) => {
+                      handleCatalogChange(e.target.value);
+                      setMobileDrawerOpen(false);
+                    }}
+                  >
+                    {CURATED_LEVELS.map((entry) => (
+                      <option key={entry.id} value={entry.id}>
+                        {entry.level.title} ({entry.level.category})
+                      </option>
+                    ))}
+                  </select>
                 </div>
-              ) : null}
+
+                <div className="field-group">
+                  <label className="field-label" htmlFor="play-mode-select">
+                    Rules Mode (GR-08)
+                  </label>
+                  <select
+                    id="play-mode-select"
+                    className="select-control"
+                    data-testid="mode-select"
+                    value={session.mode}
+                    onChange={(e) => handleModeChange(e.target.value as EngineMode)}
+                  >
+                    <option value="normal">Normal (Unlimited Undo, Reset Clears)</option>
+                    <option value="competitive">
+                      Competitive (Max {DEFAULT_COMPETITIVE_MAX_UNDO_COUNT} Undos, Persistent Cost)
+                    </option>
+                  </select>
+                </div>
+
+                <button
+                  type="button"
+                  className="btn btn-accent"
+                  data-testid="open-replay-btn"
+                  onClick={handleOpenRecordedReplay}
+                >
+                  ▶ Inspect Replay
+                </button>
+              </div>
+
+              <div className="hud-metrics-grid" style={{ marginTop: '0.8rem' }}>
+                <div className="metric-card">
+                  <span className="metric-label">Undos Used</span>
+                  <span className="metric-value" data-testid="hud-undos">
+                    {session.state.undoCount}
+                  </span>
+                </div>
+                <div className="metric-card">
+                  <span className="metric-label">Remaining Undos</span>
+                  <span className="metric-value" data-testid="hud-remaining-undos">
+                    {remainingUndos}
+                  </span>
+                </div>
+                <div className="metric-card">
+                  <span className="metric-label">Progress</span>
+                  <span className="metric-value" data-testid="hud-progress">
+                    {progressPercent}%
+                  </span>
+                </div>
+                <div className="metric-card">
+                  <span className="metric-label">Active Space</span>
+                  <span className="metric-value mono" style={{ fontSize: '0.88rem' }} data-testid="hud-space">
+                    {activeSpaceId}
+                  </span>
+                </div>
+              </div>
+
+              <dl className="hud-details">
+                <div className="hud-detail-row">
+                  <dt>State Hash (SHA-256)</dt>
+                  <dd
+                    className="mono"
+                    data-testid="hud-hash"
+                    data-full-hash={session.state.stateHash}
+                    title={session.state.stateHash}
+                  >
+                    {session.state.stateHash.slice(0, 16)}…
+                  </dd>
+                </div>
+                <div className="hud-detail-row">
+                  <dt>Last Event</dt>
+                  <dd className="mono" data-testid="hud-last-event" aria-live="polite">
+                    {lastEventText}
+                  </dd>
+                </div>
+                <div className="hud-detail-row">
+                  <dt>Recorded Inputs</dt>
+                  <dd className="mono">
+                    {session.recorder.inputs.length} inputs · {session.recorder.checkpoints.length}{' '}
+                    checkpoints
+                  </dd>
+                </div>
+              </dl>
+
+              {legendNode}
+            </div>
+          </div>
+        ) : null}
+      </div>
+    );
+  }
+
+  // =========================================================================
+  // DESKTOP PUZZLE STUDIO (>= 769px) with optional Focus Mode
+  // =========================================================================
+  return (
+    <div className={`view-grid view-grid-play ${focusMode ? 'view-grid-play-focus' : ''}`}>
+      <div className="primary-column">
+        {bannersNode}
+
+        <MultiplayerLiveStrip opponents={opponents} />
+
+        {focusMode ? (
+          <div className="panel focus-toolbar-row">
+            <div className="focus-pills">
+              <strong>{session.level.title}</strong>
+              <span className="pill pill-accent mono">
+                Moves: <span data-testid="hud-moves">{session.state.moveCount}</span>
+              </span>
+              <span className="pill pill-muted mono">
+                Goals: <span data-testid="hud-goals">{goalsText}</span>
+              </span>
+              <span className="pill pill-muted mono">
+                Depth: <span data-testid="hud-depth">{containmentDepth}</span>
+              </span>
+              <span
+                className={`status-badge ${
+                  session.state.status === 'solved' ? 'status-badge-solved' : 'status-badge-playing'
+                }`}
+                data-testid="hud-status"
+                role="status"
+                aria-live="polite"
+              >
+                {session.state.status}
+              </span>
             </div>
             <div className="inline-actions">
               <button
                 type="button"
-                className="btn btn-success"
-                data-testid="submit-solution-btn"
-                disabled={
-                  !asyncAttempt.attempt ||
-                  session.state.status !== 'solved' ||
-                  isSubmittingSolution ||
-                  submitResult !== null
-                }
-                onClick={() => void handleSubmitAsyncSolution()}
+                className="btn btn-accent btn-sm"
+                data-testid="open-replay-btn"
+                onClick={handleOpenRecordedReplay}
               >
-                {isSubmittingSolution
-                  ? 'Submitting…'
-                  : submitResult
-                    ? '✓ Submitted'
-                    : 'Submit Solution'}
+                ▶ Replay
               </button>
               <button
                 type="button"
-                className="btn btn-secondary"
-                onClick={onExitAsyncAttempt}
+                className="btn btn-primary btn-sm"
+                data-testid="focus-mode-btn"
+                aria-pressed={true}
+                onClick={() => setFocusMode(false)}
               >
-                ← Back to Hub
+                ⤡ Exit Focus
               </button>
             </div>
           </div>
-        ) : null}
-
-        {playtest ? (
-          <div className="banner banner-playtest" data-testid="playtest-banner" role="status">
-            <div className="banner-content">
-              <strong>Editor Playtest: {playtest.level.title}</strong>
-              <span>
-                {session.capturedSolvedReplay
-                  ? `Solved in ${session.capturedSolvedReplay.moveCount} moves — verified replay attached to editor!`
-                  : 'Solve this level to attach an authoritative verification replay for publishing.'}
-              </span>
+        ) : (
+          <div className="panel toolbar-row">
+            <div className="field-group">
+              <label className="field-label" htmlFor="play-level-select">
+                Puzzle
+              </label>
+              <select
+                id="play-level-select"
+                className="select-control"
+                data-testid="level-select"
+                value={selectedCatalogId}
+                onChange={(e) => handleCatalogChange(e.target.value)}
+              >
+                {CURATED_LEVELS.map((entry) => (
+                  <option key={entry.id} value={entry.id}>
+                    {entry.level.title} ({entry.level.category})
+                  </option>
+                ))}
+              </select>
             </div>
-            <button
-              type="button"
-              className="btn btn-primary"
-              data-testid="return-to-editor-btn"
-              onClick={onExitPlaytest}
-            >
-              ← Return to Editor
-            </button>
-          </div>
-        ) : null}
 
-        {session.initError ? (
-          <div className="banner banner-error" role="alert">
-            {session.initError}
-          </div>
-        ) : null}
-
-        <div className="panel toolbar-row">
-          <div className="field-group">
-            <label className="field-label" htmlFor="play-level-select">
-              Puzzle
-            </label>
-            <select
-              id="play-level-select"
-              className="select-control"
-              data-testid="level-select"
-              value={selectedCatalogId}
-              onChange={(e) => handleCatalogChange(e.target.value)}
-            >
-              {CURATED_LEVELS.map((entry) => (
-                <option key={entry.id} value={entry.id}>
-                  {entry.level.title} ({entry.level.category})
+            <div className="field-group">
+              <label className="field-label" htmlFor="play-mode-select">
+                Rules Mode (GR-08)
+              </label>
+              <select
+                id="play-mode-select"
+                className="select-control"
+                data-testid="mode-select"
+                value={session.mode}
+                onChange={(e) => handleModeChange(e.target.value as EngineMode)}
+              >
+                <option value="normal">Normal (Unlimited Undo, Reset Clears)</option>
+                <option value="competitive">
+                  Competitive (Max {DEFAULT_COMPETITIVE_MAX_UNDO_COUNT} Undos, Persistent Cost)
                 </option>
-              ))}
-            </select>
-          </div>
+              </select>
+            </div>
 
-          <div className="field-group">
-            <label className="field-label" htmlFor="play-mode-select">
-              Rules Mode (GR-08)
-            </label>
-            <select
-              id="play-mode-select"
-              className="select-control"
-              data-testid="mode-select"
-              value={session.mode}
-              onChange={(e) => handleModeChange(e.target.value as EngineMode)}
-            >
-              <option value="normal">Normal (Unlimited Undo, Reset Clears)</option>
-              <option value="competitive">
-                Competitive (Max {DEFAULT_COMPETITIVE_MAX_UNDO_COUNT} Undos, Persistent Cost)
-              </option>
-            </select>
+            <div className="toolbar-cta inline-actions">
+              <button
+                type="button"
+                className="btn btn-outline"
+                data-testid="focus-mode-btn"
+                aria-pressed={false}
+                title="Hide secondary panels for distraction-free play"
+                onClick={() => setFocusMode(true)}
+              >
+                ⛶ Focus Mode
+              </button>
+              <button
+                type="button"
+                className="btn btn-accent"
+                data-testid="open-replay-btn"
+                onClick={handleOpenRecordedReplay}
+              >
+                ▶ Inspect Replay
+              </button>
+            </div>
           </div>
-
-          <div className="toolbar-cta">
-            <button
-              type="button"
-              className="btn btn-accent"
-              data-testid="open-replay-btn"
-              onClick={handleOpenRecordedReplay}
-            >
-              ▶ Inspect Replay
-            </button>
-          </div>
-        </div>
+        )}
 
         <GameBoard
           state={session.state}
@@ -749,6 +1168,8 @@ export function PlayView({
           level={session.level}
           onAction={handleAction}
           overlay={victoryOverlayNode}
+          peekOut={peekOut}
+          onPeekOutChange={setPeekOut}
         />
 
         <TouchControls
@@ -758,135 +1179,120 @@ export function PlayView({
         />
       </div>
 
-      <aside className="side-column" aria-label="Puzzle telemetry and guide">
-        <section className="panel hud-panel">
-          <div className="panel-header">
-            <h2>Live Telemetry</h2>
-            <span
-              className={`status-badge ${
-                session.state.status === 'solved' ? 'status-badge-solved' : 'status-badge-playing'
-              }`}
-              data-testid="hud-status"
-              role="status"
-              aria-live="polite"
-            >
-              {session.state.status}
-            </span>
-          </div>
-
-          <div className="hud-metrics-grid">
-            <div className="metric-card">
-              <span className="metric-label">Moves</span>
-              <span className="metric-value" data-testid="hud-moves">
-                {session.state.moveCount}
-              </span>
-            </div>
-            <div className="metric-card">
-              <span className="metric-label">Undos Used</span>
-              <span className="metric-value" data-testid="hud-undos">
-                {session.state.undoCount}
-              </span>
-            </div>
-            <div className="metric-card">
-              <span className="metric-label">Remaining Undos</span>
-              <span className="metric-value" data-testid="hud-remaining-undos">
-                {remainingUndos}
-              </span>
-            </div>
-            <div className="metric-card">
-              <span className="metric-label">Goals</span>
-              <span className="metric-value" data-testid="hud-goals">
-                {goalsText}
-              </span>
-            </div>
-            <div className="metric-card">
-              <span className="metric-label">Progress</span>
-              <span className="metric-value" data-testid="hud-progress">
-                {progressPercent}%
-              </span>
-            </div>
-            <div className="metric-card">
-              <span className="metric-label">Depth</span>
-              <span className="metric-value" data-testid="hud-depth">
-                {containmentDepth}
-              </span>
-            </div>
-          </div>
-
-          <div className="progress-track" aria-hidden="true">
-            <div className="progress-fill" style={{ width: `${progressPercent}%` }} />
-          </div>
-
-          <dl className="hud-details">
-            <div className="hud-detail-row">
-              <dt>Active Space</dt>
-              <dd data-testid="hud-space">{activeSpaceId}</dd>
-            </div>
-            <div className="hud-detail-row">
-              <dt>State Hash (SHA-256)</dt>
-              <dd
-                className="mono"
-                data-testid="hud-hash"
-                data-full-hash={session.state.stateHash}
-                title={session.state.stateHash}
+      {!focusMode ? (
+        <aside className="side-column" aria-label="Puzzle telemetry and guide">
+          <section className="panel hud-panel">
+            <div className="panel-header">
+              <h2>Live Telemetry</h2>
+              <span
+                className={`status-badge ${
+                  session.state.status === 'solved' ? 'status-badge-solved' : 'status-badge-playing'
+                }`}
+                data-testid="hud-status"
+                role="status"
+                aria-live="polite"
               >
-                {session.state.stateHash.slice(0, 16)}…
-              </dd>
+                {session.state.status}
+              </span>
             </div>
-            <div className="hud-detail-row">
-              <dt>Last Event</dt>
-              <dd className="mono" data-testid="hud-last-event" aria-live="polite">
-                {lastEventText}
-              </dd>
-            </div>
-            <div className="hud-detail-row">
-              <dt>Recorded Inputs</dt>
-              <dd className="mono">
-                {session.recorder.inputs.length} inputs · {session.recorder.checkpoints.length}{' '}
-                checkpoints
-              </dd>
-            </div>
-          </dl>
-        </section>
 
-        <section className="panel info-panel">
-          <h3>{session.level.title}</h3>
-          <p className="muted-copy">
-            {activeCatalogEntry?.tagline ??
-              (campaignSession
-                ? `${campaignSession.worldTitle} — Par ${campaignSession.parMoves} moves.`
-                : 'Custom level loaded from the Parabox Challenge Level Editor or API.')}
-          </p>
-          {activeCatalogEntry ? (
-            <div className="tag-list">
-              {activeCatalogEntry.mechanics.map((mech) => (
-                <span key={mech} className="pill pill-subtle">
-                  {mech}
+            <div className="hud-metrics-grid">
+              <div className="metric-card">
+                <span className="metric-label">Moves</span>
+                <span className="metric-value" data-testid="hud-moves">
+                  {session.state.moveCount}
                 </span>
-              ))}
+              </div>
+              <div className="metric-card">
+                <span className="metric-label">Undos Used</span>
+                <span className="metric-value" data-testid="hud-undos">
+                  {session.state.undoCount}
+                </span>
+              </div>
+              <div className="metric-card">
+                <span className="metric-label">Remaining Undos</span>
+                <span className="metric-value" data-testid="hud-remaining-undos">
+                  {remainingUndos}
+                </span>
+              </div>
+              <div className="metric-card">
+                <span className="metric-label">Goals</span>
+                <span className="metric-value" data-testid="hud-goals">
+                  {goalsText}
+                </span>
+              </div>
+              <div className="metric-card">
+                <span className="metric-label">Progress</span>
+                <span className="metric-value" data-testid="hud-progress">
+                  {progressPercent}%
+                </span>
+              </div>
+              <div className="metric-card">
+                <span className="metric-label">Depth</span>
+                <span className="metric-value" data-testid="hud-depth">
+                  {containmentDepth}
+                </span>
+              </div>
             </div>
-          ) : null}
 
-          <div className="legend-list" aria-label="Visual legend">
-            <div className="legend-item">
-              <span className="legend-swatch swatch-player" />
-              <span>Player (hold Space or Peek Out when nested)</span>
+            <div className="progress-track" aria-hidden="true">
+              <div className="progress-fill" style={{ width: `${progressPercent}%` }} />
             </div>
-            <div className="legend-item">
-              <span className="legend-swatch swatch-entry-exit" />
-              <span>Cyan notch = Central Entry + Exit / Swallow gate</span>
-            </div>
-            <div className="legend-item">
-              <span className="legend-swatch swatch-exit-only" />
-              <span>Amber notch = Lateral / Even Exit-Only gate</span>
-            </div>
-            <div className="legend-item">
-              <span className="legend-swatch swatch-recursive" />
-              <span>Recursive Box (live Droste reflection)</span>
-            </div>
-          </div>
-        </section>
-      </aside>
+
+            <dl className="hud-details">
+              <div className="hud-detail-row">
+                <dt>Active Space</dt>
+                <dd data-testid="hud-space">{activeSpaceId}</dd>
+              </div>
+              <div className="hud-detail-row">
+                <dt>State Hash (SHA-256)</dt>
+                <dd
+                  className="mono"
+                  data-testid="hud-hash"
+                  data-full-hash={session.state.stateHash}
+                  title={session.state.stateHash}
+                >
+                  {session.state.stateHash.slice(0, 16)}…
+                </dd>
+              </div>
+              <div className="hud-detail-row">
+                <dt>Last Event</dt>
+                <dd className="mono" data-testid="hud-last-event" aria-live="polite">
+                  {lastEventText}
+                </dd>
+              </div>
+              <div className="hud-detail-row">
+                <dt>Recorded Inputs</dt>
+                <dd className="mono">
+                  {session.recorder.inputs.length} inputs · {session.recorder.checkpoints.length}{' '}
+                  checkpoints
+                </dd>
+              </div>
+            </dl>
+          </section>
+
+          <section className="panel info-panel">
+            <h3>{session.level.title}</h3>
+            <p className="muted-copy">
+              {activeCatalogEntry?.tagline ??
+                (campaignSession
+                  ? `${campaignSession.worldTitle} — Par ${campaignSession.parMoves} moves.`
+                  : 'Custom level loaded from the Parabox Challenge Level Editor or API.')}
+            </p>
+            {activeCatalogEntry ? (
+              <div className="tag-list">
+                {activeCatalogEntry.mechanics.map((mech) => (
+                  <span key={mech} className="pill pill-subtle">
+                    {mech}
+                  </span>
+                ))}
+              </div>
+            ) : null}
+
+            {legendNode}
+          </section>
+        </aside>
+      ) : null}
     </div>
   );
 }

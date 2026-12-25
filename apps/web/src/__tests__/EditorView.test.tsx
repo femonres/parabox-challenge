@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { App } from '../App';
 
-describe('EditorView v2 — perimeter openings, immovable/themeColor, procedural base, v1 upcast, and Playtest', () => {
-  it('supports painting cells, undo/redo, and canonical v2 JSON export/import plus v1→v2 upcaster', () => {
+describe('EditorView v3 — swap/infinity/epsilon tools, flipH/flipV, SpecialTile presets, v1→v3 upcast, and Playtest', () => {
+  it('supports painting cells, undo/redo, canonical v3 JSON export/import, and chained v1→v2→v3 upcaster', () => {
     render(<App />);
     fireEvent.click(screen.getByTestId('nav-editor'));
 
@@ -23,19 +23,19 @@ describe('EditorView v2 — perimeter openings, immovable/themeColor, procedural
     fireEvent.click(screen.getByTestId('editor-redo'));
     expect(screen.getByTestId('editor-cell-0-1').getAttribute('data-wall')).toBe('true');
 
-    // Export canonical v2 JSON, mutate title, and re-import
+    // Export canonical v3 JSON, mutate title, and re-import
     fireEvent.click(screen.getByTestId('editor-export-json'));
     const textarea = screen.getByTestId('editor-json-textarea') as HTMLTextAreaElement;
-    expect(textarea.value).toContain('"levelSchemaVersion": 2');
+    expect(textarea.value).toContain('"levelSchemaVersion": 3');
 
-    const updatedJson = textarea.value.replace('"Basic Push"', '"Imported v2 Puzzle"');
+    const updatedJson = textarea.value.replace('"Basic Push"', '"Imported v3 Puzzle"');
     fireEvent.change(textarea, { target: { value: updatedJson } });
     fireEvent.click(screen.getByTestId('editor-import-json'));
     expect((screen.getByTestId('editor-title-input') as HTMLInputElement).value).toBe(
-      'Imported v2 Puzzle',
+      'Imported v3 Puzzle',
     );
 
-    // Import legacy v1 JSON -> automatically upcasts to v2 via LEVEL_UPCASTERS[1]
+    // Import legacy v1 JSON -> automatically upcasts v1 -> v2 -> v3 via LEVEL_UPCASTERS
     const legacyV1 = {
       levelId: 'legacy-v1-test',
       levelSchemaVersion: 1,
@@ -75,11 +75,71 @@ describe('EditorView v2 — perimeter openings, immovable/themeColor, procedural
     expect(screen.getByTestId('editor-validation-status').textContent).toBe('PUBLISHABLE');
   });
 
-  it('inspects derived perimeter openings, supports themeColor/immovable, and enforces v2 Rules #4 and #5', () => {
+  it('supports v3 tools (swap_box, infinity_box, epsilon_box), flipH/flipV flags, and SpecialTile presets', () => {
     render(<App />);
     fireEvent.click(screen.getByTestId('nav-editor'));
 
-    // Load multi_opening_swallow template (5x5 inner space with Exit Only UP and Entry+Exit LEFT/RIGHT)
+    // Paint swap_box at (1, 1)
+    fireEvent.click(screen.getByTestId('editor-tool-swap_box'));
+    fireEvent.click(screen.getByTestId('editor-cell-1-1'));
+    expect(screen.getByTestId('editor-cell-1-1').getAttribute('data-entity-kind')).toBe('swap_box');
+
+    // Paint infinity_box at (1, 3) and toggle flipH & flipV in inspector
+    fireEvent.click(screen.getByTestId('editor-tool-infinity_box'));
+    fireEvent.click(screen.getByTestId('editor-cell-1-3'));
+    expect(screen.getByTestId('editor-cell-1-3').getAttribute('data-entity-kind')).toBe(
+      'infinity_box',
+    );
+
+    const flipH = screen.getByTestId('inspector-fliph-checkbox') as HTMLInputElement;
+    const flipV = screen.getByTestId('inspector-flipv-checkbox') as HTMLInputElement;
+    expect(flipH.checked).toBe(false);
+    expect(flipV.checked).toBe(false);
+    fireEvent.click(flipH);
+    fireEvent.click(flipV);
+    expect((screen.getByTestId('inspector-fliph-checkbox') as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByTestId('inspector-flipv-checkbox') as HTMLInputElement).checked).toBe(true);
+
+    // Paint epsilon_box at (3, 3)
+    fireEvent.click(screen.getByTestId('editor-tool-epsilon_box'));
+    fireEvent.click(screen.getByTestId('editor-cell-3-3'));
+    expect(screen.getByTestId('editor-cell-3-3').getAttribute('data-entity-kind')).toBe(
+      'epsilon_box',
+    );
+    expect(screen.getByTestId('editor-perimeter-inspector').textContent).toContain('__eps:');
+
+    // Paint v3 SpecialTile presets: pressure_plate, gate, one_way, ice
+    fireEvent.click(screen.getByTestId('editor-tool-special_tile'));
+    fireEvent.change(screen.getByTestId('editor-tile-preset-select'), {
+      target: { value: 'pressure_plate' },
+    });
+    fireEvent.click(screen.getByTestId('editor-cell-2-1'));
+    expect(screen.getByTestId('editor-cell-2-1').getAttribute('data-tile-type')).toBe(
+      'pressure_plate',
+    );
+
+    fireEvent.change(screen.getByTestId('editor-tile-preset-select'), {
+      target: { value: 'ice' },
+    });
+    fireEvent.click(screen.getByTestId('editor-cell-3-1'));
+    expect(screen.getByTestId('editor-cell-3-1').getAttribute('data-tile-type')).toBe('ice');
+
+    fireEvent.change(screen.getByTestId('editor-tile-preset-select'), {
+      target: { value: 'one_way' },
+    });
+    fireEvent.change(screen.getByTestId('editor-tile-direction-select'), {
+      target: { value: 'UP' },
+    });
+    fireEvent.click(screen.getByTestId('editor-cell-2-3'));
+    expect(screen.getByTestId('editor-cell-2-3').getAttribute('data-tile-type')).toBe('one_way');
+
+    expect(screen.getByTestId('editor-validation-status').textContent).toBe('PUBLISHABLE');
+  });
+
+  it('inspects derived perimeter openings, supports themeColor/immovable, and enforces Rules #4 and #5', () => {
+    render(<App />);
+    fireEvent.click(screen.getByTestId('nav-editor'));
+
     fireEvent.change(screen.getByTestId('editor-template-select'), {
       target: { value: 'multi_opening_swallow' },
     });
@@ -90,7 +150,6 @@ describe('EditorView v2 — perimeter openings, immovable/themeColor, procedural
     expect(inspector.textContent).toContain('RIGHT · Entry + Exit');
     expect(inspector.textContent).toContain('DOWN · Closed');
 
-    // Toggle immovable flag on container
     const immovableCheckbox = screen.getByTestId('inspector-immovable-checkbox') as HTMLInputElement;
     expect(immovableCheckbox.checked).toBe(false);
     fireEvent.click(immovableCheckbox);
@@ -98,7 +157,6 @@ describe('EditorView v2 — perimeter openings, immovable/themeColor, procedural
       true,
     );
 
-    // Change space themeColor
     fireEvent.change(screen.getByTestId('editor-space-theme-select'), {
       target: { value: 'indigo' },
     });
@@ -166,13 +224,11 @@ describe('EditorView v2 — perimeter openings, immovable/themeColor, procedural
     fireEvent.click(screen.getByTestId('editor-playtest-btn'));
     expect(screen.getByTestId('playtest-banner')).toBeDefined();
 
-    // Solve Basic Push in 1 move RIGHT (pushes box to (3,2) and player lands on (2,2) player goal)
     fireEvent.click(screen.getByTestId('touch-right'));
     expect(screen.getByTestId('hud-status').textContent).toBe('solved');
     expect(screen.getByTestId('playtest-banner').textContent).toContain(
       'verified replay attached',
     );
-    // No auto-advance countdown during Editor Playtest
     expect(screen.queryByTestId('victory-countdown')).toBeNull();
 
     fireEvent.click(screen.getByTestId('return-to-editor-btn'));

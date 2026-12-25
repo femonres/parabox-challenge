@@ -35,7 +35,7 @@ describe('soundSynth — procedural Web Audio synthesizer & persistent Mute butt
     expect(window.localStorage.getItem('parabox.audio.muted.v1')).toBe('true');
   });
 
-  it('degrades silently with zero console errors across all v2 EngineEvent kinds in jsdom', () => {
+  it('degrades silently with zero console errors across all v3 EngineEvent kinds in jsdom', () => {
     const errorSpy = vi.spyOn(console, 'error');
     const dummyHash = '0'.repeat(64);
 
@@ -51,6 +51,88 @@ describe('soundSynth — procedural Web Audio synthesizer & persistent Mute butt
           fromPos: { x: 0, y: 0 },
           toPos: { x: 1, y: 0 },
           direction: 'RIGHT',
+          cause: 'direct',
+        },
+      ],
+      [
+        // v3 Swap Box event
+        {
+          type: 'entity_moved',
+          eventIndex: 0,
+          stepDepth: 0,
+          entityId: 'p1',
+          entityKind: 'player',
+          spaceId: 'root',
+          fromPos: { x: 0, y: 2 },
+          toPos: { x: 1, y: 2 },
+          direction: 'RIGHT',
+          cause: 'swapped',
+        },
+      ],
+      [
+        // v3 Multi-cell Ice slide
+        {
+          type: 'entity_moved',
+          eventIndex: 0,
+          stepDepth: 0,
+          entityId: 'p1',
+          entityKind: 'player',
+          spaceId: 'root',
+          fromPos: { x: 1, y: 2 },
+          toPos: { x: 2, y: 2 },
+          direction: 'RIGHT',
+          cause: 'direct',
+        },
+        {
+          type: 'entity_moved',
+          eventIndex: 1,
+          stepDepth: 0,
+          entityId: 'p1',
+          entityKind: 'player',
+          spaceId: 'root',
+          fromPos: { x: 2, y: 2 },
+          toPos: { x: 3, y: 2 },
+          direction: 'RIGHT',
+          cause: 'direct',
+        },
+      ],
+      [
+        // v3 Virtual Infinity space crossing
+        {
+          type: 'exited_box',
+          eventIndex: 0,
+          stepDepth: 0,
+          entityId: 'p1',
+          entityKind: 'player',
+          fromSpaceId: 'arena',
+          fromPos: { x: 0, y: 2 },
+          toSpaceId: '__inf:inst-inf:1',
+          toPos: { x: 1, y: 2 },
+          containerEntityId: '__inf_shell:inst-inf:1',
+          containerInstanceId: '__inf_shell:inst-inf:1',
+          exitSide: 'LEFT',
+          direction: 'LEFT',
+          newContainmentDepth: 0,
+          cause: 'direct',
+        },
+      ],
+      [
+        // v3 Virtual Epsilon space crossing
+        {
+          type: 'entered_box',
+          eventIndex: 0,
+          stepDepth: 0,
+          entityId: 'p1',
+          entityKind: 'player',
+          fromSpaceId: 'lab',
+          fromPos: { x: 1, y: 2 },
+          toSpaceId: '__eps:inst-eps:1',
+          toPos: { x: 0, y: 1 },
+          containerEntityId: 'eps-1',
+          containerInstanceId: 'inst-eps',
+          entrySide: 'LEFT',
+          direction: 'RIGHT',
+          newContainmentDepth: 1,
           cause: 'direct',
         },
       ],
@@ -75,29 +157,10 @@ describe('soundSynth — procedural Web Audio synthesizer & persistent Mute butt
       ],
       [
         {
-          type: 'exited_box',
-          eventIndex: 0,
-          stepDepth: 0,
-          entityId: 'p1',
-          entityKind: 'player',
-          fromSpaceId: 'inner',
-          fromPos: { x: 0, y: 2 },
-          toSpaceId: 'root',
-          toPos: { x: 1, y: 2 },
-          containerEntityId: 'c1',
-          containerInstanceId: 'inst-1',
-          exitSide: 'LEFT',
-          direction: 'LEFT',
-          newContainmentDepth: 0,
-          cause: 'direct',
-        },
-      ],
-      [
-        {
           type: 'action_rejected',
           eventIndex: 0,
           actionType: 'move',
-          reason: 'BLOCKED_BY_IMMOVABLE',
+          reason: 'BLOCKED_BY_GATE',
           direction: 'RIGHT',
         },
       ],
@@ -113,7 +176,7 @@ describe('soundSynth — procedural Web Audio synthesizer & persistent Mute butt
     ];
 
     for (const batch of sampleEvents) {
-      expect(() => playSoundForEvents(batch)).not.toThrow();
+      expect(() => playSoundForEvents(batch, { gateOpened: true })).not.toThrow();
     }
     expect(errorSpy).not.toHaveBeenCalled();
   });

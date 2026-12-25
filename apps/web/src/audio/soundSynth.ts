@@ -1,4 +1,5 @@
 import type { EngineEvent } from '@parabox/shared';
+import { parseVirtualSpaceId } from '@parabox/game-engine';
 
 const MUTE_STORAGE_KEY = 'parabox.audio.muted.v1';
 
@@ -211,10 +212,76 @@ export function playVictorySound(): void {
   });
 }
 
+export function playSwapSound(): void {
+  const ctx = getAudioContext();
+  if (!ctx) return;
+  scheduleTone(ctx, { freqStart: 310, freqEnd: 520, durationSec: 0.08, type: 'triangle', gain: 0.07 });
+  scheduleTone(ctx, {
+    freqStart: 520,
+    freqEnd: 310,
+    durationSec: 0.08,
+    delaySec: 0.03,
+    type: 'sine',
+    gain: 0.065,
+  });
+}
+
+export function playIceSlideSound(): void {
+  const ctx = getAudioContext();
+  if (!ctx) return;
+  scheduleTone(ctx, { freqStart: 740, freqEnd: 1240, durationSec: 0.14, type: 'sine', gain: 0.045 });
+  scheduleTone(ctx, {
+    freqStart: 980,
+    freqEnd: 1480,
+    durationSec: 0.12,
+    delaySec: 0.03,
+    type: 'triangle',
+    gain: 0.03,
+  });
+}
+
+export function playGateOpenSound(): void {
+  const ctx = getAudioContext();
+  if (!ctx) return;
+  scheduleTone(ctx, { freqStart: 240, freqEnd: 360, durationSec: 0.09, type: 'triangle', gain: 0.065 });
+  scheduleTone(ctx, {
+    freqStart: 480,
+    freqEnd: 640,
+    durationSec: 0.12,
+    delaySec: 0.045,
+    type: 'sine',
+    gain: 0.055,
+  });
+}
+
+export function playVirtualPortalSound(kind: 'inf' | 'eps'): void {
+  const ctx = getAudioContext();
+  if (!ctx) return;
+  const chord = kind === 'inf' ? [330, 495, 660] : [587.33, 880, 1174.66];
+  chord.forEach((freq, idx) => {
+    scheduleTone(ctx, {
+      freqStart: freq,
+      freqEnd: kind === 'inf' ? freq * 1.04 : freq * 0.96,
+      durationSec: 0.18,
+      delaySec: idx * 0.03,
+      type: 'sine',
+      gain: 0.055,
+    });
+  });
+}
+
+export interface SoundEventContext {
+  readonly gateOpened?: boolean;
+  readonly slidOnIce?: boolean;
+}
+
 /**
- * Triggers procedural Web Audio feedback matching authoritative `EngineEvent[]`.
+ * Triggers procedural Web Audio feedback matching authoritative `EngineEvent[]` (v3.0.0).
  */
-export function playSoundForEvents(events: ReadonlyArray<EngineEvent>): void {
+export function playSoundForEvents(
+  events: ReadonlyArray<EngineEvent>,
+  context?: SoundEventContext,
+): void {
   if (events.length === 0 || isAudioMuted()) {
     return;
   }
@@ -244,24 +311,62 @@ export function playSoundForEvents(events: ReadonlyArray<EngineEvent>): void {
   }
 
   const swallowed = events.find((e) => e.type === 'entered_box' && e.cause === 'swallowed');
+  const swapped = events.find((e) => e.type === 'entity_moved' && e.cause === 'swapped');
   const entered = events.find((e) => e.type === 'entered_box');
   const exited = events.find((e) => e.type === 'exited_box');
   const pushed = events.find((e) => e.type === 'entity_moved' && e.cause === 'pushed');
   const moved = events.find((e) => e.type === 'entity_moved');
   const goalHit = events.find((e) => e.type === 'goal_state_changed' && e.satisfied);
 
-  if (swallowed) {
+  // Detect multi-cell slide (ice) if any single entity emitted >= 2 move events in this step
+  const moveCountsByEntity = new Map<string, number>();
+  let multiCellSlide = context?.slidOnIce === true;
+  for (const ev of events) {
+    if (ev.type === 'entity_moved' && ev.cause !== 'swapped') {
+      const nextCount = (moveCountsByEntity.get(ev.entityId) ?? 0) + 1;
+      moveCountsByEntity.set(ev.entityId, nextCount);
+      if (nextCount >= 2) {
+        multiCellSlide = true;
+      }
+    }
+  }
+
+  // Detect crossing into or out of virtual ∞ / ε spaces
+  let virtualKind: 'inf' | 'eps' | null = null;
+  for (const ev of events) {
+    if (ev.type === 'entered_box' || ev.type === 'exited_box') {
+      const parsed = parseVirtualSpaceId(ev.toSpaceId) ?? parseVirtualSpaceId(ev.fromSpaceId);
+      if (parsed) {
+        virtualKind = parsed.kind;
+        break;
+      }
+    }
+  }
+
+  if (virtualKind !== null) {
+    playVirtualPortalSound(virtualKind);
+  } else if (swallowed) {
     playSwallowSound();
+  } else if (swapped) {
+    playSwapSound();
   } else if (entered && entered.type === 'entered_box') {
     playEnterSound(entered.newContainmentDepth);
   } else if (exited && exited.type === 'exited_box') {
     playExitSound(exited.newContainmentDepth);
+  } else if (multiCellSlide) {
+    playIceSlideSound();
   } else if (pushed) {
     playPushSound();
   } else if (moved) {
     playStepSound();
   }
 
+  if (multiCellSlide && (entered || exited || swallowed)) {
+    playIceSlideSound();
+  }
+  if (context?.gateOpened) {
+    playGateOpenSound();
+  }
   if (goalHit) {
     playGoalSatisfiedSound();
   }
