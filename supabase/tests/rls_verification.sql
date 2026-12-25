@@ -10,7 +10,7 @@
 --             DB-04 (RANK() shared ties + CONCURRENT refresh),
 --             DB-05 (daily_challenges trigger + auto_pool),
 --             DB-06 (30-day aborted match retention & purge),
---             v2.0.0 schema_version / engine_rules_version parity
+--             v3.0.0 schema_version / engine_rules_version parity
 --          6. multiplayer_matches.is_private default, partial index & RLS isolation
 -- Usage:   Runs inside BEGIN ... ROLLBACK so seed data stays untouched.
 --          Raises an exception (non-zero psql exit with ON_ERROR_STOP=1) on any failure.
@@ -327,7 +327,7 @@ BEGIN
     )
     VALUES (
       '77777777-7777-4777-8777-777777777705', v_alice, v_lv2, 1, 0, 1000,
-      '2.0.0', 1, repeat('a', 64), decode('1f8b0800', 'hex'), 'gzip', 10, 4
+      '3.0.0', 1, repeat('a', 64), decode('1f8b0800', 'hex'), 'gzip', 10, 4
     );
   EXCEPTION WHEN insufficient_privilege THEN
     v_blocked := true;
@@ -457,7 +457,7 @@ BEGIN
   BEGIN
     PERFORM * FROM public.upsert_best_solution(
       '77777777-7777-4777-8777-777777777705', v_alice, v_lv2, 1, 0, 1000,
-      '2.0.0', 1, repeat('a', 64), decode('1f8b0800', 'hex'), 'gzip', 10, 4
+      '3.0.0', 1, repeat('a', 64), decode('1f8b0800', 'hex'), 'gzip', 10, 4
     );
   EXCEPTION WHEN insufficient_privilege THEN
     v_blocked := true;
@@ -686,7 +686,7 @@ BEGIN
     )
     VALUES (
       v_att_db01, v_carol, v_lv2, 5, 0, 5000,
-      '2.0.0', 1, repeat('b', 64), decode('1f8b0800', 'hex'), 'gzip', 100, 999
+      '3.0.0', 1, repeat('b', 64), decode('1f8b0800', 'hex'), 'gzip', 100, 999
     );
   EXCEPTION WHEN check_violation THEN
     GET STACKED DIAGNOSTICS v_constraint = CONSTRAINT_NAME;
@@ -705,7 +705,7 @@ BEGIN
     )
     VALUES (
       v_att_db01, v_carol, v_lv2, 5, 0, 5000,
-      '2.0.0', 1, repeat('b', 64), decode('1f8b0800', 'hex'), 'gzip', 2097153, 4
+      '3.0.0', 1, repeat('b', 64), decode('1f8b0800', 'hex'), 'gzip', 2097153, 4
     );
   EXCEPTION WHEN check_violation THEN
     GET STACKED DIAGNOSTICS v_constraint = CONSTRAINT_NAME;
@@ -724,7 +724,7 @@ BEGIN
     )
     VALUES (
       v_att_db01, v_carol, v_lv2, 5, 0, 5000,
-      '2.0.0', 1, repeat('b', 64), decode(repeat('00', 524289), 'hex'), 'zstd', 1048576, 524289
+      '3.0.0', 1, repeat('b', 64), decode(repeat('00', 524289), 'hex'), 'zstd', 1048576, 524289
     );
   EXCEPTION WHEN check_violation THEN
     GET STACKED DIAGNOSTICS v_constraint = CONSTRAINT_NAME;
@@ -765,7 +765,7 @@ BEGIN
   -- Worse attempt must NOT overwrite
   SELECT * INTO v_upsert_rec FROM public.upsert_best_solution(
     v_att_worse, v_carol, v_lv1, 10, 2, 25000,
-    '2.0.0', 1, repeat('c', 64), decode('1f8b080000000000', 'hex'), 'gzip', 64, 8
+    '3.0.0', 1, repeat('c', 64), decode('1f8b080000000000', 'hex'), 'gzip', 64, 8
   );
   IF v_upsert_rec.improved IS DISTINCT FROM false OR v_upsert_rec.solution_id <> v_sol_carol THEN
     RAISE EXCEPTION 'TEST 5.5 FAILED: worse attempt should return (%, false), got (%, %)',
@@ -775,7 +775,7 @@ BEGIN
   -- Equal attempt must NOT overwrite
   SELECT * INTO v_upsert_rec FROM public.upsert_best_solution(
     v_att_tie, v_carol, v_lv1, 7, 1, 19200,
-    '2.0.0', 1, repeat('d', 64), decode('1f8b080000000000', 'hex'), 'gzip', 64, 8
+    '3.0.0', 1, repeat('d', 64), decode('1f8b080000000000', 'hex'), 'gzip', 64, 8
   );
   IF v_upsert_rec.improved IS DISTINCT FROM false OR v_upsert_rec.solution_id <> v_sol_carol THEN
     RAISE EXCEPTION 'TEST 5.5 FAILED: equal attempt should return (%, false), got (%, %)',
@@ -785,7 +785,7 @@ BEGIN
   -- Better attempt MUST update in-place preserving solutions.id
   SELECT * INTO v_upsert_rec FROM public.upsert_best_solution(
     v_att_better, v_carol, v_lv1, 6, 0, 12000,
-    '2.0.0', 1, repeat('e', 64), decode('1f8b080000000000', 'hex'), 'gzip', 64, 8
+    '3.0.0', 1, repeat('e', 64), decode('1f8b080000000000', 'hex'), 'gzip', 64, 8
   );
   IF v_upsert_rec.improved IS DISTINCT FROM true OR v_upsert_rec.solution_id <> v_sol_carol THEN
     RAISE EXCEPTION 'TEST 5.5 FAILED: better attempt should preserve id % with improved=true, got (%, %)',
@@ -842,7 +842,7 @@ BEGIN
   RETURNING id INTO v_pub_unverified_lvl;
 
   INSERT INTO public.level_versions (level_id, version_number, schema_version, definition, default_time_limit_ms)
-  VALUES (v_pub_unverified_lvl, 1, 2, '{}'::jsonb, 120000)
+  VALUES (v_pub_unverified_lvl, 1, 3, '{}'::jsonb, 120000)
   RETURNING id INTO v_pub_unverified_ver;
 
   v_blocked := false;
@@ -926,14 +926,14 @@ BEGIN
     RAISE EXCEPTION 'TEST 5.7 FAILED: expected recent aborted and finished matches to remain (found %)', v_count;
   END IF;
 
-  -- === 5.8 v2.0.0 seed parity assertions (schema_version = 2, engine_rules_version = '2.0.0') ===
+  -- === 5.8 v3.0.0 seed parity assertions (schema_version = 3, engine_rules_version = '3.0.0') ===
   SELECT count(*) INTO v_count
   FROM public.level_versions
   WHERE id IN (v_lv1, v_lv2, v_lv3, v_lv4)
-    AND schema_version = 2
-    AND (definition ->> 'levelSchemaVersion')::integer = 2;
+    AND schema_version = 3
+    AND (definition ->> 'levelSchemaVersion')::integer = 3;
   IF v_count <> 4 THEN
-    RAISE EXCEPTION 'TEST 5.8 FAILED: expected all 4 seeded level_versions at schema_version = 2 (found %)', v_count;
+    RAISE EXCEPTION 'TEST 5.8 FAILED: expected all 4 seeded level_versions at schema_version = 3 (found %)', v_count;
   END IF;
 
   SELECT count(*) INTO v_count
@@ -944,13 +944,13 @@ BEGIN
     '88888888-8888-4888-8888-888888888803',
     '88888888-8888-4888-8888-888888888804'
   )
-    AND engine_rules_version = '2.0.0';
+    AND engine_rules_version = '3.0.0';
   IF v_count <> 4 THEN
-    RAISE EXCEPTION 'TEST 5.8 FAILED: expected all 4 seeded solutions at engine_rules_version = 2.0.0 (found %)', v_count;
+    RAISE EXCEPTION 'TEST 5.8 FAILED: expected all 4 seeded solutions at engine_rules_version = 3.0.0 (found %)', v_count;
   END IF;
 
   RESET ROLE;
-  RAISE NOTICE 'PASS [Test 5]: DB-01, DB-02, DB-03, DB-04, DB-05, DB-06, and v2.0.0 parity verified successfully.';
+  RAISE NOTICE 'PASS [Test 5]: DB-01, DB-02, DB-03, DB-04, DB-05, DB-06, and v3.0.0 parity verified successfully.';
 END;
 $$;
 
