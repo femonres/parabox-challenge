@@ -74,6 +74,8 @@ export const BoxContainerPropsSchema = z.strictObject({
   targetSpaceId: SpaceIdSchema,
   color: ColorIdSchema.nullable(),
   immovable: z.boolean().optional(),
+  flipH: z.boolean().optional(),
+  flipV: z.boolean().optional(),
 });
 
 const InitialContainmentStackSchema = z.array(InstanceIdSchema).optional();
@@ -103,6 +105,15 @@ export const ColoredBoxEntityDefinitionSchema = z.strictObject({
   initialContainmentStack: InitialContainmentStackSchema,
 });
 
+export const SwapBoxEntityDefinitionSchema = z.strictObject({
+  entityId: EntityIdSchema,
+  kind: z.literal('swap_box'),
+  spaceId: SpaceIdSchema,
+  position: GridPosSchema,
+  color: ColorIdSchema.nullable().optional(),
+  initialContainmentStack: InitialContainmentStackSchema,
+});
+
 export const ContainerBoxEntityDefinitionSchema = z.strictObject({
   entityId: EntityIdSchema,
   kind: z.literal('container_box'),
@@ -112,6 +123,8 @@ export const ContainerBoxEntityDefinitionSchema = z.strictObject({
   targetSpaceId: SpaceIdSchema,
   color: ColorIdSchema.nullable(),
   immovable: z.boolean().optional(),
+  flipH: z.boolean().optional(),
+  flipV: z.boolean().optional(),
   initialContainmentStack: InitialContainmentStackSchema,
 });
 
@@ -124,6 +137,35 @@ export const RecursiveBoxEntityDefinitionSchema = z.strictObject({
   targetSpaceId: SpaceIdSchema,
   color: ColorIdSchema.nullable(),
   immovable: z.boolean().optional(),
+  flipH: z.boolean().optional(),
+  flipV: z.boolean().optional(),
+  initialContainmentStack: InitialContainmentStackSchema,
+});
+
+export const InfinityBoxEntityDefinitionSchema = z.strictObject({
+  entityId: EntityIdSchema,
+  kind: z.literal('infinity_box'),
+  spaceId: SpaceIdSchema,
+  position: GridPosSchema,
+  instanceId: InstanceIdSchema,
+  targetSpaceId: SpaceIdSchema,
+  color: ColorIdSchema.nullable(),
+  immovable: z.boolean().optional(),
+  flipH: z.boolean().optional(),
+  flipV: z.boolean().optional(),
+  initialContainmentStack: InitialContainmentStackSchema,
+});
+
+export const EpsilonBoxEntityDefinitionSchema = z.strictObject({
+  entityId: EntityIdSchema,
+  kind: z.literal('epsilon_box'),
+  spaceId: SpaceIdSchema,
+  position: GridPosSchema,
+  instanceId: InstanceIdSchema,
+  color: ColorIdSchema.nullable(),
+  immovable: z.boolean().optional(),
+  flipH: z.boolean().optional(),
+  flipV: z.boolean().optional(),
   initialContainmentStack: InitialContainmentStackSchema,
 });
 
@@ -131,16 +173,22 @@ export const EntityDefinitionSchema = z.discriminatedUnion('kind', [
   PlayerEntityDefinitionSchema,
   SolidBoxEntityDefinitionSchema,
   ColoredBoxEntityDefinitionSchema,
+  SwapBoxEntityDefinitionSchema,
   ContainerBoxEntityDefinitionSchema,
   RecursiveBoxEntityDefinitionSchema,
+  InfinityBoxEntityDefinitionSchema,
+  EpsilonBoxEntityDefinitionSchema,
 ]);
 
 export const EntityKindSchema = z.enum([
   'player',
   'solid_box',
   'colored_box',
+  'swap_box',
   'container_box',
   'recursive_box',
+  'infinity_box',
+  'epsilon_box',
 ]);
 
 export const LevelDefinitionSchema = z.strictObject({

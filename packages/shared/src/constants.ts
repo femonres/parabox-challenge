@@ -1,6 +1,6 @@
-export const CURRENT_LEVEL_SCHEMA_VERSION = 2 as const;
+export const CURRENT_LEVEL_SCHEMA_VERSION = 3 as const;
 export const CURRENT_REPLAY_FORMAT_VERSION = 1 as const;
-export const ENGINE_RULES_VERSION = '2.0.0' as const;
+export const ENGINE_RULES_VERSION = '3.0.0' as const;
 
 export const CHECKPOINT_INTERVAL = 25 as const;
 export const DEFAULT_COMPETITIVE_MAX_UNDO_COUNT = 10 as const;

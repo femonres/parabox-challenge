@@ -18,13 +18,15 @@ describe('@parabox/shared — engine actions, events & mini-board schemas', () =
     expect(EngineActionSchema.safeParse({ type: 'move', direction: 'up' }).success).toBe(false);
   });
 
-  it('enumerates all 13 RejectionReason codes including BLOCKED_BY_IMMOVABLE', () => {
+  it('enumerates all 15 RejectionReason codes including BLOCKED_BY_IMMOVABLE, BLOCKED_BY_GATE, and BLOCKED_BY_ONE_WAY', () => {
     const reasons = [
       'ALREADY_SOLVED',
       'BLOCKED_BY_WALL',
       'BLOCKED_BY_BOUNDARY',
       'BLOCKED_BY_ENTITY',
       'BLOCKED_BY_IMMOVABLE',
+      'BLOCKED_BY_GATE',
+      'BLOCKED_BY_ONE_WAY',
       'OPENING_MISSING',
       'OPENING_NOT_CENTERED_OR_EVEN_SIDE',
       'AMBIGUOUS_EXIT_STACK',
@@ -35,7 +37,7 @@ describe('@parabox/shared — engine actions, events & mini-board schemas', () =
       'UNDO_LIMIT_REACHED',
     ] as const;
 
-    expect(RejectionReasonSchema.options).toHaveLength(13);
+    expect(RejectionReasonSchema.options).toHaveLength(15);
     for (const reason of reasons) {
       expect(RejectionReasonSchema.safeParse(reason).success).toBe(true);
     }
@@ -53,7 +55,7 @@ describe('@parabox/shared — engine actions, events & mini-board schemas', () =
         fromPos: { x: 1, y: 1 },
         toPos: { x: 2, y: 1 },
         direction: 'RIGHT',
-        cause: 'direct',
+        cause: 'swapped',
       },
       {
         type: 'entered_box',

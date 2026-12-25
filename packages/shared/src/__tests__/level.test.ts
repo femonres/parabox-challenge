@@ -13,9 +13,9 @@ import {
 } from '../index.js';
 
 describe('@parabox/shared — level schemas', () => {
-  it('exposes Phase 4.5 v2.0.0 schema and engine constants', () => {
-    expect(CURRENT_LEVEL_SCHEMA_VERSION).toBe(2);
-    expect(ENGINE_RULES_VERSION).toBe('2.0.0');
+  it('exposes Phase 4.6 v3.0.0 schema and engine constants', () => {
+    expect(CURRENT_LEVEL_SCHEMA_VERSION).toBe(3);
+    expect(ENGINE_RULES_VERSION).toBe('3.0.0');
     expect(ProceduralDifficultySchema.options).toEqual([
       'intro',
       'standard',
@@ -66,7 +66,7 @@ describe('@parabox/shared — level schemas', () => {
     ).toBe(false);
   });
 
-  it('supports all 5 mobile entity kinds including orthogonal color and initialContainmentStack', () => {
+  it('supports all 8 mobile entity kinds including swap_box, infinity_box, epsilon_box, flipH/flipV and initialContainmentStack', () => {
     const validEntities = [
       {
         entityId: 'p1',
@@ -89,6 +89,13 @@ describe('@parabox/shared — level schemas', () => {
         color: 'red',
       },
       {
+        entityId: 'sw1',
+        kind: 'swap_box',
+        spaceId: 'root',
+        position: { x: 1, y: 3 },
+        color: 'amber',
+      },
+      {
         entityId: 'c1',
         kind: 'container_box',
         spaceId: 'root',
@@ -97,6 +104,8 @@ describe('@parabox/shared — level schemas', () => {
         targetSpaceId: 's_shared',
         color: 'blue',
         immovable: true,
+        flipH: true,
+        flipV: false,
       },
       {
         entityId: 'r1',
@@ -106,6 +115,25 @@ describe('@parabox/shared — level schemas', () => {
         instanceId: 'inst_rec',
         targetSpaceId: 's_shared',
         color: null,
+        flipV: true,
+      },
+      {
+        entityId: 'inf1',
+        kind: 'infinity_box',
+        spaceId: 'root',
+        position: { x: 4, y: 1 },
+        instanceId: 'inst_inf',
+        targetSpaceId: 'root',
+        color: 'violet',
+      },
+      {
+        entityId: 'eps1',
+        kind: 'epsilon_box',
+        spaceId: 'root',
+        position: { x: 4, y: 3 },
+        instanceId: 'inst_eps',
+        color: 'cyan',
+        flipH: true,
       },
     ] as const;
 
@@ -131,7 +159,7 @@ describe('@parabox/shared — level schemas', () => {
   it('rejects unknown fields in strict LevelDefinitionSchema and accepts optional SpaceDefinition.themeColor', () => {
     const validLevel = {
       levelId: 'lvl-001',
-      levelSchemaVersion: 2,
+      levelSchemaVersion: 3,
       title: 'Intro Recursive Box',
       category: 'official',
       solvabilityStatus: 'verified',

@@ -61,7 +61,8 @@ El motor debe soportar las siguientes entidades:
 - Una caja puede tener objetivos en su espacio interior.
 - Los objetivos pueden tener restricciones de tipo y color.
 - Los muros y objetivos pertenecen a un espacio determinado.
-- **`Special Tile` en MVP:** se implementa únicamente el punto de extensión en el modelo de dominio y esquemas (sin comportamientos concretos de casillas especiales obligatorios en el MVP).
+- **`Special Tile` activas (`v3.0.0` — Fase 4.6):** sobre el punto de extensión `SpecialTileDefinition` se activan 4 comportamientos deterministas (`pressure_plate`, `gate` inter-espacial, `one_way` e `ice`); cualquier otro `tileType` desconocido permanece como no-op seguro.
+- **Nuevas entidades `v3.0.0` (Opción B confirmada en Fase 4.6, [ADR-0008](./ADR/0008-phase4-6-patricks-parabox-v3-rtt-difficulty-mobile.md)):** `Swap Box` (`swap_box`, intercambio atómico `cause: 'swapped'` cuando su empuje queda bloqueado), contenedores `Flip / Mirror` (`flipH`, `flipV`), `Infinity Box` (`infinity_box`, `∞` con envoltorios virtuales deterministas `5×5`) y `Epsilon Box` (`epsilon_box`, `ε` con cámaras internas virtuales deterministas `3×3`).
 
 ---
 
@@ -323,6 +324,7 @@ Los 5 detalles de frontera identificados tras confirmar `GR-01..GR-12` han sido 
 9. **Eat/Swallow, Transferencia directa Caja→Caja e `immovable` (Fase 4.5 `v2.0.0`):** **Confirmado** — prioridad `Push -> Enter -> Swallow`, transferencia directa `exit A -> enter B` (y Exit-Swallow), atributo opcional `immovable?: boolean` en contenedores (`BLOCKED_BY_IMMOVABLE`); *Infinity/Epsilon* y *Swap* diferidos a Post-MVP.
 10. **Meta obligatoria del jugador (`GR-07`, `GR-09` Regla #5, Fase 4.5 `v2.0.0`):** **Confirmado** — todo nivel válido exige exactamente 1 `Player Goal` obligatorio (`MISSING_REQUIRED_PLAYER_GOAL` / `MULTIPLE_REQUIRED_PLAYER_GOALS`).
 11. **Pulido audiovisual, celebración y campaña procedural (Fase 4.5):** **Confirmado** — reflejo Droste real en cajas recursivas, contexto exterior atenuado + *Peek Out*, `SpaceDefinition.themeColor?` excluido del `stateHash` (`GR-12`), celebración con auto-avance en campaña/local, sintetizador Web Audio con `Mute`, generador procedural determinista + solver BFS y mapa de campaña solitario.
+12. **Fase 4.6 (`v3.0.0` — Opción B Full Patrick's Parabox Signature, [ADR-0008](./ADR/0008-phase4-6-patricks-parabox-v3-rtt-difficulty-mobile.md)):** **Confirmado** — *Recursive Render-to-Texture (RTT)* + *Nested Viewports* con espacio padre real continuo y zoom logarítmico de entrada/salida, **Flip/Mirror (`flipH`/`flipV`)**, **Swap Box (`swap_box`)**, **Special Tiles activas (`pressure_plate`, `gate`, `one_way`, `ice`)**, **Infinity (`∞`) & Epsilon (`ε`)** como nodos virtuales deterministas acotados sobre el multigrafo, campaña desafiante + generador procedural BFS anti-trivialidad, e interfaz de juego móvil `100dvh` sin scroll lista para Fase 5 Multijugador.
 
 ---
 

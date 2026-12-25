@@ -1,8 +1,6 @@
 # Diseño del Motor de Juego — `packages/game-engine`
 
-> **Estado del documento (`v2.0.0` — Fase 4.5):** Especificación técnica formal vigente derivada de [GAME_RULES.md](./GAME_RULES.md) y [ADR-0007](./ADR/0007-phase4-5-patricks-parabox-v2.md) (actualizada sobre la base original `M1-B` de `v1.0.0` con aperturas perimetrales reales Opción A, Eat/Swallow, transferencia directa Caja→Caja, contenedores `immovable`, `Player Goal` obligatorio y `SpaceDefinition.themeColor?` puramente visual).
->
-> **Nota histórica:** Las secciones 4–10 describen la base estructural original (`v1.0.0`); las enmiendas autoritativas de `v2.0.0` (`levelSchemaVersion: 2`, `engineRulesVersion: "2.0.0"`) se resumen de forma exacta y sin ambigüedad en la **Sección 14 (Enmienda `v2.0.0` — Fase 4.5)** al final de este documento.
+> **Estado del documento (`v3.0.0` — Fase 4.6):** Especificación técnica formal vigente derivada de [GAME_RULES.md](./GAME_RULES.md), [ADR-0007](./ADR/0007-phase4-5-patricks-parabox-v2.md) y [ADR-0008](./ADR/0008-phase4-6-patricks-parabox-v3-rtt-difficulty-mobile.md). Las enmiendas normativas vigentes se detallan en la **Sección 14 (`v2.0.0`)** y la **Sección 15 (`v3.0.0` — Fase 4.6)** al final de este documento.
 
 ---
 
@@ -1130,3 +1128,39 @@ Conforme a [ADR-0007](./ADR/0007-phase4-5-patricks-parabox-v2.md), el motor **`e
    - `EC-41`: Transferencia directa Caja→Caja (`exit A -> enter B` cuando `B` está bloqueado contra muro) -> `exited_box(A)` + `entered_box(B)`.
    - `EC-42`: Contenedor `immovable: true` -> no puede ser empujado ni tragado (`BLOCKED_BY_IMMOVABLE`), pero admite entrada/salida normal.
    - `EC-43`: Validación Regla #5 exige exactamente 1 `Player Goal` obligatorio y `SpaceDefinition.themeColor` no altera `stateHash` (`GR-12`).
+
+---
+
+## 15. Enmienda Autoritativa `v3.0.0` (Fase 4.6 — Opción B: Flip, Swap, Special Tiles, `∞` & `ε`)
+
+Conforme a [ADR-0008](./ADR/0008-phase4-6-patricks-parabox-v3-rtt-difficulty-mobile.md), **`engineRulesVersion = "3.0.0"`** (`CURRENT_LEVEL_SCHEMA_VERSION = 3`) extiende el motor determinista sobre el multigrafo existente:
+
+1. **Contratos `@parabox/shared` y Hash `v3`:**
+   - Nuevas entidades: `swap_box` (con `color?`), `infinity_box` (con `instanceId`, `targetSpaceId`, `color`, `immovable?`, `flipH?`, `flipV?`), `epsilon_box` (con `instanceId`, `color`, `immovable?`, `flipH?`, `flipV?`); `container_box` y `recursive_box` añaden `flipH?: boolean`, `flipV?: boolean`.
+   - `MoveCause` añade `"swapped"`; `RejectionReason` añade `"BLOCKED_BY_GATE"` y `"BLOCKED_BY_ONE_WAY"` (15 códigos).
+   - Etiquetas canónicas: `PARABOX_STATIC_V3`, `PARABOX_STATE_V3`, `PARABOX_BOARD_V3` serializando `e.flipH` y `e.flipV` (manteniendo `themeColor` excluido).
+2. **Flip / Mirror (`flipH`, `flipV`):**
+   - `transformDirection(dir, flipH, flipV)` invierte `LEFT ↔ RIGHT` si `flipH`, `UP ↔ DOWN` si `flipV`.
+   - Entrada externa en `dir`: toca cara externa `opposite(dir)` -> borde interior `innerEntrySide = transformDirection(opposite(dir), flipH, flipV)` -> empuje interior en `transformDirection(dir, flipH, flipV)`.
+   - Salida interna por borde `innerDir`: emerge por cara externa `outerDir = transformDirection(innerDir, flipH, flipV)` en `(parentPos + vec(outerDir))` conservando `outerDir`.
+   - Swallow en `moveDir`: entra por borde interior `transformDirection(moveDir, flipH, flipV)` empujando hacia adentro en su opuesto.
+3. **Swap Box (`swap_box`):**
+   - Primero intenta empuje estándar; si falla con bloqueo recuperable (no ciclo/límite) y ni empujador ni objetivo son `immovable`, intercambian atómicamente `(spaceId, position, containmentStack)` emitiendo dos `entity_moved` con `cause: "swapped"`. Nunca intercambia con `Wall` ni con puertas cerradas.
+4. **Special Tiles Activas (`pressure_plate`, `gate`, `one_way`, `ice`):**
+   - `pressure_plate` (`{ channel }`): activa cuando cualquier entidad móvil ocupa su celda (evaluación global inter-espacial sobre `baseState` al iniciar el `step()`).
+   - `gate` (`{ channel, inverted? }`): cerrada rechaza entrada con `BLOCKED_BY_GATE`; abierta es transitable (incluso como apertura de borde perimetral). Entidades ya situadas sobre una puerta que se cierra pueden salir de ella normalmente.
+   - `one_way` (`{ direction }`): solo permite ingresar en la casilla moviéndose en `direction` (`BLOCKED_BY_ONE_WAY` en caso contrario).
+   - `ice` (`{}`): tras aterrizar (excepto `swapped`), la entidad continúa deslizándose celda a celda en la misma dirección dentro del mismo `step()` atómico (acotado por `maxResolutionStepsPerMove` y ciclos) hasta salir del hielo o detenerse limpiamente ante un obstáculo.
+5. **Infinity (`∞`) y Epsilon (`ε`) — Nodos Virtuales Deterministas:**
+   - `infinity_box`: al entrar accede a `targetSpaceId`; al salir de `targetSpaceId` con `containmentStack` vacío (tope del ciclo) asciende al espacio envolvente virtual `5×5` sin muros `"__inf:<baseInstanceId>:1"` con ancla inamovible en `(2, 2)` apuntando de vuelta a `targetSpaceId` (y `"__inf:...:k"` → `"__inf:...:(k+1)"` hasta `maxContainmentDepth`).
+   - `epsilon_box`: su interior es la cadena virtual de cámaras `3×3` sin muros `"__eps:<baseInstanceId>:k"` (`1 <= k <= maxContainmentDepth`) con núcleo virtual inamovible en `(1, 1)` apuntando a `k + 1`; salir deshace la pila LIFO hasta retornar al espacio padre.
+   - `extractMiniBoardView`: proyecta espacios virtuales al índice del espacio estático base para preservar `MiniBoardViewSchema` (`MP-02`).
+6. **Nuevos casos límite (`EC-44..EC-51`):**
+   - `EC-44`: Contenedor `flipH: true` — entrada `RIGHT` aterriza en borde interior `RIGHT` empujando `LEFT`; salida por borde `RIGHT` emerge a la `LEFT` del contenedor.
+   - `EC-45`: `Swap Box` empujada contra muro intercambia atómicamente con `Player` (`cause: "swapped"`); no intercambia con `immovable`.
+   - `EC-46`: `pressure_plate` en espacio interior abre `gate` en espacio raíz (y en borde perimetral); puerta cerrada rechaza con `BLOCKED_BY_GATE`.
+   - `EC-47`: `one_way` permite paso en `config.direction` y rechaza con `BLOCKED_BY_ONE_WAY` en las otras 3 direcciones.
+   - `EC-48`: `ice` desliza entidad/caja hasta topar con muro o cruzar portal en un solo `step()` atómico (`moveCount + 1`).
+   - `EC-49`: `infinity_box` — salir de `targetSpaceId` con stack vacío asciende a `"__inf:...:1"`, rodear `(2, 2)` y re-entrar por otro lado (y persistir cajas dejadas en `"__inf:...:1"`).
+   - `EC-50`: `epsilon_box` — entrar en `ε`, navegar alrededor de `(1, 1)` o descender a `"__eps:...:2"`, empujar cajas en profundidad y salir preservando `undo`/`reset`/`verifyReplay`.
+   - `EC-51`: `MiniBoardView` válido con jugador en espacio virtual `__inf:` / `__eps:` y `upcaster` `v1 → v2 → v3`.
