@@ -106,12 +106,12 @@ function buildSeededSolution(params: {
 }
 
 /**
- * Builds deterministic in-memory fixtures matching `supabase/seed.sql` (v2.0.0) identically.
+ * Builds deterministic in-memory fixtures matching `supabase/seed.sql` (v3.0.0) identically.
  */
 export function createSeedDataset(): SeedDataset {
   const level1Def: LevelDefinition = {
     levelId: SEED_IDS.level1Id,
-    levelSchemaVersion: 2,
+    levelSchemaVersion: 3,
     title: 'Intro Recursive Push',
     category: 'official',
     solvabilityStatus: 'verified',
@@ -165,7 +165,7 @@ export function createSeedDataset(): SeedDataset {
 
   const level2Def: LevelDefinition = {
     levelId: SEED_IDS.level2Id,
-    levelSchemaVersion: 2,
+    levelSchemaVersion: 3,
     title: 'Twin Containers',
     category: 'competitive',
     solvabilityStatus: 'verified',
@@ -220,7 +220,7 @@ export function createSeedDataset(): SeedDataset {
 
   const level3Def: LevelDefinition = {
     levelId: SEED_IDS.level3Id,
-    levelSchemaVersion: 2,
+    levelSchemaVersion: 3,
     title: 'Friends Sandbox Draft',
     category: 'community',
     solvabilityStatus: 'unverified',
@@ -248,7 +248,7 @@ export function createSeedDataset(): SeedDataset {
 
   const level4Def: LevelDefinition = {
     levelId: SEED_IDS.level4ArchivedId,
-    levelSchemaVersion: 2,
+    levelSchemaVersion: 3,
     title: 'Legacy Vault Puzzle',
     category: 'official',
     solvabilityStatus: 'verified',
@@ -376,7 +376,7 @@ export function createSeedDataset(): SeedDataset {
       id: SEED_IDS.version1Id,
       levelId: SEED_IDS.level1Id,
       versionNumber: 1,
-      schemaVersion: 2,
+      schemaVersion: 3,
       definition: level1Def,
       defaultTimeLimitMs: 180000,
       validationWarnings: [],
@@ -386,7 +386,7 @@ export function createSeedDataset(): SeedDataset {
       id: SEED_IDS.version2Id,
       levelId: SEED_IDS.level2Id,
       versionNumber: 1,
-      schemaVersion: 2,
+      schemaVersion: 3,
       definition: level2Def,
       defaultTimeLimitMs: 240000,
       validationWarnings: [],
@@ -396,7 +396,7 @@ export function createSeedDataset(): SeedDataset {
       id: SEED_IDS.version3Id,
       levelId: SEED_IDS.level3Id,
       versionNumber: 1,
-      schemaVersion: 2,
+      schemaVersion: 3,
       definition: level3Def,
       defaultTimeLimitMs: 300000,
       validationWarnings: [],
@@ -406,7 +406,7 @@ export function createSeedDataset(): SeedDataset {
       id: SEED_IDS.version4ArchivedId,
       levelId: SEED_IDS.level4ArchivedId,
       versionNumber: 1,
-      schemaVersion: 2,
+      schemaVersion: 3,
       definition: level4Def,
       defaultTimeLimitMs: 180000,
       validationWarnings: [],

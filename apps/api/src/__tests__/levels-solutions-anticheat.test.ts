@@ -31,7 +31,7 @@ function makeSimpleLevel(
 ): LevelDefinition {
   return {
     levelId,
-    levelSchemaVersion: 2,
+    levelSchemaVersion: 3,
     title: `Test Level ${levelId}`,
     category,
     solvabilityStatus,
@@ -278,7 +278,7 @@ describe('levels CRUD, publication GR-09, attempts, solutions, and anti-cheat', 
     expect(kOk.level.competitiveEnabled).toBe(true);
   });
 
-  it('rejects publishing a level without a required Player Goal (v2.0.0 GR-07/GR-09)', async () => {
+  it('rejects publishing a level without a required Player Goal (v3.0.0 GR-07/GR-09)', async () => {
     const { app, token } = createHarness();
     const aliceToken = await token(SEED_IDS.aliceId);
 
@@ -418,12 +418,12 @@ describe('levels CRUD, publication GR-09, attempts, solutions, and anti-cheat', 
     expect(submit3.improved).toBe(true);
     expect(submit3.durationMs).toBe(2500);
 
-    // 4. Read back replay via GET /solutions/:id/replay and verify against game-engine v2.0.0
+    // 4. Read back replay via GET /solutions/:id/replay and verify against game-engine v3.0.0
     const replayRes = await app.request(`/api/v1/solutions/${submit3.solutionId}/replay`);
     expect(replayRes.status).toBe(200);
     const replayDto = ReplayResponseSchema.parse(await replayRes.json());
-    expect(replayDto.replayPayload.engineRulesVersion).toBe('2.0.0');
-    expect(replayDto.replayPayload.levelSchemaVersion).toBe(2);
+    expect(replayDto.replayPayload.engineRulesVersion).toBe('3.0.0');
+    expect(replayDto.replayPayload.levelSchemaVersion).toBe(3);
     expect(verifyReplay(level1Detail.definition, replayDto.replayPayload).valid).toBe(true);
 
     // 5. Anti-cheat: STEP_HASH_MISMATCH
@@ -543,5 +543,107 @@ describe('levels CRUD, publication GR-09, attempts, solutions, and anti-cheat', 
       { headers: { Authorization: `Bearer ${bobToken}` } },
     );
     expect(bobOwnArchivedReplay.status).toBe(200);
+  });
+
+  it('publishes and authoritatively verifies a v3.0.0 solution using swap_box, pressure_plate, and gate', async () => {
+    const { app, token, advanceMs } = createHarness();
+    const aliceToken = await token(SEED_IDS.aliceId);
+    const bobToken = await token(SEED_IDS.bobId);
+
+    const v3Def: LevelDefinition = {
+      levelId: 'v3-swap-plate-gate',
+      levelSchemaVersion: 3,
+      title: 'Swap Gate Trial',
+      category: 'competitive',
+      solvabilityStatus: 'unverified',
+      defaultTimeLimitMs: 180000,
+      rootSpaceId: 'root',
+      spaces: [
+        {
+          spaceId: 'root',
+          width: 5,
+          height: 3,
+          themeColor: 'indigo',
+          walls: [
+            { x: 0, y: 0 }, { x: 1, y: 0 }, { x: 2, y: 0 }, { x: 3, y: 0 }, { x: 4, y: 0 },
+            { x: 0, y: 2 }, { x: 1, y: 2 }, { x: 2, y: 2 }, { x: 3, y: 2 }, { x: 4, y: 2 },
+            { x: 4, y: 1 },
+          ],
+          goals: [
+            { goalId: 'g_box', position: { x: 2, y: 1 }, kind: 'box', requiredColor: null, required: true },
+            { goalId: 'g_player', position: { x: 3, y: 1 }, kind: 'player', requiredColor: null, required: true },
+          ],
+          specialTiles: [
+            { tileId: 'pp1', position: { x: 2, y: 1 }, tileType: 'pressure_plate', config: { channel: 'alpha' } },
+            { tileId: 'gt1', position: { x: 3, y: 1 }, tileType: 'gate', config: { channel: 'alpha', inverted: false } },
+          ],
+        },
+      ],
+      entities: [
+        { entityId: 'player_1', kind: 'player', spaceId: 'root', position: { x: 1, y: 1 } },
+        { entityId: 'swap_1', kind: 'swap_box', spaceId: 'root', position: { x: 2, y: 1 }, color: null },
+      ],
+    };
+
+    const created = LevelDetailResponseSchema.parse(
+      await (
+        await app.request('/api/v1/levels', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${aliceToken}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title: v3Def.title, visibility: 'public', definition: v3Def }),
+        })
+      ).json(),
+    );
+
+    const replay = buildReplayFromInputs(
+      v3Def,
+      { mode: 'competitive', maxUndoCount: 10 },
+      [
+        { type: 'move', direction: 'RIGHT' },
+        { type: 'move', direction: 'RIGHT' },
+      ],
+      { levelVersionId: created.versionId },
+    );
+    expect(replay.engineRulesVersion).toBe('3.0.0');
+    expect(replay.levelSchemaVersion).toBe(3);
+    expect(replay.finalResult.solved).toBe(true);
+
+    const publishRes = await app.request(`/api/v1/levels/${created.level.id}/publish`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${aliceToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ verificationReplay: replay }),
+    });
+    expect(publishRes.status).toBe(200);
+    const published = PublishLevelResponseSchema.parse(await publishRes.json());
+    expect(published.level.solvabilityStatus).toBe('verified');
+    expect(published.level.competitiveEnabled).toBe(true);
+
+    const attempt = StartAttemptResponseSchema.parse(
+      await (
+        await app.request(`/api/v1/levels/${created.level.id}/attempts`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${bobToken}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ levelVersionId: created.versionId, mode: 'competitive' }),
+        })
+      ).json(),
+    );
+    advanceMs(3200);
+    const submitRes = await app.request(`/api/v1/levels/${created.level.id}/solutions`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${bobToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ attemptId: attempt.attemptId, replayPayload: replay }),
+    });
+    expect(submitRes.status).toBe(201);
+    const submitted = SubmitSolutionResponseSchema.parse(await submitRes.json());
+    expect(submitted.moveCount).toBe(2);
+    expect(submitted.durationMs).toBe(3200);
+    expect(submitted.rank).toBe(1);
+
+    const readBack = ReplayResponseSchema.parse(
+      await (await app.request(`/api/v1/solutions/${submitted.solutionId}/replay`)).json(),
+    );
+    expect(readBack.replayPayload.engineRulesVersion).toBe('3.0.0');
+    expect(readBack.replayPayload.levelSchemaVersion).toBe(3);
+    expect(verifyReplay(v3Def, readBack.replayPayload).valid).toBe(true);
   });
 });

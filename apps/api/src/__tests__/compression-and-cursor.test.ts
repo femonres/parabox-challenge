@@ -14,7 +14,7 @@ import {
 
 const SIMPLE_LEVEL: LevelDefinition = {
   levelId: 'comp-test-level',
-  levelSchemaVersion: 2,
+  levelSchemaVersion: 3,
   title: 'Compression Test Level',
   category: 'official',
   solvabilityStatus: 'verified',
