@@ -8,12 +8,13 @@ export {
 } from '@parabox/shared';
 
 export type {
+  CompiledPressurePlate,
+  CompiledSpace,
+  CompiledStaticLevel,
   CreateInitialStateResult,
   EngineState,
   EntityDelta,
   EntityState,
-  CompiledSpace,
-  CompiledStaticLevel,
   StepResult,
   UndoDelta,
   UndoNode,
@@ -36,10 +37,38 @@ export {
   isContainerKind,
   isInsideBounds,
   isSideLengthOddForDirection,
+  isStaticTargetContainerKind,
   occupancyKey,
   OPPOSITE_DIRECTION,
+  transformDirection,
   type SpaceSideOpeningInfo,
 } from './model/geometry.js';
+
+export {
+  EPS_ANCHOR_COORD,
+  EPS_ANCHOR_PREFIX,
+  EPS_SPACE_PREFIX,
+  EPS_SPACE_SIZE,
+  INF_ANCHOR_COORD,
+  INF_ANCHOR_PREFIX,
+  INF_SPACE_PREFIX,
+  INF_SPACE_SIZE,
+  formatEpsAnchorId,
+  formatEpsSpaceId,
+  formatInfAnchorId,
+  formatInfSpaceId,
+  getActiveParentContext,
+  getEffectiveSpace,
+  getVirtualAnchorEntity,
+  hasReservedVirtualPrefix,
+  isVirtualSpaceId,
+  parseVirtualAnchorId,
+  parseVirtualSpaceId,
+  type ActiveParentContext,
+  type ParsedVirtualSpaceId,
+} from './model/virtualSpaces.js';
+
+export { getChannelStates, isGateOpenAt } from './rules/specialTiles.js';
 
 export { normalizeLimits, isSpaceWall } from './model/types.js';
 

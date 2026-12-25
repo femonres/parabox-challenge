@@ -7,11 +7,18 @@ import {
   type LevelDefinition,
   type SpaceDefinition,
   type SpaceId,
+  type SpecialTileDefinition,
 } from '@parabox/shared';
 import { computeStateHashFromParts, computeStaticDigest } from '../hash/canonical.js';
-import { compareBinaryStrings, isContainerKind, occupancyKey } from '../model/geometry.js';
+import {
+  compareBinaryStrings,
+  isContainerKind,
+  isStaticTargetContainerKind,
+  occupancyKey,
+} from '../model/geometry.js';
 import {
   toEntityState,
+  type CompiledPressurePlate,
   type CompiledSpace,
   type CompiledStaticLevel,
   type EngineState,
@@ -29,6 +36,9 @@ export function compileStaticLevel(
   const orderedSpaceIds: SpaceId[] = orderedSpaces.map((s) => s.spaceId);
 
   const spacesById = new Map<SpaceId, CompiledSpace>();
+  const pressurePlates: CompiledPressurePlate[] = [];
+  const gateChannelSet = new Set<string>();
+
   for (let i = 0; i < orderedSpaces.length; i += 1) {
     const space = orderedSpaces[i]!;
     const wallMask = new Array<boolean>(space.width * space.height).fill(false);
@@ -55,6 +65,31 @@ export function compileStaticLevel(
         config: { ...t.config },
       }));
 
+    const specialTilesByCell = new Map<string, SpecialTileDefinition[]>();
+    for (const tile of sortedSpecialTiles) {
+      const cellKey = `${tile.position.x}:${tile.position.y}`;
+      const list = specialTilesByCell.get(cellKey);
+      if (list) {
+        list.push(tile);
+      } else {
+        specialTilesByCell.set(cellKey, [tile]);
+      }
+
+      const channel = tile.config.channel;
+      if (typeof channel === 'string' && channel.length > 0) {
+        if (tile.tileType === 'pressure_plate') {
+          pressurePlates.push({
+            spaceId: space.spaceId,
+            x: tile.position.x,
+            y: tile.position.y,
+            channel,
+          });
+        } else if (tile.tileType === 'gate') {
+          gateChannelSet.add(channel);
+        }
+      }
+    }
+
     spacesById.set(space.spaceId, {
       spaceId: space.spaceId,
       spaceIndex: i,
@@ -63,6 +98,7 @@ export function compileStaticLevel(
       wallMask,
       goals: sortedGoals,
       specialTiles: sortedSpecialTiles,
+      specialTilesByCell,
     });
   }
 
@@ -75,6 +111,7 @@ export function compileStaticLevel(
   const initialOccupancyIndex = new Map<string, EntityId>();
   const instanceToEntityId = new Map<InstanceId, EntityId>();
   const refsByTargetSpaceIdMutable = new Map<SpaceId, InstanceId[]>();
+  const infinityRefsByTarget = new Map<SpaceId, InstanceId[]>();
   let playerEntityId = '';
 
   for (let i = 0; i < orderedEntityDefs.length; i += 1) {
@@ -91,17 +128,23 @@ export function compileStaticLevel(
     if (entityState.kind === 'player') {
       playerEntityId = entityState.entityId;
     }
-    if (
-      isContainerKind(entityState.kind) &&
-      entityState.instanceId !== null &&
-      entityState.targetSpaceId !== null
-    ) {
+    if (isContainerKind(entityState.kind) && entityState.instanceId !== null) {
       instanceToEntityId.set(entityState.instanceId, entityState.entityId);
-      const list = refsByTargetSpaceIdMutable.get(entityState.targetSpaceId);
-      if (list) {
-        list.push(entityState.instanceId);
-      } else {
-        refsByTargetSpaceIdMutable.set(entityState.targetSpaceId, [entityState.instanceId]);
+      if (isStaticTargetContainerKind(entityState.kind) && entityState.targetSpaceId !== null) {
+        const list = refsByTargetSpaceIdMutable.get(entityState.targetSpaceId);
+        if (list) {
+          list.push(entityState.instanceId);
+        } else {
+          refsByTargetSpaceIdMutable.set(entityState.targetSpaceId, [entityState.instanceId]);
+        }
+        if (entityState.kind === 'infinity_box') {
+          const infList = infinityRefsByTarget.get(entityState.targetSpaceId);
+          if (infList) {
+            infList.push(entityState.instanceId);
+          } else {
+            infinityRefsByTarget.set(entityState.targetSpaceId, [entityState.instanceId]);
+          }
+        }
       }
     }
   }
@@ -110,6 +153,12 @@ export function compileStaticLevel(
   for (const [spaceId, refs] of refsByTargetSpaceIdMutable) {
     refsByTargetSpaceId.set(spaceId, [...refs].sort(compareBinaryStrings));
   }
+  const infinityBaseByTargetSpaceId = new Map<SpaceId, InstanceId>();
+  for (const [spaceId, refs] of infinityRefsByTarget) {
+    const sorted = [...refs].sort(compareBinaryStrings);
+    infinityBaseByTargetSpaceId.set(spaceId, sorted[0]!);
+  }
+  const gateChannels = Array.from(gateChannelSet).sort(compareBinaryStrings);
 
   const staticDigest = computeStaticDigest(level, orderedSpaces, ENGINE_RULES_VERSION);
 
@@ -126,6 +175,9 @@ export function compileStaticLevel(
     entityIndexById,
     instanceToEntityId,
     refsByTargetSpaceId,
+    infinityBaseByTargetSpaceId,
+    pressurePlates,
+    gateChannels,
     playerEntityId,
     staticDigest,
     initialBoardState,

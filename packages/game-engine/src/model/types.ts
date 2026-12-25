@@ -28,6 +28,15 @@ export interface EntityState {
   readonly instanceId: InstanceId | null;
   readonly targetSpaceId: SpaceId | null;
   readonly immovable: boolean;
+  readonly flipH: boolean;
+  readonly flipV: boolean;
+}
+
+export interface CompiledPressurePlate {
+  readonly spaceId: SpaceId;
+  readonly x: number;
+  readonly y: number;
+  readonly channel: string;
 }
 
 export interface CompiledSpace {
@@ -38,6 +47,7 @@ export interface CompiledSpace {
   readonly wallMask: ReadonlyArray<boolean>;
   readonly goals: ReadonlyArray<GoalDefinition>;
   readonly specialTiles: ReadonlyArray<SpecialTileDefinition>;
+  readonly specialTilesByCell: ReadonlyMap<string, ReadonlyArray<SpecialTileDefinition>>;
 }
 
 export interface CompiledStaticLevel {
@@ -53,6 +63,9 @@ export interface CompiledStaticLevel {
   readonly entityIndexById: ReadonlyMap<EntityId, number>;
   readonly instanceToEntityId: ReadonlyMap<InstanceId, EntityId>;
   readonly refsByTargetSpaceId: ReadonlyMap<SpaceId, ReadonlyArray<InstanceId>>;
+  readonly infinityBaseByTargetSpaceId: ReadonlyMap<SpaceId, InstanceId>;
+  readonly pressurePlates: ReadonlyArray<CompiledPressurePlate>;
+  readonly gateChannels: ReadonlyArray<string>;
   readonly playerEntityId: EntityId;
   readonly staticDigest: string;
   readonly initialBoardState: ReadonlyMap<EntityId, EntityState>;
@@ -168,8 +181,12 @@ export function getEntityDefinitionColor(entity: EntityDefinition): ColorId | nu
       return null;
     case 'colored_box':
       return entity.color;
+    case 'swap_box':
+      return entity.color ?? null;
     case 'container_box':
     case 'recursive_box':
+    case 'infinity_box':
+    case 'epsilon_box':
       return entity.color;
   }
 }
@@ -180,7 +197,11 @@ export function toEntityState(entity: EntityDefinition): EntityState {
     ? [...entity.initialContainmentStack]
     : [];
 
-  if (entity.kind === 'container_box' || entity.kind === 'recursive_box') {
+  if (
+    entity.kind === 'container_box' ||
+    entity.kind === 'recursive_box' ||
+    entity.kind === 'infinity_box'
+  ) {
     return {
       entityId: entity.entityId,
       kind: entity.kind,
@@ -191,6 +212,24 @@ export function toEntityState(entity: EntityDefinition): EntityState {
       instanceId: entity.instanceId,
       targetSpaceId: entity.targetSpaceId,
       immovable: entity.immovable === true,
+      flipH: entity.flipH === true,
+      flipV: entity.flipV === true,
+    };
+  }
+
+  if (entity.kind === 'epsilon_box') {
+    return {
+      entityId: entity.entityId,
+      kind: 'epsilon_box',
+      spaceId: entity.spaceId,
+      position,
+      containmentStack,
+      color: entity.color,
+      instanceId: entity.instanceId,
+      targetSpaceId: `__eps:${entity.instanceId}:1`,
+      immovable: entity.immovable === true,
+      flipH: entity.flipH === true,
+      flipV: entity.flipV === true,
     };
   }
 
@@ -204,5 +243,7 @@ export function toEntityState(entity: EntityDefinition): EntityState {
     instanceId: null,
     targetSpaceId: null,
     immovable: false,
+    flipH: false,
+    flipV: false,
   };
 }

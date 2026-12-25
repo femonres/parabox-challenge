@@ -16,14 +16,41 @@ import {
   DIRECTIONS,
   inspectSpaceOpenings,
   isBoxKind,
+  isContainerKind,
   isInsideBounds,
+  isStaticTargetContainerKind,
   occupancyKey,
 } from '../model/geometry.js';
 import { getEntityDefinitionColor, normalizeLimits } from '../model/types.js';
+import {
+  formatEpsSpaceId,
+  hasReservedVirtualPrefix,
+  parseVirtualSpaceId,
+} from '../model/virtualSpaces.js';
 import { applyMove } from '../rules/moveResolver.js';
 import { buildInitialEngineState, compileStaticLevel } from './compileLevel.js';
 
 const SHA256_HEX_RE = /^[0-9a-f]{64}$/;
+
+type AnyContainerEntityDef = Extract<
+  EntityDefinition,
+  { kind: 'container_box' | 'recursive_box' | 'infinity_box' | 'epsilon_box' }
+>;
+
+type StaticTargetContainerEntityDef = Extract<
+  EntityDefinition,
+  { kind: 'container_box' | 'recursive_box' | 'infinity_box' }
+>;
+
+function isContainerEntityDef(entity: EntityDefinition): entity is AnyContainerEntityDef {
+  return isContainerKind(entity.kind);
+}
+
+function isStaticTargetContainerEntityDef(
+  entity: EntityDefinition,
+): entity is StaticTargetContainerEntityDef {
+  return isStaticTargetContainerKind(entity.kind);
+}
 
 function isPositiveInteger(n: number): boolean {
   return Number.isInteger(n) && n >= 1;
@@ -220,6 +247,15 @@ export function validateLevel(
 
   for (let si = 0; si < level.spaces.length; si += 1) {
     const space = level.spaces[si]!;
+    if (hasReservedVirtualPrefix(space.spaceId)) {
+      errors.push({
+        rule: 3,
+        severity: 'error',
+        code: 'RESERVED_VIRTUAL_ID_PREFIX',
+        message: `spaceId "${space.spaceId}" uses a reserved virtual prefix (__inf / __eps)`,
+        path: `spaces[${si}].spaceId`,
+      });
+    }
     if (seenSpaceIds.has(space.spaceId)) {
       errors.push({
         rule: 3,
@@ -277,6 +313,15 @@ export function validateLevel(
 
     for (let ti = 0; ti < space.specialTiles.length; ti += 1) {
       const tile = space.specialTiles[ti]!;
+      if (hasReservedVirtualPrefix(tile.tileId)) {
+        errors.push({
+          rule: 3,
+          severity: 'error',
+          code: 'RESERVED_VIRTUAL_ID_PREFIX',
+          message: `tileId "${tile.tileId}" uses a reserved virtual prefix (__inf / __eps)`,
+          path: `spaces[${si}].specialTiles[${ti}].tileId`,
+        });
+      }
       if (seenTileIds.has(tile.tileId)) {
         errors.push({
           rule: 3,
@@ -301,6 +346,15 @@ export function validateLevel(
 
     for (let gi = 0; gi < space.goals.length; gi += 1) {
       const goal = space.goals[gi]!;
+      if (hasReservedVirtualPrefix(goal.goalId)) {
+        errors.push({
+          rule: 3,
+          severity: 'error',
+          code: 'RESERVED_VIRTUAL_ID_PREFIX',
+          message: `goalId "${goal.goalId}" uses a reserved virtual prefix (__inf / __eps)`,
+          path: `spaces[${si}].goals[${gi}].goalId`,
+        });
+      }
       if (seenGoalIds.has(goal.goalId)) {
         errors.push({
           rule: 3,
@@ -329,7 +383,13 @@ export function validateLevel(
   // Scan entities for Rules 1, 2, 3, 4, 6.
   const seenEntityIds = new Set<string>();
   const seenInstanceIds = new Set<InstanceId>();
-  const instanceMap = new Map<InstanceId, Extract<EntityDefinition, { kind: 'container_box' | 'recursive_box' }>>();
+  const instanceMap = new Map<
+    InstanceId,
+    Extract<
+      EntityDefinition,
+      { kind: 'container_box' | 'recursive_box' | 'infinity_box' | 'epsilon_box' }
+    >
+  >();
   const occupiedCells = new Set<string>();
   const entitiesCountBySpace = new Map<SpaceId, number>();
   const refsCountByTargetSpace = new Map<SpaceId, number>();
@@ -344,6 +404,16 @@ export function validateLevel(
 
   for (let ei = 0; ei < level.entities.length; ei += 1) {
     const entity = level.entities[ei]!;
+
+    if (hasReservedVirtualPrefix(entity.entityId)) {
+      errors.push({
+        rule: 3,
+        severity: 'error',
+        code: 'RESERVED_VIRTUAL_ID_PREFIX',
+        message: `entityId "${entity.entityId}" uses a reserved virtual prefix (__inf / __eps)`,
+        path: `entities[${ei}].entityId`,
+      });
+    }
 
     if (seenEntityIds.has(entity.entityId)) {
       errors.push({
@@ -416,7 +486,16 @@ export function validateLevel(
       }
     }
 
-    if (entity.kind === 'container_box' || entity.kind === 'recursive_box') {
+    if (isContainerEntityDef(entity)) {
+      if (hasReservedVirtualPrefix(entity.instanceId)) {
+        errors.push({
+          rule: 3,
+          severity: 'error',
+          code: 'RESERVED_VIRTUAL_ID_PREFIX',
+          message: `instanceId "${entity.instanceId}" uses a reserved virtual prefix (__inf / __eps)`,
+          path: `entities[${ei}].instanceId`,
+        });
+      }
       if (seenInstanceIds.has(entity.instanceId)) {
         errors.push({
           rule: 3,
@@ -430,46 +509,48 @@ export function validateLevel(
         instanceMap.set(entity.instanceId, entity);
       }
 
-      const targetSpace = spaceMap.get(entity.targetSpaceId);
-      if (!targetSpace) {
-        errors.push({
-          rule: 2,
-          severity: 'error',
-          code: 'INVALID_SPACE_REFERENCE',
-          message: `Container "${entity.entityId}" references unknown targetSpaceId "${entity.targetSpaceId}"`,
-          path: `entities[${ei}].targetSpaceId`,
-        });
-      } else {
-        refsCountByTargetSpace.set(
-          entity.targetSpaceId,
-          (refsCountByTargetSpace.get(entity.targetSpaceId) ?? 0) + 1,
-        );
-        if (space) {
-          adjacencySets.get(entity.spaceId)?.add(entity.targetSpaceId);
-        }
-
-        // Rule 4 (v2.0.0 Option A, GR-03/GR-04): openings derive from non-wall perimeter cells.
-        const sideInfo = inspectSpaceOpenings(targetSpace);
-        const totalOpenBorderCells = DIRECTIONS.reduce(
-          (sum, side) => sum + sideInfo[side].openCells.length,
-          0,
-        );
-        if (totalOpenBorderCells === 0) {
+      if (isStaticTargetContainerEntityDef(entity)) {
+        const targetSpace = spaceMap.get(entity.targetSpaceId);
+        if (!targetSpace) {
           errors.push({
-            rule: 4,
+            rule: 2,
             severity: 'error',
-            code: 'NO_OPEN_BORDER_CELLS',
-            message: `Container "${entity.entityId}" targets space "${targetSpace.spaceId}" with zero open border cells`,
+            code: 'INVALID_SPACE_REFERENCE',
+            message: `Container "${entity.entityId}" references unknown targetSpaceId "${entity.targetSpaceId}"`,
             path: `entities[${ei}].targetSpaceId`,
           });
-        } else if (!DIRECTIONS.some((side) => sideInfo[side].canEnter)) {
-          warnings.push({
-            rule: 4,
-            severity: 'warning',
-            code: 'CONTAINER_EXIT_ONLY_NO_CENTRAL_ENTRY',
-            message: `Container "${entity.entityId}" targets space "${targetSpace.spaceId}" with border exits only and no odd-side central entry`,
-            path: `entities[${ei}].targetSpaceId`,
-          });
+        } else {
+          refsCountByTargetSpace.set(
+            entity.targetSpaceId,
+            (refsCountByTargetSpace.get(entity.targetSpaceId) ?? 0) + 1,
+          );
+          if (space) {
+            adjacencySets.get(entity.spaceId)?.add(entity.targetSpaceId);
+          }
+
+          // Rule 4 (v3.0.0 Option A, GR-03/GR-04): non-wall perimeter cells (including gate tiles).
+          const sideInfo = inspectSpaceOpenings(targetSpace);
+          const totalOpenBorderCells = DIRECTIONS.reduce(
+            (sum, side) => sum + sideInfo[side].openCells.length,
+            0,
+          );
+          if (totalOpenBorderCells === 0) {
+            errors.push({
+              rule: 4,
+              severity: 'error',
+              code: 'NO_OPEN_BORDER_CELLS',
+              message: `Container "${entity.entityId}" targets space "${targetSpace.spaceId}" with zero open border cells`,
+              path: `entities[${ei}].targetSpaceId`,
+            });
+          } else if (!DIRECTIONS.some((side) => sideInfo[side].canEnter)) {
+            warnings.push({
+              rule: 4,
+              severity: 'warning',
+              code: 'CONTAINER_EXIT_ONLY_NO_CENTRAL_ENTRY',
+              message: `Container "${entity.entityId}" targets space "${targetSpace.spaceId}" with border exits only and no odd-side central entry`,
+              path: `entities[${ei}].targetSpaceId`,
+            });
+          }
         }
       }
     }
@@ -683,17 +764,19 @@ export function validateLevel(
       }
     }
 
-    if (allRefsExist && spaceMap.has(entity.spaceId)) {
+    if (allRefsExist && (spaceMap.has(entity.spaceId) || parseVirtualSpaceId(entity.spaceId) !== null)) {
       for (let k = 0; k < stack.length; k += 1) {
         const inst = instanceMap.get(stack[k]!)!;
+        const instTargetSpace =
+          inst.kind === 'epsilon_box' ? formatEpsSpaceId(inst.instanceId, 1) : inst.targetSpaceId;
         const expectedNextSpace =
           k < stack.length - 1 ? instanceMap.get(stack[k + 1]!)!.spaceId : entity.spaceId;
-        if (inst.targetSpaceId !== expectedNextSpace) {
+        if (instTargetSpace !== expectedNextSpace) {
           errors.push({
             rule: 6,
             severity: 'error',
             code: 'INVALID_CONTAINMENT_STACK',
-            message: `Entity "${entity.entityId}" initialContainmentStack is inconsistent at index ${k}: instance "${inst.instanceId}" targets "${inst.targetSpaceId}", expected "${expectedNextSpace}"`,
+            message: `Entity "${entity.entityId}" initialContainmentStack is inconsistent at index ${k}: instance "${inst.instanceId}" targets "${instTargetSpace}", expected "${expectedNextSpace}"`,
             path: `entities[${ei}].initialContainmentStack[${k}]`,
           });
         }

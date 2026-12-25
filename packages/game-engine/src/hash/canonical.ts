@@ -52,7 +52,7 @@ export function computeStaticDigest(
   engineRulesVersion: string,
 ): string {
   const payload = [
-    'PARABOX_STATIC_V2',
+    'PARABOX_STATIC_V3',
     level.levelId,
     level.levelSchemaVersion,
     engineRulesVersion,
@@ -101,6 +101,8 @@ function serializeOrderedEntities(
       e.instanceId,
       e.targetSpaceId,
       e.immovable,
+      e.flipH,
+      e.flipV,
       e.containmentStack,
     ]);
   }
@@ -117,7 +119,7 @@ export function computeStateHashFromParts(
   entities: ReadonlyMap<EntityId, EntityState>,
 ): string {
   const payload = [
-    'PARABOX_STATE_V2',
+    'PARABOX_STATE_V3',
     staticDigest,
     mode,
     status,
@@ -150,7 +152,7 @@ export function computeStateHash(state: EngineState): string {
  */
 export function computeBoardHash(state: EngineState): string {
   const payload = [
-    'PARABOX_BOARD_V2',
+    'PARABOX_BOARD_V3',
     state.compiled.staticDigest,
     state.status,
     serializeOrderedEntities(state.compiled.orderedEntityIds, state.entities),

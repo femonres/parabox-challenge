@@ -300,6 +300,17 @@ describe('validateLevel v2.0.0: 7 GR-09 rules + warnings', () => {
       true,
     );
   });
+
+  it('rejects reserved virtual ID prefixes (__inf / __eps) in user levels', () => {
+    const reserved = makeLevel(
+      'err-reserved',
+      [makeSpace('__inf:bad:1', 5, 3, { goals: [makePlayerGoal('gp', 4, 1)] })],
+      [{ entityId: '__eps_x', kind: 'player', spaceId: '__inf:bad:1', position: { x: 1, y: 1 } }],
+    );
+    const res = validateLevel(reserved);
+    expect(res.valid).toBe(false);
+    expect(res.errors.filter((e) => e.code === 'RESERVED_VIRTUAL_ID_PREFIX').length).toBeGreaterThanOrEqual(2);
+  });
 });
 
 describe('verifyReplay v2.0.0: all 16 ReplayFailureReason codes & normal reset invariant', () => {
@@ -332,12 +343,12 @@ describe('verifyReplay v2.0.0: all 16 ReplayFailureReason codes & normal reset i
       reason: 'UNSUPPORTED_REPLAY_FORMAT',
     });
 
-    // 2. INCOMPATIBLE_ENGINE_VERSION (v1.0.0 and v3.0.0 are incompatible with 2.0.0)
-    expect(verifyReplay(level, { ...validReplay, engineRulesVersion: '1.0.0' })).toMatchObject({
+    // 2. INCOMPATIBLE_ENGINE_VERSION (v2.0.0 and v4.0.0 are incompatible with 3.0.0)
+    expect(verifyReplay(level, { ...validReplay, engineRulesVersion: '2.0.0' })).toMatchObject({
       valid: false,
       reason: 'INCOMPATIBLE_ENGINE_VERSION',
     });
-    expect(verifyReplay(level, { ...validReplay, engineRulesVersion: '3.0.0' })).toMatchObject({
+    expect(verifyReplay(level, { ...validReplay, engineRulesVersion: '4.0.0' })).toMatchObject({
       valid: false,
       reason: 'INCOMPATIBLE_ENGINE_VERSION',
     });

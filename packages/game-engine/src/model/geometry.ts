@@ -119,12 +119,43 @@ export function encodeOpeningsMask(openings: Openings): number {
   );
 }
 
-export function isContainerKind(kind: EntityKind): kind is 'container_box' | 'recursive_box' {
-  return kind === 'container_box' || kind === 'recursive_box';
+export function isContainerKind(
+  kind: EntityKind,
+): kind is 'container_box' | 'recursive_box' | 'infinity_box' | 'epsilon_box' {
+  return (
+    kind === 'container_box' ||
+    kind === 'recursive_box' ||
+    kind === 'infinity_box' ||
+    kind === 'epsilon_box'
+  );
+}
+
+export function isStaticTargetContainerKind(
+  kind: EntityKind,
+): kind is 'container_box' | 'recursive_box' | 'infinity_box' {
+  return kind === 'container_box' || kind === 'recursive_box' || kind === 'infinity_box';
 }
 
 export function isBoxKind(kind: EntityKind): boolean {
   return kind !== 'player';
+}
+
+/**
+ * Involution mapping directions across a mirrored container (`flipH` toggles LEFT<->RIGHT,
+ * `flipV` toggles UP<->DOWN; v3.0.0 ADR-0008 §2.2).
+ */
+export function transformDirection(
+  dir: Direction,
+  flipH: boolean,
+  flipV: boolean,
+): Direction {
+  if (flipH && (dir === 'LEFT' || dir === 'RIGHT')) {
+    return dir === 'LEFT' ? 'RIGHT' : 'LEFT';
+  }
+  if (flipV && (dir === 'UP' || dir === 'DOWN')) {
+    return dir === 'UP' ? 'DOWN' : 'UP';
+  }
+  return dir;
 }
 
 /**

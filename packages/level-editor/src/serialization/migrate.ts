@@ -302,10 +302,23 @@ function upcastV1ToV2(raw: Record<string, unknown>): Record<string, unknown> {
 }
 
 /**
+ * Built-in `v2 -> v3` upcaster (ADR-0008 §2):
+ * Lossless schema upgrade — all v2 spaces, perimeter openings, entities, and goals remain
+ * valid in v3.0.0 (`flipH`/`flipV` default to `false`, new entity kinds and active special tiles
+ * are purely additive).
+ */
+function upcastV2ToV3(raw: Record<string, unknown>): Record<string, unknown> {
+  const next = clonePlainValue(raw) as Record<string, unknown>;
+  next.levelSchemaVersion = 3;
+  return next;
+}
+
+/**
  * Registry of sequential schema upcasters (`v -> v + 1`) up to `CURRENT_LEVEL_SCHEMA_VERSION`.
  */
 export const LEVEL_UPCASTERS: Readonly<Record<number, LevelUpcaster>> = {
   1: upcastV1ToV2,
+  2: upcastV2ToV3,
 };
 
 /**

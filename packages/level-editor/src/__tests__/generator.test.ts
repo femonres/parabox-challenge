@@ -60,74 +60,122 @@ describe('generateProceduralLevel (deterministic, BFS-certified, replay-verified
     }
   });
 
-  it('produces valid, unsolved-at-start, parMoves>=4, replay-verified levels across all 4 tiers and arbitrary seeds', () => {
-    const startMs = Date.now();
-    let count = 0;
+  const minParByTier: Record<ProceduralDifficulty, number> = {
+    intro: 8,
+    standard: 12,
+    advanced: 15,
+    paradox: 14,
+  };
 
-    for (const difficulty of TIERS) {
-      for (const seed of TEST_SEEDS) {
-        const gen = generateProceduralLevel({ seed, difficulty });
-        count += 1;
+  for (const difficulty of TIERS) {
+    it(
+      `produces valid, unsolved-at-start, anti-trivial, replay-verified v3 levels for tier "${difficulty}"`,
+      () => {
+        const startMs = Date.now();
+        let count = 0;
 
-        expect(gen.seed).toBe(seed);
-        expect(gen.difficulty).toBe(difficulty);
-        expect(() => LevelDefinitionSchema.parse(gen.level)).not.toThrow();
+        for (const seed of TEST_SEEDS) {
+          const gen = generateProceduralLevel({ seed, difficulty });
+          count += 1;
 
-        const validation = validateLevel(gen.level);
-        expect(validation.valid, `${difficulty}/${seed}: ${JSON.stringify(validation.errors)}`).toBe(
-          true,
-        );
-        expect(validation.warnings.some((w) => w.code === 'ALREADY_SOLVED_AT_START')).toBe(false);
+          expect(gen.seed).toBe(seed);
+          expect(gen.difficulty).toBe(difficulty);
+          expect(gen.level.levelSchemaVersion).toBe(3);
+          expect(() => LevelDefinitionSchema.parse(gen.level)).not.toThrow();
 
-        expect(gen.parMoves).toBeGreaterThanOrEqual(4);
-        expect(gen.solutionInputs).toHaveLength(gen.parMoves);
+          const validation = validateLevel(gen.level);
+          expect(
+            validation.valid,
+            `${difficulty}/${seed}: ${JSON.stringify(validation.errors)}`,
+          ).toBe(true);
+          expect(validation.warnings.some((w) => w.code === 'ALREADY_SOLVED_AT_START')).toBe(false);
 
-        const verified = verifyReplay(gen.level, gen.verificationReplay, {
-          expectedModeConfig: { mode: 'competitive', maxUndoCount: 10 },
-        });
-        expect(verified).toMatchObject({
-          valid: true,
-          solved: true,
-          moveCount: gen.parMoves,
-        });
+          expect(
+            gen.parMoves,
+            `${difficulty}/${seed} parMoves=${gen.parMoves}`,
+          ).toBeGreaterThanOrEqual(minParByTier[difficulty]);
+          expect(gen.solutionInputs).toHaveLength(gen.parMoves);
 
-        // Verify tier-specific v2.0.0 signature mechanics
-        if (difficulty === 'standard') {
-          const hasMultiExitOnlySide = gen.level.spaces.some((space) => {
-            const info = inspectSpaceOpenings(space);
-            return DIRECTIONS.some((side) => info[side].exitOnly && info[side].openCells.length >= 2);
+          const solvedCheck = solveLevelBfs(gen.level, {
+            maxNodes: 6_000,
+            maxDepth: 36,
+            mode: 'competitive',
+            maxUndoCount: 10,
           });
-          expect(hasMultiExitOnlySide, `standard/${seed} missing multi-opening exit-only side`).toBe(
-            true,
-          );
-          expect(gen.level.entities.some((e) => e.kind === 'container_box')).toBe(true);
+          expect(solvedCheck.solved).toBe(true);
+          if (solvedCheck.solved) {
+            expect(solvedCheck.parMoves).toBe(gen.parMoves);
+            expect(
+              solvedCheck.portalTransitions,
+              `${difficulty}/${seed} portalTransitions=${solvedCheck.portalTransitions}`,
+            ).toBeGreaterThanOrEqual(2);
+            expect(
+              solvedCheck.distinctDirections,
+              `${difficulty}/${seed} distinctDirections=${solvedCheck.distinctDirections}`,
+            ).toBeGreaterThanOrEqual(3);
+          }
+
+          const verified = verifyReplay(gen.level, gen.verificationReplay, {
+            expectedModeConfig: { mode: 'competitive', maxUndoCount: 10 },
+          });
+          expect(verified).toMatchObject({
+            valid: true,
+            solved: true,
+            moveCount: gen.parMoves,
+          });
+
+          // Verify tier-specific v3.0.0 signature mechanics
+          if (difficulty === 'standard') {
+            const hasMultiExitOnlySide = gen.level.spaces.some((space) => {
+              const info = inspectSpaceOpenings(space);
+              return DIRECTIONS.some(
+                (side) => info[side].exitOnly && info[side].openCells.length >= 2,
+              );
+            });
+            expect(
+              hasMultiExitOnlySide,
+              `standard/${seed} missing multi-opening exit-only side`,
+            ).toBe(true);
+            expect(gen.level.entities.some((e) => e.kind === 'container_box')).toBe(true);
+          }
+
+          if (difficulty === 'advanced') {
+            const hasColored = gen.level.entities.some((e) => e.kind === 'colored_box');
+            const containers = gen.level.entities.filter(
+              (e) =>
+                e.kind === 'container_box' ||
+                e.kind === 'recursive_box' ||
+                e.kind === 'infinity_box' ||
+                e.kind === 'epsilon_box',
+            );
+            expect(hasColored, `advanced/${seed} missing colored_box`).toBe(true);
+            expect(
+              containers.length,
+              `advanced/${seed} should have >=2 containers`,
+            ).toBeGreaterThanOrEqual(2);
+          }
+
+          if (difficulty === 'paradox') {
+            const hasParadoxBox = gen.level.entities.some(
+              (e) =>
+                (e.kind === 'recursive_box' || e.kind === 'infinity_box') &&
+                e.targetSpaceId === e.spaceId,
+            );
+            expect(
+              hasParadoxBox,
+              `paradox/${seed} missing self-referential recursive/infinity box`,
+            ).toBe(true);
+            expect(validation.metrics.cyclicSpaceIds.length).toBeGreaterThanOrEqual(1);
+          }
         }
 
-        if (difficulty === 'advanced') {
-          const hasColored = gen.level.entities.some((e) => e.kind === 'colored_box');
-          const containers = gen.level.entities.filter(
-            (e) => e.kind === 'container_box' || e.kind === 'recursive_box',
-          );
-          expect(hasColored, `advanced/${seed} missing colored_box`).toBe(true);
-          expect(containers.length, `advanced/${seed} should have >=2 containers`).toBeGreaterThanOrEqual(
-            2,
-          );
-        }
-
-        if (difficulty === 'paradox') {
-          const hasSelfRef = gen.level.entities.some(
-            (e) => e.kind === 'recursive_box' && e.targetSpaceId === e.spaceId,
-          );
-          expect(hasSelfRef, `paradox/${seed} missing self-referential recursive_box`).toBe(true);
-          expect(validation.metrics.cyclicSpaceIds.length).toBeGreaterThanOrEqual(1);
-        }
-      }
-    }
-
-    const elapsedMs = Date.now() - startMs;
-    const avgMs = elapsedMs / count;
-    expect(avgMs).toBeLessThan(150);
-  });
+        const elapsedMs = Date.now() - startMs;
+        const avgMs = elapsedMs / count;
+        expect(avgMs).toBeLessThan(250);
+      },
+      15_000,
+    );
+  }
 
   it('produces varied layouts/titles across distinct seeds', () => {
     const ids = new Set(

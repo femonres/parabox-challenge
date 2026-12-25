@@ -15,9 +15,14 @@ import {
   canUndoEditor,
   createBlankLevel,
   createEditorDocument,
+  createGateTile,
+  createIceTile,
+  createOneWayTile,
+  createPressurePlateTile,
   createStarterTemplates,
   markEditorClean,
   redoEditor,
+  solveLevelBfs,
   undoEditor,
 } from '../index.js';
 
@@ -31,11 +36,11 @@ function deepFreeze<T>(value: T): T {
   return value;
 }
 
-describe('createBlankLevel and createStarterTemplates (v2.0.0)', () => {
-  it('creates a valid 5x5 v2 blank level with required box + player goals and 1-move solvability', () => {
+describe('createBlankLevel and createStarterTemplates (v3.0.0)', () => {
+  it('creates a valid 5x5 v3 blank level with required box + player goals and 1-move solvability', () => {
     const level = createBlankLevel();
     expect(LevelDefinitionSchema.safeParse(level).success).toBe(true);
-    expect(level.levelSchemaVersion).toBe(2);
+    expect(level.levelSchemaVersion).toBe(3);
     expect(level.defaultTimeLimitMs).toBe(DEFAULT_LEVEL_TIME_LIMIT_MS);
     expect(level.category).toBe('community');
     expect(level.solvabilityStatus).toBe('unverified');
@@ -78,13 +83,15 @@ describe('createBlankLevel and createStarterTemplates (v2.0.0)', () => {
     expect(validateLevel(narrow).valid).toBe(true);
   });
 
-  it('provides 4 valid, warning-free, solvable v2 starter templates including multi_opening_swallow', () => {
+  it('provides 6 valid, warning-free, solvable v3 starter templates including flip_swap_tiles and infinity_epsilon', () => {
     const templates = createStarterTemplates();
     expect(templates.map((t) => t.id)).toEqual([
       'basic_push',
       'multi_opening_swallow',
       'recursive_container',
       'shared_space',
+      'flip_swap_tiles',
+      'infinity_epsilon',
     ]);
 
     for (const tpl of templates) {
@@ -147,10 +154,29 @@ describe('createBlankLevel and createStarterTemplates (v2.0.0)', () => {
         ]),
       ),
     ).toMatchObject({ valid: true, solved: true });
+
+    const flipSwap = templates[4]!;
+    const flipSolve = solveLevelBfs(flipSwap.level, { mode: 'normal' });
+    expect(flipSolve.solved).toBe(true);
+    if (flipSolve.solved) {
+      expect(flipSolve.portalTransitions).toBeGreaterThanOrEqual(1);
+      expect(
+        verifyReplay(flipSwap.level, buildReplayFromInputs(flipSwap.level, { mode: 'normal' }, flipSolve.inputs)),
+      ).toMatchObject({ valid: true, solved: true });
+    }
+
+    const infEps = templates[5]!;
+    const infSolve = solveLevelBfs(infEps.level, { mode: 'normal' });
+    expect(infSolve.solved).toBe(true);
+    if (infSolve.solved) {
+      expect(
+        verifyReplay(infEps.level, buildReplayFromInputs(infEps.level, { mode: 'normal' }, infSolve.inputs)),
+      ).toMatchObject({ valid: true, solved: true });
+    }
   });
 });
 
-describe('EditorDocument v2 commands, immutability, and undo/redo', () => {
+describe('EditorDocument v3 commands, immutability, and undo/redo', () => {
   it('applies commands purely without mutating frozen prior documents', () => {
     const doc0 = deepFreeze(createEditorDocument());
     expect(doc0.maxHistory).toBe(DEFAULT_MAX_HISTORY);
@@ -479,13 +505,15 @@ describe('EditorDocument v2 commands, immutability, and undo/redo', () => {
       }).ok,
     ).toBe(false);
 
-    // update_container_props v2 (kind, color, immovable)
+    // update_container_props v3 (kind, color, immovable, flipH, flipV, infinity_box, epsilon_box)
     const updCont = applyEditorCommand(doc, {
       type: 'update_container_props',
       entityId: 'cont-1',
       kind: 'recursive_box',
       color: 'green',
       immovable: true,
+      flipH: true,
+      flipV: false,
     });
     expect(updCont.ok).toBe(true);
     doc = updCont.document;
@@ -496,6 +524,73 @@ describe('EditorDocument v2 commands, immutability, and undo/redo', () => {
     expect(cont.kind).toBe('recursive_box');
     expect(cont.color).toBe('green');
     expect(cont.immovable).toBe(true);
+    expect(cont.flipH).toBe(true);
+    expect(cont.flipV).toBe(false);
+
+    // Switch to infinity_box, then epsilon_box (strips targetSpaceId), then reject invalid transition without targetSpaceId
+    const toInf = applyEditorCommand(doc, {
+      type: 'update_container_props',
+      entityId: 'cont-1',
+      kind: 'infinity_box',
+    });
+    expect(toInf.ok).toBe(true);
+    doc = toInf.document;
+
+    const toEpsBad = applyEditorCommand(doc, {
+      type: 'update_container_props',
+      entityId: 'cont-1',
+      kind: 'epsilon_box',
+      targetSpaceId: 'root',
+    });
+    expect(toEpsBad.ok).toBe(false);
+
+    const toEps = applyEditorCommand(doc, {
+      type: 'update_container_props',
+      entityId: 'cont-1',
+      kind: 'epsilon_box',
+    });
+    expect(toEps.ok).toBe(true);
+    doc = toEps.document;
+    const epsEntity = doc.level.entities.find((e) => e.entityId === 'cont-1')!;
+    expect(epsEntity.kind).toBe('epsilon_box');
+    expect('targetSpaceId' in epsEntity).toBe(false);
+
+    expect(
+      applyEditorCommand(doc, {
+        type: 'update_container_props',
+        entityId: 'cont-1',
+        kind: 'container_box',
+      }).ok,
+    ).toBe(false);
+
+    const backToCont = applyEditorCommand(doc, {
+      type: 'update_container_props',
+      entityId: 'cont-1',
+      kind: 'recursive_box',
+      targetSpaceId: 'root',
+    });
+    expect(backToCont.ok).toBe(true);
+    doc = backToCont.document;
+
+    // Special tile preset helpers + swap_box entity support
+    const withSwap = applyEditorCommand(doc, {
+      type: 'upsert_entity',
+      entity: {
+        entityId: 'swap-1',
+        kind: 'swap_box',
+        spaceId: 'root',
+        position: { x: 0, y: 1 },
+        color: 'amber',
+      },
+    });
+    expect(withSwap.ok).toBe(true);
+    expect(createPressurePlateTile('p', { x: 0, y: 0 }, 'c').tileType).toBe('pressure_plate');
+    expect(createGateTile('g', { x: 1, y: 0 }, 'c', true).config).toEqual({
+      channel: 'c',
+      inverted: true,
+    });
+    expect(createOneWayTile('o', { x: 2, y: 0 }, 'RIGHT').config).toEqual({ direction: 'RIGHT' });
+    expect(createIceTile('i', { x: 3, y: 0 }).tileType).toBe('ice');
 
     expect(
       applyEditorCommand(doc, {
@@ -505,7 +600,7 @@ describe('EditorDocument v2 commands, immutability, and undo/redo', () => {
       }).ok,
     ).toBe(false);
 
-    // set_entity_initial_stack preserves immovable on container when stripped
+    // set_entity_initial_stack preserves immovable/flipH/flipV on container when stripped
     doc = applyEditorCommand(doc, {
       type: 'set_entity_initial_stack',
       entityId: 'cont-1',
@@ -525,6 +620,8 @@ describe('EditorDocument v2 commands, immutability, and undo/redo', () => {
     >;
     expect('initialContainmentStack' in stripped).toBe(false);
     expect(stripped.immovable).toBe(true);
+    expect(stripped.flipH).toBe(true);
+    expect(stripped.flipV).toBe(false);
 
     // upsert_goal & remove_goal
     doc = applyEditorCommand(doc, {

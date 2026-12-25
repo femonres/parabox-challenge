@@ -14,7 +14,12 @@ import {
   type SpaceDefinition,
   type SpaceId,
 } from '@parabox/shared';
-import { isContainerKind, isInsideBounds, normalizeLimits } from '@parabox/game-engine';
+import {
+  isContainerKind,
+  isInsideBounds,
+  isStaticTargetContainerKind,
+  normalizeLimits,
+} from '@parabox/game-engine';
 import {
   cloneEntity,
   cloneGoal,
@@ -50,11 +55,22 @@ function isSamePos(a: GridPos, b: GridPos): boolean {
 
 type ContainerEntityDefinition = Extract<
   EntityDefinition,
-  { kind: 'container_box' | 'recursive_box' }
+  { kind: 'container_box' | 'recursive_box' | 'infinity_box' | 'epsilon_box' }
+>;
+
+type StaticTargetContainerEntityDefinition = Extract<
+  EntityDefinition,
+  { kind: 'container_box' | 'recursive_box' | 'infinity_box' }
 >;
 
 function isContainerEntity(entity: EntityDefinition): entity is ContainerEntityDefinition {
   return isContainerKind(entity.kind);
+}
+
+function isStaticTargetContainerEntity(
+  entity: EntityDefinition,
+): entity is StaticTargetContainerEntityDefinition {
+  return isStaticTargetContainerKind(entity.kind);
 }
 
 function findSpaceIndex(level: LevelDefinition, spaceId: SpaceId): number {
@@ -837,15 +853,23 @@ export function applyEditorCommand(
       }
       const existing = level.entities[idx]!;
       if (!isContainerEntity(existing)) {
-        return fail(document, `Entity "${command.entityId}" is not a container or recursive box`);
+        return fail(
+          document,
+          `Entity "${command.entityId}" is not a container, recursive, infinity, or epsilon box`,
+        );
       }
 
-      let nextTargetSpaceId = existing.targetSpaceId;
-      if (command.targetSpaceId !== undefined) {
-        if (findSpaceIndex(level, command.targetSpaceId) === -1) {
-          return fail(document, `Unknown targetSpaceId "${command.targetSpaceId}"`);
-        }
-        nextTargetSpaceId = command.targetSpaceId;
+      const nextKind = command.kind ?? existing.kind;
+      if (
+        nextKind !== 'container_box' &&
+        nextKind !== 'recursive_box' &&
+        nextKind !== 'infinity_box' &&
+        nextKind !== 'epsilon_box'
+      ) {
+        return fail(
+          document,
+          'Container kind must be "container_box", "recursive_box", "infinity_box", or "epsilon_box"',
+        );
       }
 
       let nextColor = existing.color;
@@ -869,18 +893,66 @@ export function applyEditorCommand(
         nextImmovable = command.immovable;
       }
 
-      const nextKind = command.kind ?? existing.kind;
-      if (nextKind !== 'container_box' && nextKind !== 'recursive_box') {
-        return fail(document, 'Container kind must be "container_box" or "recursive_box"');
+      let nextFlipH = existing.flipH;
+      if (command.flipH !== undefined) {
+        if (typeof command.flipH !== 'boolean') {
+          return fail(document, 'flipH must be a boolean');
+        }
+        nextFlipH = command.flipH;
       }
 
-      const updated: EntityDefinition = {
-        ...existing,
-        kind: nextKind,
-        targetSpaceId: nextTargetSpaceId,
+      let nextFlipV = existing.flipV;
+      if (command.flipV !== undefined) {
+        if (typeof command.flipV !== 'boolean') {
+          return fail(document, 'flipV must be a boolean');
+        }
+        nextFlipV = command.flipV;
+      }
+
+      const baseProps = {
+        entityId: existing.entityId,
+        spaceId: existing.spaceId,
+        position: clonePos(existing.position),
+        instanceId: existing.instanceId,
         color: nextColor,
         ...(nextImmovable !== undefined ? { immovable: nextImmovable } : {}),
+        ...(nextFlipH !== undefined ? { flipH: nextFlipH } : {}),
+        ...(nextFlipV !== undefined ? { flipV: nextFlipV } : {}),
+        ...(existing.initialContainmentStack !== undefined
+          ? { initialContainmentStack: [...existing.initialContainmentStack] }
+          : {}),
       };
+
+      let updated: EntityDefinition;
+      if (nextKind === 'epsilon_box') {
+        if (command.targetSpaceId !== undefined) {
+          return fail(document, 'epsilon_box does not accept a static targetSpaceId');
+        }
+        updated = {
+          ...baseProps,
+          kind: 'epsilon_box',
+        };
+      } else {
+        const existingTarget = isStaticTargetContainerEntity(existing)
+          ? existing.targetSpaceId
+          : undefined;
+        const nextTargetSpaceId = command.targetSpaceId ?? existingTarget;
+        if (nextTargetSpaceId === undefined) {
+          return fail(
+            document,
+            `Converting "${command.entityId}" to "${nextKind}" requires a valid targetSpaceId`,
+          );
+        }
+        if (findSpaceIndex(level, nextTargetSpaceId) === -1) {
+          return fail(document, `Unknown targetSpaceId "${nextTargetSpaceId}"`);
+        }
+        updated = {
+          ...baseProps,
+          kind: nextKind,
+          targetSpaceId: nextTargetSpaceId,
+        };
+      }
+
       const nextEntities = [...level.entities];
       nextEntities[idx] = updated;
 
@@ -994,8 +1066,17 @@ function stripInitialStack(entity: EntityDefinition): EntityDefinition {
         position: clonePos(entity.position),
         color: entity.color,
       };
+    case 'swap_box':
+      return {
+        entityId: entity.entityId,
+        kind: 'swap_box',
+        spaceId: entity.spaceId,
+        position: clonePos(entity.position),
+        ...(entity.color !== undefined ? { color: entity.color } : {}),
+      };
     case 'container_box':
     case 'recursive_box':
+    case 'infinity_box':
       return {
         entityId: entity.entityId,
         kind: entity.kind,
@@ -1005,6 +1086,20 @@ function stripInitialStack(entity: EntityDefinition): EntityDefinition {
         targetSpaceId: entity.targetSpaceId,
         color: entity.color,
         ...(entity.immovable !== undefined ? { immovable: entity.immovable } : {}),
+        ...(entity.flipH !== undefined ? { flipH: entity.flipH } : {}),
+        ...(entity.flipV !== undefined ? { flipV: entity.flipV } : {}),
+      };
+    case 'epsilon_box':
+      return {
+        entityId: entity.entityId,
+        kind: 'epsilon_box',
+        spaceId: entity.spaceId,
+        position: clonePos(entity.position),
+        instanceId: entity.instanceId,
+        color: entity.color,
+        ...(entity.immovable !== undefined ? { immovable: entity.immovable } : {}),
+        ...(entity.flipH !== undefined ? { flipH: entity.flipH } : {}),
+        ...(entity.flipV !== undefined ? { flipV: entity.flipV } : {}),
       };
   }
 }

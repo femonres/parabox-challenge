@@ -5,6 +5,8 @@ import {
   type LevelCategory,
   type LevelDefinition,
   type SpaceId,
+  type SpecialTileDefinition,
+  type TileId,
 } from '@parabox/shared';
 import { getBorderCellsForSide, getCentralOpeningCell } from '@parabox/game-engine';
 
@@ -24,7 +26,61 @@ export type StarterTemplateId =
   | 'basic_push'
   | 'multi_opening_swallow'
   | 'recursive_container'
-  | 'shared_space';
+  | 'shared_space'
+  | 'flip_swap_tiles'
+  | 'infinity_epsilon';
+
+/**
+ * Preset builders for active v3.0.0 Special Tiles (ADR-0008 §2.4).
+ */
+export function createPressurePlateTile(
+  tileId: TileId,
+  position: GridPos,
+  channel: string,
+): SpecialTileDefinition {
+  return {
+    tileId,
+    position: { x: position.x, y: position.y },
+    tileType: 'pressure_plate',
+    config: { channel },
+  };
+}
+
+export function createGateTile(
+  tileId: TileId,
+  position: GridPos,
+  channel: string,
+  inverted = false,
+): SpecialTileDefinition {
+  return {
+    tileId,
+    position: { x: position.x, y: position.y },
+    tileType: 'gate',
+    config: inverted ? { channel, inverted: true } : { channel },
+  };
+}
+
+export function createOneWayTile(
+  tileId: TileId,
+  position: GridPos,
+  direction: Direction,
+): SpecialTileDefinition {
+  return {
+    tileId,
+    position: { x: position.x, y: position.y },
+    tileType: 'one_way',
+    config: { direction },
+  };
+}
+
+export function createIceTile(tileId: TileId, position: GridPos): SpecialTileDefinition {
+  return {
+    tileId,
+    position: { x: position.x, y: position.y },
+    tileType: 'ice',
+    config: {},
+  };
+}
 
 export interface StarterTemplate {
   readonly id: StarterTemplateId;
@@ -111,7 +167,7 @@ function pickInitialBlankPositions(
 }
 
 /**
- * Creates a minimal valid v2 `LevelDefinition` (default 5x5 grid, 1 player,
+ * Creates a minimal valid v3 `LevelDefinition` (default 5x5 grid, 1 player,
  * 1 solid box, 1 required box goal, and 1 required player goal, solvable in 1 move).
  */
 export function createBlankLevel(options?: BlankLevelOptions): LevelDefinition {
@@ -187,11 +243,13 @@ export function createBlankLevel(options?: BlankLevelOptions): LevelDefinition {
 }
 
 /**
- * Returns 4 structurally valid, warning-free, solvable v2 starter templates:
+ * Returns 6 structurally valid, warning-free, solvable v3 starter templates:
  * 1. `basic_push`: single-space push puzzle with required box + player goals.
  * 2. `multi_opening_swallow`: 5x5 container with dual exit-only top gaps, Eat/Swallow, and exit.
  * 3. `recursive_container`: outer container leading into an inner space with a recursive self-reference.
  * 4. `shared_space`: two physical box instances referencing one shared logical space (GR-05).
+ * 5. `flip_swap_tiles`: showcases `flipH`, `swap_box`, `immovable`, `pressure_plate`, `gate`, `one_way`, and `ice`.
+ * 6. `infinity_epsilon`: showcases `infinity_box` (`∞`) and `epsilon_box` (`ε`) virtual spaces.
  */
 export function createStarterTemplates(): ReadonlyArray<StarterTemplate> {
   const basicPush: LevelDefinition = {
@@ -486,6 +544,162 @@ export function createStarterTemplates(): ReadonlyArray<StarterTemplate> {
     ],
   };
 
+  const flipSwapTiles: LevelDefinition = {
+    levelId: 'template-flip-swap-tiles',
+    levelSchemaVersion: CURRENT_LEVEL_SCHEMA_VERSION,
+    title: 'Flip, Swap & Tiles',
+    category: 'community',
+    solvabilityStatus: 'unverified',
+    defaultTimeLimitMs: DEFAULT_LEVEL_TIME_LIMIT_MS,
+    rootSpaceId: 'root',
+    spaces: [
+      {
+        spaceId: 'root',
+        width: 5,
+        height: 5,
+        themeColor: 'slate',
+        walls: [
+          { x: 3, y: 0 },
+          { x: 3, y: 1 },
+          { x: 1, y: 3 },
+          { x: 3, y: 3 },
+          { x: 3, y: 4 },
+        ],
+        goals: [
+          {
+            goalId: 'goal-player-1',
+            position: { x: 4, y: 2 },
+            kind: 'player',
+            requiredColor: null,
+            required: true,
+          },
+        ],
+        specialTiles: [
+          createGateTile('gate-alpha', { x: 3, y: 2 }, 'alpha'),
+          createIceTile('ice-1', { x: 1, y: 2 }),
+          createOneWayTile('oneway-1', { x: 2, y: 2 }, 'RIGHT'),
+        ],
+      },
+      {
+        spaceId: 'mirrored',
+        width: 5,
+        height: 5,
+        themeColor: 'indigo',
+        walls: buildPerimeterWalls(5, 5, { openSides: ['RIGHT'] }),
+        goals: [
+          {
+            goalId: 'goal-mirror-box',
+            position: { x: 2, y: 2 },
+            kind: 'box',
+            requiredColor: null,
+            required: true,
+          },
+        ],
+        specialTiles: [createPressurePlateTile('plate-alpha', { x: 2, y: 2 }, 'alpha')],
+      },
+    ],
+    entities: [
+      {
+        entityId: 'player-1',
+        kind: 'player',
+        spaceId: 'root',
+        position: { x: 0, y: 1 },
+      },
+      {
+        entityId: 'swap-1',
+        kind: 'swap_box',
+        spaceId: 'root',
+        position: { x: 1, y: 1 },
+        color: 'amber',
+      },
+      {
+        entityId: 'mirror-1',
+        kind: 'container_box',
+        spaceId: 'root',
+        position: { x: 2, y: 1 },
+        instanceId: 'inst-mirror',
+        targetSpaceId: 'mirrored',
+        color: 'blue',
+        immovable: true,
+        flipH: true,
+      },
+      {
+        entityId: 'mirror-box-1',
+        kind: 'solid_box',
+        spaceId: 'mirrored',
+        position: { x: 3, y: 2 },
+        initialContainmentStack: ['inst-mirror'],
+      },
+    ],
+  };
+
+  const infinityEpsilon: LevelDefinition = {
+    levelId: 'template-infinity-epsilon',
+    levelSchemaVersion: CURRENT_LEVEL_SCHEMA_VERSION,
+    title: 'Infinity & Epsilon',
+    category: 'community',
+    solvabilityStatus: 'unverified',
+    defaultTimeLimitMs: DEFAULT_LEVEL_TIME_LIMIT_MS,
+    rootSpaceId: 'root',
+    spaces: [
+      {
+        spaceId: 'root',
+        width: 5,
+        height: 5,
+        themeColor: 'indigo',
+        walls: buildPerimeterWalls(5, 5, { openSides: ['LEFT', 'RIGHT'] }),
+        goals: [
+          {
+            goalId: 'goal-box-1',
+            position: { x: 3, y: 2 },
+            kind: 'box',
+            requiredColor: null,
+            required: true,
+          },
+          {
+            goalId: 'goal-player-1',
+            position: { x: 1, y: 3 },
+            kind: 'player',
+            requiredColor: null,
+            required: true,
+          },
+        ],
+        specialTiles: [],
+      },
+    ],
+    entities: [
+      {
+        entityId: 'player-1',
+        kind: 'player',
+        spaceId: 'root',
+        position: { x: 1, y: 2 },
+      },
+      {
+        entityId: 'box-1',
+        kind: 'solid_box',
+        spaceId: 'root',
+        position: { x: 2, y: 2 },
+      },
+      {
+        entityId: 'inf-1',
+        kind: 'infinity_box',
+        spaceId: 'root',
+        position: { x: 2, y: 1 },
+        instanceId: 'inst-inf',
+        targetSpaceId: 'root',
+        color: 'indigo',
+      },
+      {
+        entityId: 'eps-1',
+        kind: 'epsilon_box',
+        spaceId: 'root',
+        position: { x: 2, y: 3 },
+        instanceId: 'inst-eps',
+        color: 'teal',
+      },
+    ],
+  };
+
   return [
     {
       id: 'basic_push',
@@ -513,6 +727,20 @@ export function createStarterTemplates(): ReadonlyArray<StarterTemplate> {
       description:
         'Two physical container instances pointing to the same shared logical space (GR-05).',
       level: sharedSpace,
+    },
+    {
+      id: 'flip_swap_tiles',
+      name: 'Flip, Swap & Tiles',
+      description:
+        'Combines a flipH immovable container, swap box, cross-space pressure plate/gate, one-way tile, and ice.',
+      level: flipSwapTiles,
+    },
+    {
+      id: 'infinity_epsilon',
+      name: 'Infinity & Epsilon',
+      description:
+        'Showcases an infinity_box (∞) enclosing root and an epsilon_box (ε) infinite chamber chain.',
+      level: infinityEpsilon,
     },
   ];
 }

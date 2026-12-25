@@ -100,10 +100,12 @@ export type EditorCommand =
   | {
       readonly type: 'update_container_props';
       readonly entityId: EntityId;
-      readonly kind?: 'container_box' | 'recursive_box';
+      readonly kind?: 'container_box' | 'recursive_box' | 'infinity_box' | 'epsilon_box';
       readonly targetSpaceId?: SpaceId;
       readonly color?: ColorId | null;
       readonly immovable?: boolean;
+      readonly flipH?: boolean;
+      readonly flipV?: boolean;
     }
   | {
       readonly type: 'set_space_theme_color';

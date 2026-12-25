@@ -113,8 +113,18 @@ export function cloneEntity(entity: EntityDefinition): EntityDefinition {
         color: entity.color,
         ...stackProp,
       };
+    case 'swap_box':
+      return {
+        entityId: entity.entityId,
+        kind: 'swap_box',
+        spaceId: entity.spaceId,
+        position: clonePos(entity.position),
+        ...(entity.color !== undefined ? { color: entity.color } : {}),
+        ...stackProp,
+      };
     case 'container_box':
     case 'recursive_box':
+    case 'infinity_box':
       return {
         entityId: entity.entityId,
         kind: entity.kind,
@@ -124,6 +134,21 @@ export function cloneEntity(entity: EntityDefinition): EntityDefinition {
         targetSpaceId: entity.targetSpaceId,
         color: entity.color,
         ...(entity.immovable !== undefined ? { immovable: entity.immovable } : {}),
+        ...(entity.flipH !== undefined ? { flipH: entity.flipH } : {}),
+        ...(entity.flipV !== undefined ? { flipV: entity.flipV } : {}),
+        ...stackProp,
+      };
+    case 'epsilon_box':
+      return {
+        entityId: entity.entityId,
+        kind: 'epsilon_box',
+        spaceId: entity.spaceId,
+        position: clonePos(entity.position),
+        instanceId: entity.instanceId,
+        color: entity.color,
+        ...(entity.immovable !== undefined ? { immovable: entity.immovable } : {}),
+        ...(entity.flipH !== undefined ? { flipH: entity.flipH } : {}),
+        ...(entity.flipV !== undefined ? { flipV: entity.flipV } : {}),
         ...stackProp,
       };
   }

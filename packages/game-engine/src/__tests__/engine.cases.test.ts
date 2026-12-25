@@ -13,11 +13,21 @@ import {
   createInitialState,
   diffMiniBoardView,
   extractMiniBoardView,
+  formatEpsSpaceId,
+  formatInfSpaceId,
+  getActiveParentContext,
   getBorderCellsForSide,
+  getChannelStates,
+  getEffectiveSpace,
   getOpenBorderCells,
+  getVirtualAnchorEntity,
   inspectSpaceOpenings,
   inspectSpaceSideOpening,
+  isGateOpenAt,
+  isVirtualSpaceId,
+  parseVirtualSpaceId,
   step,
+  transformDirection,
   validateLevel,
   verifyReplay,
   type EngineState,
@@ -1152,8 +1162,8 @@ describe('Engine edge-case catalog EC-01..EC-43 (v2.0.0)', () => {
     const replay = buildReplayFromInputs(level, { mode: 'competitive', maxUndoCount: 10 }, inputs, {
       executionTimeMs: 4200,
     });
-    expect(replay.engineRulesVersion).toBe('2.0.0');
-    expect(replay.levelSchemaVersion).toBe(2);
+    expect(replay.engineRulesVersion).toBe('3.0.0');
+    expect(replay.levelSchemaVersion).toBe(3);
     expect(replay.stepHashes).toHaveLength(30);
     expect(replay.checkpoints).toHaveLength(1);
     expect(replay.checkpoints[0]!.moveSeq).toBe(25);
@@ -1933,5 +1943,473 @@ describe('Engine edge-case catalog EC-01..EC-43 (v2.0.0)', () => {
     expect(sMov.stateHash).toBe(sRec.stateHash);
     expect(sMov.compiled.staticDigest).toBe(sRec.compiled.staticDigest);
     expect(sMov.stateHash).not.toBe(sLock.stateHash);
+  });
+
+  it('EC-44: flipH container mirrors entry, interior push, and exit directions (and transformDirection involution)', () => {
+    expect(transformDirection('RIGHT', true, false)).toBe('LEFT');
+    expect(transformDirection('UP', false, true)).toBe('DOWN');
+    expect(transformDirection('UP', true, true)).toBe('DOWN');
+    expect(transformDirection('LEFT', true, true)).toBe('RIGHT');
+
+    const level = makeLevel(
+      'ec-44',
+      [
+        makeSpace('root', 5, 3, { walls: [{ x: 3, y: 1 }], goals: [makePlayerGoal('gp', 0, 1)] }),
+        makeSpace('mirrored', 5, 3, {
+          walls: makePerimeterWalls(5, 3, { openSides: ['RIGHT'] }),
+          goals: [makeBoxGoal('gb', 3, 1)],
+        }),
+      ],
+      [
+        { entityId: 'p', kind: 'player', spaceId: 'root', position: { x: 1, y: 1 } },
+        {
+          entityId: 'm',
+          kind: 'container_box',
+          spaceId: 'root',
+          position: { x: 2, y: 1 },
+          instanceId: 'I_M',
+          targetSpaceId: 'mirrored',
+          color: 'blue',
+          flipH: true,
+        },
+        { entityId: 'b', kind: 'solid_box', spaceId: 'mirrored', position: { x: 4, y: 1 } },
+      ],
+    );
+    const s0 = mustInit(level);
+    // Moving RIGHT into flipH container enters RIGHT interior cell (4,1) and pushes b LEFT to (3,1)!
+    const rEnter = step(s0, { type: 'move', direction: 'RIGHT' });
+    expect(rEnter.accepted).toBe(true);
+    expect(rEnter.nextState.entities.get('p')!.spaceId).toBe('mirrored');
+    expect(rEnter.nextState.entities.get('p')!.position).toEqual({ x: 4, y: 1 });
+    expect(rEnter.nextState.entities.get('b')!.position).toEqual({ x: 3, y: 1 });
+    expect(rEnter.events[0]).toMatchObject({ type: 'entity_moved', entityId: 'b', direction: 'LEFT' });
+    expect(rEnter.events[1]).toMatchObject({
+      type: 'entered_box',
+      entrySide: 'RIGHT',
+      direction: 'LEFT',
+    });
+
+    // Exiting RIGHT from (4,1) emerges to the LEFT of container m -> root (1,1)!
+    const rExit = step(rEnter.nextState, { type: 'move', direction: 'RIGHT' });
+    expect(rExit.accepted).toBe(true);
+    expect(rExit.nextState.entities.get('p')!.spaceId).toBe('root');
+    expect(rExit.nextState.entities.get('p')!.position).toEqual({ x: 1, y: 1 });
+    expect(rExit.events[0]).toMatchObject({ type: 'exited_box', exitSide: 'LEFT', direction: 'LEFT' });
+    assertEventsValid(rEnter.events);
+    assertEventsValid(rExit.events);
+
+    // flipH participates in PARABOX_STATE_V3 hash
+    const unflipped = makeLevel('ec-44', level.spaces, [
+      level.entities[0]!,
+      { ...(level.entities[1] as Extract<typeof level.entities[number], { kind: 'container_box' }>), flipH: false },
+      level.entities[2]!,
+    ]);
+    expect(mustInit(unflipped).stateHash).not.toBe(s0.stateHash);
+  });
+
+  it('EC-45: swap_box swaps atomically when blocked (cause: swapped) and never swaps with immovable or wall', () => {
+    const level = makeLevel(
+      'ec-45',
+      [
+        makeSpace('root', 5, 3, {
+          walls: [{ x: 3, y: 1 }],
+          goals: [makeBoxGoal('gb', 1, 1), makePlayerGoal('gp', 2, 1)],
+        }),
+        makeSpace('immRoom', 3, 3),
+      ],
+      [
+        { entityId: 'p', kind: 'player', spaceId: 'root', position: { x: 1, y: 1 } },
+        { entityId: 'sw', kind: 'swap_box', spaceId: 'root', position: { x: 2, y: 1 }, color: 'amber' },
+        {
+          entityId: 'imm',
+          kind: 'container_box',
+          spaceId: 'root',
+          position: { x: 2, y: 2 },
+          instanceId: 'I_IMM',
+          targetSpaceId: 'immRoom',
+          immovable: true,
+          color: null,
+        },
+      ],
+    );
+    const s0 = mustInit(level);
+    const r = step(s0, { type: 'move', direction: 'RIGHT' });
+    expect(r.accepted).toBe(true);
+    expect(r.nextState.entities.get('p')!.position).toEqual({ x: 2, y: 1 });
+    expect(r.nextState.entities.get('sw')!.position).toEqual({ x: 1, y: 1 });
+    expect(r.nextState.status).toBe('solved');
+    expect(r.events.filter((e) => e.type === 'entity_moved' && e.cause === 'swapped')).toHaveLength(2);
+    assertEventsValid(r.events);
+
+    // Swap box cannot swap with immovable container
+    const immSwapLevel = makeLevel(
+      'ec-45-imm',
+      [
+        makeSpace('root', 5, 3, { goals: [makePlayerGoal('gp', 4, 1)] }),
+        makeSpace('closed', 3, 3, { walls: makePerimeterWalls(3, 3, { openSides: ['UP'] }) }),
+      ],
+      [
+        { entityId: 'p', kind: 'player', spaceId: 'root', position: { x: 0, y: 1 } },
+        { entityId: 'sw', kind: 'swap_box', spaceId: 'root', position: { x: 1, y: 1 } },
+        {
+          entityId: 'imm',
+          kind: 'container_box',
+          spaceId: 'root',
+          position: { x: 2, y: 1 },
+          instanceId: 'I_IMM',
+          targetSpaceId: 'closed',
+          immovable: true,
+          color: null,
+        },
+      ],
+    );
+    const rImm = step(mustInit(immSwapLevel), { type: 'move', direction: 'RIGHT' });
+    // Note: player swaps with swap_box (since swap_box itself hit immovable), NOT with immovable!
+    expect(rImm.accepted).toBe(true);
+    expect(rImm.nextState.entities.get('imm')!.position).toEqual({ x: 2, y: 1 });
+    expect(rImm.nextState.entities.get('sw')!.position).toEqual({ x: 0, y: 1 });
+    expect(rImm.nextState.entities.get('p')!.position).toEqual({ x: 1, y: 1 });
+  });
+
+  it('EC-46: cross-space pressure_plate opens gate (and perimeter gate); closed gate rejects with BLOCKED_BY_GATE', () => {
+    const level = makeLevel(
+      'ec-46',
+      [
+        makeSpace('root', 6, 3, {
+          walls: [{ x: 4, y: 1 }],
+          goals: [makePlayerGoal('gp', 2, 1)],
+          specialTiles: [
+            { tileId: 'g-root', position: { x: 2, y: 1 }, tileType: 'gate', config: { channel: 'alpha' } },
+          ],
+        }),
+        makeSpace('inner', 3, 3, {
+          walls: makePerimeterWalls(3, 3, { openSides: ['LEFT'] }),
+          specialTiles: [
+            { tileId: 'p-in', position: { x: 1, y: 1 }, tileType: 'pressure_plate', config: { channel: 'alpha' } },
+          ],
+        }),
+      ],
+      [
+        { entityId: 'p', kind: 'player', spaceId: 'root', position: { x: 1, y: 1 } },
+        {
+          entityId: 'c',
+          kind: 'container_box',
+          spaceId: 'root',
+          position: { x: 3, y: 1 },
+          instanceId: 'I_C',
+          targetSpaceId: 'inner',
+          color: null,
+        },
+        { entityId: 'b', kind: 'solid_box', spaceId: 'inner', position: { x: 0, y: 1 } },
+      ],
+    );
+    const s0 = mustInit(level);
+    expect(getChannelStates(s0).get('alpha')).toBe(false);
+    expect(isGateOpenAt(s0, 'root', { x: 2, y: 1 })).toBe(false);
+
+    const rBlocked = step(s0, { type: 'move', direction: 'RIGHT' });
+    expect(rBlocked.accepted).toBe(false);
+    expect(rBlocked.rejectedReason).toBe('BLOCKED_BY_GATE');
+
+    // Place box b onto plate in inner space -> gate in root opens!
+    const movedB = { ...s0.entities.get('b')!, position: { x: 1, y: 1 } };
+    const nextEntities = new Map(s0.entities);
+    nextEntities.set('b', movedB);
+    const nextOcc = new Map(s0.occupancyIndex);
+    nextOcc.delete(`${'inner'.length}:inner:0:1`);
+    nextOcc.set(`${'inner'.length}:inner:1:1`, 'b');
+    const sOpen: EngineState = { ...s0, entities: nextEntities, occupancyIndex: nextOcc };
+    expect(getChannelStates(sOpen).get('alpha')).toBe(true);
+    expect(isGateOpenAt(sOpen, 'root', { x: 2, y: 1 })).toBe(true);
+
+    const rPass = step(sOpen, { type: 'move', direction: 'RIGHT' });
+    expect(rPass.accepted).toBe(true);
+    expect(rPass.nextState.status).toBe('solved');
+
+    // Entity standing on a closing gate can exit freely (inverted gate starts open, closes once plate active)
+    const invLevel = makeLevel(
+      'ec-46-exit',
+      [
+        makeSpace('root', 5, 3, {
+          goals: [makePlayerGoal('gp', 2, 1)],
+          specialTiles: [
+            { tileId: 'p-1', position: { x: 2, y: 1 }, tileType: 'pressure_plate', config: { channel: 'beta' } },
+            { tileId: 'g-1', position: { x: 1, y: 1 }, tileType: 'gate', config: { channel: 'beta', inverted: true } },
+          ],
+        }),
+      ],
+      [{ entityId: 'p', kind: 'player', spaceId: 'root', position: { x: 1, y: 1 } }],
+    );
+    const sInv = mustInit(invLevel);
+    expect(isGateOpenAt(sInv, 'root', { x: 1, y: 1 })).toBe(true);
+    const rLeave = step(sInv, { type: 'move', direction: 'RIGHT' });
+    expect(rLeave.accepted).toBe(true);
+    expect(isGateOpenAt(rLeave.nextState, 'root', { x: 1, y: 1 })).toBe(false);
+  });
+
+  it('EC-47: one_way allows movement only in config.direction and rejects other 3 with BLOCKED_BY_ONE_WAY', () => {
+    const level = makeLevel(
+      'ec-47',
+      [
+        makeSpace('root', 5, 5, {
+          goals: [makePlayerGoal('gp', 2, 2)],
+          specialTiles: [
+            { tileId: 'ow', position: { x: 2, y: 2 }, tileType: 'one_way', config: { direction: 'RIGHT' } },
+          ],
+        }),
+      ],
+      [{ entityId: 'p', kind: 'player', spaceId: 'root', position: { x: 1, y: 2 } }],
+    );
+    const s0 = mustInit(level);
+
+    // Move right (allowed!)
+    const ok = step(s0, { type: 'move', direction: 'RIGHT' });
+    expect(ok.accepted).toBe(true);
+    expect(ok.nextState.status).toBe('solved');
+
+    // Attempt from top (DOWN), bottom (UP), right (LEFT) -> all rejected!
+    for (const [pos, dir] of [
+      [{ x: 2, y: 1 }, 'DOWN'],
+      [{ x: 2, y: 3 }, 'UP'],
+      [{ x: 3, y: 2 }, 'LEFT'],
+    ] as const) {
+      const l = makeLevel(
+        'ec-47-rej',
+        level.spaces,
+        [{ entityId: 'p', kind: 'player', spaceId: 'root', position: pos }],
+      );
+      const r = step(mustInit(l), { type: 'move', direction: dir });
+      expect(r.accepted).toBe(false);
+      expect(r.rejectedReason).toBe('BLOCKED_BY_ONE_WAY');
+    }
+  });
+
+  it('EC-48: ice slides player and boxes atomically in 1 move until off ice or obstacle', () => {
+    const level = makeLevel(
+      'ec-48',
+      [
+        makeSpace('root', 7, 3, {
+          walls: [{ x: 6, y: 1 }],
+          goals: [makePlayerGoal('gp', 5, 1)],
+          specialTiles: [
+            { tileId: 'i1', position: { x: 1, y: 1 }, tileType: 'ice', config: {} },
+            { tileId: 'i2', position: { x: 2, y: 1 }, tileType: 'ice', config: {} },
+            { tileId: 'i3', position: { x: 3, y: 1 }, tileType: 'ice', config: {} },
+            { tileId: 'i4', position: { x: 4, y: 1 }, tileType: 'ice', config: {} },
+            { tileId: 'i5', position: { x: 5, y: 1 }, tileType: 'ice', config: {} },
+          ],
+        }),
+      ],
+      [{ entityId: 'p', kind: 'player', spaceId: 'root', position: { x: 0, y: 1 } }],
+    );
+    const s0 = mustInit(level);
+    const r = step(s0, { type: 'move', direction: 'RIGHT' });
+    expect(r.accepted).toBe(true);
+    expect(r.nextState.moveCount).toBe(1);
+    expect(r.nextState.entities.get('p')!.position).toEqual({ x: 5, y: 1 });
+    expect(r.nextState.status).toBe('solved');
+    assertEventsValid(r.events);
+  });
+
+  it('EC-49: infinity_box ascends to virtual __inf:...:1, persists pushed boxes, re-enters flipped, and respects max depth', () => {
+    const level = makeLevel(
+      'ec-49',
+      [
+        makeSpace('root', 5, 5, {
+          walls: makePerimeterWalls(5, 5, { openSides: ['UP', 'DOWN', 'LEFT', 'RIGHT'] }),
+          goals: [makePlayerGoal('gp', 2, 0)],
+        }),
+      ],
+      [
+        { entityId: 'p', kind: 'player', spaceId: 'root', position: { x: 2, y: 1 } },
+        {
+          entityId: 'inf',
+          kind: 'infinity_box',
+          spaceId: 'root',
+          position: { x: 1, y: 2 },
+          instanceId: 'I_INF',
+          targetSpaceId: 'root',
+          color: 'indigo',
+        },
+        { entityId: 'b', kind: 'solid_box', spaceId: 'root', position: { x: 3, y: 2 } },
+      ],
+      { limits: { maxContainmentDepth: 4 } },
+    );
+    const s0 = mustInit(level);
+    // Push box RIGHT out of root (stack []) -> ascends into __inf:I_INF:1 at (3,2)!
+    const s1 = step(s0, { type: 'move', direction: 'RIGHT' }); // player -> (2,2), wait box at (3,2)
+    // Move player to (2,2) first:
+    const down = step(s0, { type: 'move', direction: 'DOWN' });
+    expect(down.accepted).toBe(true);
+    const pushBox = step(down.nextState, { type: 'move', direction: 'RIGHT' }); // b -> (4,2)
+    expect(pushBox.accepted).toBe(true);
+    const pushOut = step(pushBox.nextState, { type: 'move', direction: 'RIGHT' }); // b ascends to __inf:I_INF:1 (3,2)!
+    expect(pushOut.accepted).toBe(true);
+    const bState = pushOut.nextState.entities.get('b')!;
+    expect(bState.spaceId).toBe(formatInfSpaceId('I_INF', 1));
+    expect(bState.position).toEqual({ x: 3, y: 2 });
+    expect(isVirtualSpaceId(bState.spaceId)).toBe(true);
+    expect(parseVirtualSpaceId(bState.spaceId)).toEqual({
+      kind: 'inf',
+      baseInstanceId: 'I_INF',
+      level: 1,
+    });
+
+    // Player ascends to __inf:I_INF:1 (3,2) -> pushes b to (4,2) inside virtual space!
+    const playerOut = step(pushOut.nextState, { type: 'move', direction: 'RIGHT' });
+    expect(playerOut.accepted).toBe(true);
+    expect(playerOut.nextState.entities.get('p')!.spaceId).toBe(formatInfSpaceId('I_INF', 1));
+    expect(playerOut.nextState.entities.get('p')!.position).toEqual({ x: 3, y: 2 });
+    expect(playerOut.nextState.entities.get('b')!.position).toEqual({ x: 4, y: 2 });
+    expect(getVirtualAnchorEntity(playerOut.nextState.compiled, formatInfSpaceId('I_INF', 1))?.position).toEqual({
+      x: 2,
+      y: 2,
+    });
+    expect(getActiveParentContext(playerOut.nextState)?.parentSpaceId).toBe(
+      formatInfSpaceId('I_INF', 2),
+    );
+    expect(getEffectiveSpace(playerOut.nextState.compiled, formatInfSpaceId('I_INF', 1))?.width).toBe(5);
+
+    // Re-enter virtual anchor (2,2) moving LEFT -> back in root at (4,2) with stack []!
+    const reEnter = step(playerOut.nextState, { type: 'move', direction: 'LEFT' });
+    expect(reEnter.accepted).toBe(true);
+    expect(reEnter.nextState.entities.get('p')!.spaceId).toBe('root');
+    expect(reEnter.nextState.entities.get('p')!.position).toEqual({ x: 4, y: 2 });
+    expect(reEnter.nextState.entities.get('p')!.containmentStack).toEqual([]);
+    // Box b persists inside __inf:I_INF:1!
+    expect(reEnter.nextState.entities.get('b')!.spaceId).toBe(formatInfSpaceId('I_INF', 1));
+    assertEventsValid(reEnter.events);
+
+    // Undo restores box and player cleanly
+    const undone = step(reEnter.nextState, { type: 'undo' });
+    expect(undone.accepted).toBe(true);
+    expect(undone.nextState.entities.get('p')!.spaceId).toBe(formatInfSpaceId('I_INF', 1));
+
+    // Replay round-trip parity over virtual infinity space
+    const replay = buildReplayFromInputs(level, { mode: 'competitive', maxUndoCount: 10 }, [
+      { type: 'move', direction: 'DOWN' },
+      { type: 'move', direction: 'RIGHT' },
+      { type: 'move', direction: 'RIGHT' },
+      { type: 'move', direction: 'RIGHT' },
+      { type: 'move', direction: 'LEFT' },
+    ]);
+    expect(verifyReplay(level, replay, { expectedModeConfig: { mode: 'competitive', maxUndoCount: 10 } })).toMatchObject({
+      valid: true,
+    });
+    expect(s1.accepted).toBe(true);
+
+    // Ascending past maxContainmentDepth (4 -> 5) fails atomically with MAX_DEPTH_EXCEEDED
+    let ascend = playerOut.nextState; // p at (3,2), b at (4,2) in __inf:I_INF:1
+    for (let lvl = 2; lvl <= 4; lvl += 1) {
+      const rUp = step(ascend, { type: 'move', direction: 'RIGHT' }); // pushes b -> lvl (3,2), p -> (4,2)
+      expect(rUp.accepted).toBe(true);
+      const rAsc = step(rUp.nextState, { type: 'move', direction: 'RIGHT' }); // pushes b -> (4,2), p -> lvl (3,2)
+      expect(rAsc.accepted).toBe(true);
+      expect(rAsc.nextState.entities.get('p')!.spaceId).toBe(formatInfSpaceId('I_INF', lvl));
+      ascend = rAsc.nextState;
+    }
+    // At lvl=4, pushing b at (4,2) rightward attempts to ascend into lvl=5 > maxContainmentDepth (4)
+    const overMax = step(ascend, { type: 'move', direction: 'RIGHT' });
+    expect(overMax.accepted).toBe(false);
+    expect(overMax.rejectedReason).toBe('MAX_DEPTH_EXCEEDED');
+    expect(overMax.nextState).toBe(ascend);
+  });
+
+  it('EC-50: epsilon_box supports entering depth k>=2, persisting boxes, and exiting LIFO with replay parity', () => {
+    const level = makeLevel(
+      'ec-50',
+      [makeSpace('root', 5, 3, { walls: [{ x: 3, y: 1 }], goals: [makePlayerGoal('gp', 0, 1)] })],
+      [
+        { entityId: 'p', kind: 'player', spaceId: 'root', position: { x: 1, y: 1 } },
+        {
+          entityId: 'eps',
+          kind: 'epsilon_box',
+          spaceId: 'root',
+          position: { x: 2, y: 1 },
+          instanceId: 'I_EPS',
+          color: 'teal',
+        },
+      ],
+    );
+    const inputs = [
+      { type: 'move' as const, direction: 'RIGHT' as const }, // enter __eps:I_EPS:1 (0,1)
+      { type: 'move' as const, direction: 'RIGHT' as const }, // enter core -> __eps:I_EPS:2 (0,1)
+      { type: 'move' as const, direction: 'LEFT' as const }, // exit -> __eps:I_EPS:1 (0,1)
+      { type: 'move' as const, direction: 'LEFT' as const }, // exit -> root (1,1)
+      { type: 'move' as const, direction: 'LEFT' as const }, // root (0,1) solved!
+    ];
+    let st = mustInit(level, { mode: 'competitive', maxUndoCount: 10 });
+    const r1 = step(st, inputs[0]!);
+    expect(r1.nextState.entities.get('p')!.spaceId).toBe(formatEpsSpaceId('I_EPS', 1));
+    expect(getActiveParentContext(r1.nextState)?.parentSpaceId).toBe('root');
+
+    const r2 = step(r1.nextState, inputs[1]!);
+    expect(r2.nextState.entities.get('p')!.spaceId).toBe(formatEpsSpaceId('I_EPS', 2));
+    expect(r2.nextState.entities.get('p')!.containmentStack).toEqual(['I_EPS', '__eps_core:I_EPS:1']);
+    expect(getActiveParentContext(r2.nextState)?.parentSpaceId).toBe(formatEpsSpaceId('I_EPS', 1));
+
+    const r3 = step(r2.nextState, inputs[2]!);
+    expect(r3.nextState.entities.get('p')!.spaceId).toBe(formatEpsSpaceId('I_EPS', 1));
+    const r4 = step(r3.nextState, inputs[3]!);
+    expect(r4.nextState.entities.get('p')!.spaceId).toBe('root');
+    const r5 = step(r4.nextState, inputs[4]!);
+    expect(r5.nextState.status).toBe('solved');
+
+    const replay = buildReplayFromInputs(level, { mode: 'competitive', maxUndoCount: 10 }, inputs);
+    expect(
+      verifyReplay(level, replay, { expectedModeConfig: { mode: 'competitive', maxUndoCount: 10 } }),
+    ).toMatchObject({ valid: true, solved: true, moveCount: 5 });
+    assertEventsValid(r5.events);
+  });
+
+  it('EC-51: MiniBoardView stays schema-valid when player is inside virtual __inf: or __eps: spaces', () => {
+    const epsLevel = makeLevel(
+      'ec-51-eps',
+      [makeSpace('root', 5, 3, { walls: [{ x: 3, y: 1 }], goals: [makePlayerGoal('gp', 0, 1)] })],
+      [
+        { entityId: 'p', kind: 'player', spaceId: 'root', position: { x: 1, y: 1 } },
+        { entityId: 'eps', kind: 'epsilon_box', spaceId: 'root', position: { x: 2, y: 1 }, instanceId: 'I_E', color: 'teal' },
+      ],
+    );
+    const s1 = step(mustInit(epsLevel, { mode: 'competitive' }), { type: 'move', direction: 'RIGHT' }).nextState;
+    const s2 = step(s1, { type: 'move', direction: 'RIGHT' }).nextState;
+    const v1 = extractMiniBoardView(s1);
+    const v2 = extractMiniBoardView(s2);
+    expect(() => MiniBoardViewSchema.parse(v1)).not.toThrow();
+    expect(() => MiniBoardViewSchema.parse(v2)).not.toThrow();
+    expect(v1.activeSpaceIndex).toBe(0);
+    expect(v2.playerDepth).toBe(2);
+    expect(v2.parentContainerIndex).toBe(0); // maps virtual anchor back to base epsilon_box entity index
+
+    // Virtual __inf: space also yields a schema-valid MiniBoardView mapped to the static base space.
+    const infLevel = makeLevel(
+      'ec-51-inf',
+      [
+        makeSpace('root', 5, 5, {
+          walls: makePerimeterWalls(5, 5, { openSides: ['RIGHT'] }),
+          goals: [makePlayerGoal('gp', 2, 1)],
+        }),
+      ],
+      [
+        { entityId: 'p', kind: 'player', spaceId: 'root', position: { x: 4, y: 2 } },
+        {
+          entityId: 'inf',
+          kind: 'infinity_box',
+          spaceId: 'root',
+          position: { x: 1, y: 2 },
+          instanceId: 'I_INF',
+          targetSpaceId: 'root',
+          color: 'indigo',
+        },
+      ],
+    );
+    const infOut = step(mustInit(infLevel, { mode: 'competitive' }), {
+      type: 'move',
+      direction: 'RIGHT',
+    }).nextState;
+    expect(infOut.entities.get('p')!.spaceId).toBe(formatInfSpaceId('I_INF', 1));
+    const vInf = extractMiniBoardView(infOut);
+    expect(() => MiniBoardViewSchema.parse(vInf)).not.toThrow();
+    expect(vInf.activeSpaceIndex).toBe(0);
   });
 });

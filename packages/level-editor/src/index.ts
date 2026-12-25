@@ -1,6 +1,10 @@
 export {
   DEFAULT_LEVEL_TIME_LIMIT_MS,
   createBlankLevel,
+  createGateTile,
+  createIceTile,
+  createOneWayTile,
+  createPressurePlateTile,
   createStarterTemplates,
   type BlankLevelOptions,
   type StarterTemplate,
@@ -56,9 +60,13 @@ export {
 } from './validation/publishValidator.js';
 
 export {
+  exploreReachableStates,
   solveLevelBfs,
+  type BfsSolutionMetrics,
   type BfsSolveResult,
   type BfsSolverOptions,
+  type ExploreReachableOptions,
+  type ReachableStateSample,
 } from './generator/bfsSolver.js';
 
 export {

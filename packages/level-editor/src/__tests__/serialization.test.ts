@@ -18,7 +18,7 @@ import {
 function createUnsortedLevel(): LevelDefinition {
   return {
     levelId: 'unsorted-1',
-    levelSchemaVersion: 2,
+    levelSchemaVersion: 3,
     title: 'Unsorted Level',
     category: 'community',
     solvabilityStatus: 'unverified',
@@ -86,7 +86,7 @@ function createUnsortedLevel(): LevelDefinition {
   };
 }
 
-describe('canonicalizeLevel and serializeLevel (v2)', () => {
+describe('canonicalizeLevel and serializeLevel (v3)', () => {
   it('orders spaces, walls, goals, specialTiles, config keys, and entities with binary order while preserving themeColor', () => {
     const unsorted = createUnsortedLevel();
     const canonical = canonicalizeLevel(unsorted);
@@ -133,7 +133,7 @@ describe('canonicalizeLevel and serializeLevel (v2)', () => {
       const parsed = deserializeLevel(sa.json);
       expect(parsed.ok).toBe(true);
       if (parsed.ok) {
-        expect(parsed.migratedFromVersion).toBe(2);
+        expect(parsed.migratedFromVersion).toBe(3);
         expect(parsed.level).toEqual(sa.level);
       }
     }
@@ -174,9 +174,10 @@ describe('canonicalizeLevel and serializeLevel (v2)', () => {
   });
 });
 
-describe('migrateLevel and built-in v1 -> v2 upcaster', () => {
-  it('migrates real v1 container levels to valid v2 levels with +2 perimeter ring and required Player Goal', () => {
+describe('migrateLevel and built-in v1 -> v2 -> v3 upcasters', () => {
+  it('migrates real v1 container levels through v2 into valid v3 levels with +2 perimeter ring and required Player Goal', () => {
     expect(typeof LEVEL_UPCASTERS[1]).toBe('function');
+    expect(typeof LEVEL_UPCASTERS[2]).toBe('function');
 
     const v1Level = {
       levelId: 'legacy-v1-box',
@@ -236,7 +237,7 @@ describe('migrateLevel and built-in v1 -> v2 upcaster', () => {
 
     if (!deser.ok) return;
     expect(deser.migratedFromVersion).toBe(1);
-    expect(deser.level.levelSchemaVersion).toBe(2);
+    expect(deser.level.levelSchemaVersion).toBe(3);
     expect(() => LevelDefinitionSchema.parse(deser.level)).not.toThrow();
 
     // `inner` expanded from 3x3 -> 5x5 with LEFT (0,2) and RIGHT (4,2) open, rest of perimeter walled
@@ -268,6 +269,22 @@ describe('migrateLevel and built-in v1 -> v2 upcaster', () => {
     expect(validation.errors).toEqual([]);
   });
 
+  it('migrates v2 levels losslessly to v3 via LEVEL_UPCASTERS[2]', () => {
+    const v2Level = {
+      ...createBlankLevel(),
+      levelSchemaVersion: 2,
+      spaces: createBlankLevel().spaces.map((s) => ({ ...s, themeColor: 'amber' })),
+    };
+    const deser = deserializeLevel(v2Level);
+    expect(deser.ok).toBe(true);
+    expect(v2Level.levelSchemaVersion).toBe(2);
+    if (!deser.ok) return;
+    expect(deser.migratedFromVersion).toBe(2);
+    expect(deser.level.levelSchemaVersion).toBe(3);
+    expect(deser.level.spaces[0]?.themeColor).toBe('amber');
+    expect(validateLevel(deser.level).valid).toBe(true);
+  });
+
   it('rejects malformed JSON, non-objects, invalid versions, and unsupported future versions', () => {
     const badJson = deserializeLevel('{bad json');
     expect(badJson.ok).toBe(false);
@@ -288,12 +305,12 @@ describe('migrateLevel and built-in v1 -> v2 upcaster', () => {
       ok: false,
       code: 'INVALID_SCHEMA_VERSION',
     });
-    expect(migrateLevel({ levelSchemaVersion: 3 })).toMatchObject({
+    expect(migrateLevel({ levelSchemaVersion: 4 })).toMatchObject({
       ok: false,
       code: 'UNSUPPORTED_FUTURE_SCHEMA_VERSION',
     });
 
-    const invalidSchema = deserializeLevel({ levelSchemaVersion: 2, title: '' });
+    const invalidSchema = deserializeLevel({ levelSchemaVersion: 3, title: '' });
     expect(invalidSchema.ok).toBe(false);
     if (!invalidSchema.ok) {
       expect(invalidSchema.code).toBe('SCHEMA_VALIDATION_FAILED');

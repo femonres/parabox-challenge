@@ -5,6 +5,7 @@ import type {
   MiniBoardView,
 } from '@parabox/shared';
 import type { EngineState } from '../model/types.js';
+import { getEffectiveSpace, parseVirtualAnchorId } from '../model/virtualSpaces.js';
 
 /**
  * Projects a compact dynamic view of the active space (default: player's current space)
@@ -18,7 +19,7 @@ export function extractMiniBoardView(
   const focus = options?.focus ?? 'player_space';
   const player = state.entities.get(state.compiled.playerEntityId)!;
   const activeSpaceId = focus === 'root_space' ? state.compiled.rootSpaceId : player.spaceId;
-  const activeSpace = state.compiled.spacesById.get(activeSpaceId)!;
+  const activeSpace = getEffectiveSpace(state.compiled, activeSpaceId)!;
 
   const entities: MiniBoardEntityTuple[] = [];
   for (let i = 0; i < state.compiled.orderedEntityIds.length; i += 1) {
@@ -35,6 +36,14 @@ export function extractMiniBoardView(
     const parentEntityId = state.compiled.instanceToEntityId.get(topInstanceId);
     if (parentEntityId !== undefined) {
       parentContainerIndex = state.compiled.entityIndexById.get(parentEntityId) ?? null;
+    } else {
+      const parsedAnchor = parseVirtualAnchorId(topInstanceId);
+      if (parsedAnchor) {
+        const baseEntityId = state.compiled.instanceToEntityId.get(parsedAnchor.baseInstanceId);
+        if (baseEntityId !== undefined) {
+          parentContainerIndex = state.compiled.entityIndexById.get(baseEntityId) ?? null;
+        }
+      }
     }
   }
 
