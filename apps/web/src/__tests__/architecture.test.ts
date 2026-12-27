@@ -35,6 +35,8 @@ describe('Architectural separation — React vs Phaser 3 (ADR-0005 / ADR-0008)',
       { label: '@parabox/level-editor import', regex: /@parabox\/level-editor/ },
       { label: 'fetch() network call', regex: /\bfetch\s*\(/ },
       { label: 'paraboxApiClient import', regex: /paraboxApiClient/ },
+      { label: '@colyseus/sdk import', regex: /@colyseus\/sdk/ },
+      { label: 'colyseusClient import', regex: /colyseusClient/ },
     ];
 
     for (const filePath of phaserFiles) {

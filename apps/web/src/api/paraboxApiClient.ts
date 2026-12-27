@@ -133,10 +133,36 @@ export interface CursorParams {
   readonly limit?: number;
 }
 
-export function getDefaultApiBaseUrl(): string {
+export interface BrowserLocationLike {
+  readonly protocol: string;
+  readonly hostname: string;
+}
+
+function formatHostnameForUrl(hostname: string): string {
+  return hostname.includes(':') && !hostname.startsWith('[') ? `[${hostname}]` : hostname;
+}
+
+export function getDefaultApiBaseUrl(locationOverride?: BrowserLocationLike | null): string {
   const configured = import.meta.env?.VITE_API_URL;
   if (typeof configured === 'string' && configured.trim().length > 0) {
     return configured.trim();
+  }
+  const loc =
+    locationOverride !== undefined
+      ? locationOverride
+      : typeof window !== 'undefined'
+        ? window.location
+        : null;
+  const hostname = loc?.hostname?.trim() ?? '';
+  if (
+    hostname.length > 0 &&
+    hostname !== 'localhost' &&
+    hostname !== '127.0.0.1' &&
+    hostname !== '::1' &&
+    hostname !== '[::1]'
+  ) {
+    const protocol = loc?.protocol === 'https:' ? 'https:' : 'http:';
+    return `${protocol}//${formatHostnameForUrl(hostname)}:3001/api/v1`;
   }
   return 'http://127.0.0.1:3001/api/v1';
 }

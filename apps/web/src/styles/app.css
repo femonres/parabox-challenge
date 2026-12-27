@@ -1587,6 +1587,296 @@ code,
   color: #bae6fd;
 }
 
+.mp-miniboard-svg {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: 5px;
+  border: 1px solid var(--border-strong);
+  background: #0b1222;
+  display: block;
+}
+
+.mp-opponent-subrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.3rem;
+}
+
+.mp-opponent-pct {
+  font-size: 0.64rem;
+  color: var(--text-muted);
+}
+
+/* Phase 5 Real-Time Multiplayer View (Colyseus) */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.select-input {
+  width: 100%;
+  background: var(--bg-surface-alt);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 0.48rem 0.65rem;
+  color: var(--text-primary);
+  font-size: 0.88rem;
+  min-width: 0;
+}
+
+.checkbox-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.btn-danger {
+  background: rgba(244, 63, 94, 0.18);
+  border-color: var(--accent-rose);
+  color: #ffe4e6;
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: rgba(244, 63, 94, 0.32);
+  border-color: #fb7185;
+}
+
+.pill-emerald {
+  background: rgba(16, 185, 129, 0.18);
+  border-color: var(--accent-emerald);
+  color: #d1fae5;
+}
+
+.pill-danger {
+  background: rgba(244, 63, 94, 0.18);
+  border-color: var(--accent-rose);
+  color: #fecdd3;
+}
+
+.banner-warning {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: var(--accent-amber);
+  color: #fef3c7;
+  margin-bottom: 0.5rem;
+}
+
+.view-grid-mp-lobby {
+  grid-template-columns: minmax(0, 1fr) 360px;
+  align-items: start;
+}
+
+.mp-connect-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  gap: 0.7rem;
+  align-items: end;
+}
+
+.mp-connect-actions,
+.mp-lobby-header-actions,
+.mp-form-actions,
+.mp-results-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.mp-create-form,
+.mp-join-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.mp-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.mp-checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 1.1rem;
+  flex-wrap: wrap;
+}
+
+.mp-room-code {
+  padding: 0.12rem 0.45rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  border: 1px solid var(--accent-cyan);
+  color: #bae6fd;
+  font-size: 0.95rem;
+}
+
+.mp-countdown-banner {
+  margin-bottom: 0.75rem;
+}
+
+.mp-level-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+  flex-wrap: wrap;
+  padding: 0.85rem;
+  background: var(--bg-surface-alt);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  margin-bottom: 0.9rem;
+}
+
+.mp-level-card-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.mp-host-level-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+
+.mp-host-level-controls .select-input {
+  width: auto;
+  min-width: 180px;
+  max-width: 100%;
+}
+
+.mp-ready-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  flex-wrap: wrap;
+}
+
+.mp-ready-btn {
+  min-height: 46px;
+  min-width: 200px;
+  padding: 0.65rem 1.25rem;
+  font-size: 0.95rem;
+}
+
+.mp-roster-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.mp-roster-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.55rem 0.7rem;
+  background: var(--bg-surface-alt);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+}
+
+.mp-roster-name {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.mp-match-desktop {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  max-width: 1120px;
+  margin: 0 auto;
+  width: 100%;
+  min-width: 0;
+}
+
+.mp-match-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  padding: 0.45rem 0.65rem;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  flex-shrink: 0;
+}
+
+.mp-match-title-block {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.mp-match-level-title {
+  font-size: 0.86rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mp-match-metrics {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.mp-match-board-area {
+  min-width: 0;
+}
+
+.mp-sync-placeholder {
+  min-height: 220px;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  color: var(--text-secondary);
+}
+
+.mp-results-wrap {
+  max-width: 880px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.mp-results-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.mp-null-match-banner {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
+}
+
+.mp-results-actions {
+  justify-content: flex-end;
+  padding-top: 0.25rem;
+}
+
 /* Mobile Game Mode (<= 768px, 100dvh without scroll) */
 .mobile-play-shell {
   flex: 1 1 0;
@@ -1927,7 +2217,8 @@ code,
   .view-grid-replay,
   .view-grid-editor,
   .view-grid-hub,
-  .view-grid-campaign {
+  .view-grid-campaign,
+  .view-grid-mp-lobby {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -1935,7 +2226,9 @@ code,
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .hub-connect-grid {
+  .hub-connect-grid,
+  .mp-connect-grid,
+  .mp-form-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -1993,10 +2286,11 @@ code,
   }
 
   .app-header-play .nav-tab {
-    flex: 1 1 0;
+    flex: 1 1 auto;
     min-width: 0;
-    padding: 0.3rem 0.15rem;
-    font-size: 0.72rem;
+    padding: 0.28rem 0.18rem;
+    font-size: 0.66rem;
+    white-space: nowrap;
     text-align: center;
   }
 
@@ -2029,16 +2323,22 @@ code,
   .app-header:not(.app-header-play) .app-nav {
     width: 100%;
     justify-content: space-between;
-    gap: 0.2rem;
-    padding: 0.2rem;
+    gap: 0.14rem;
+    padding: 0.18rem;
   }
 
   .app-header:not(.app-header-play) .nav-tab {
-    flex: 1 1 0;
+    flex: 1 1 auto;
     min-width: 0;
     text-align: center;
-    padding: 0.38rem 0.2rem;
-    font-size: 0.75rem;
+    padding: 0.34rem 0.18rem;
+    font-size: 0.68rem;
+    white-space: nowrap;
+  }
+
+  .mp-ready-btn {
+    width: 100%;
+    min-width: 0;
   }
 
   .campaign-nodes-grid {
