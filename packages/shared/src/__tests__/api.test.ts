@@ -6,6 +6,7 @@ import {
   CursorPaginationQuerySchema,
   FriendEntrySchema,
   FriendsPageSchema,
+  HealthResponseSchema,
   LeaderboardPageSchema,
   LeaderboardQuerySchema,
   LevelsPageSchema,
@@ -22,7 +23,25 @@ const UUID_1 = '550e8400-e29b-41d4-a716-446655440000';
 const UUID_2 = '6ba7b810-9dad-41d1-80b4-00c04fd430c8';
 
 describe('@parabox/shared — HTTP API contracts', () => {
-  it('validates standard ApiErrorResponseSchema', () => {
+  it('validates standard ApiErrorResponseSchema and HealthResponseSchema (with optional storage)', () => {
+    expect(
+      HealthResponseSchema.safeParse({
+        status: 'ok',
+        service: '@parabox/api',
+        version: '0.1.0',
+        engineRulesVersion: '3.0.0',
+      }).success,
+    ).toBe(true);
+    expect(
+      HealthResponseSchema.safeParse({
+        status: 'ok',
+        service: '@parabox/multiplayer',
+        version: '0.1.0',
+        engineRulesVersion: '3.0.0',
+        storage: 'memory',
+      }).success,
+    ).toBe(true);
+
     expect(
       ApiErrorResponseSchema.safeParse({
         error: {

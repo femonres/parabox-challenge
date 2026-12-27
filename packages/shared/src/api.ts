@@ -66,6 +66,7 @@ export const HealthResponseSchema = z.strictObject({
   service: z.string().min(1),
   version: z.string().min(1),
   engineRulesVersion: z.string().min(1),
+  storage: z.enum(['memory', 'postgres']).optional(),
 });
 
 // Profiles
