@@ -291,8 +291,8 @@ for (const backend of getConfiguredBackends()) {
       if (serverHandle) {
         await serverHandle.shutdown();
         serverHandle = null;
-      }
-      if (pgRepo) {
+        pgRepo = null;
+      } else if (pgRepo) {
         await pgRepo.close();
         pgRepo = null;
       }
@@ -563,10 +563,14 @@ for (const backend of getConfiguredBackends()) {
         await r.leave(true);
       }
       activeRooms = [];
-      await serverHandle?.shutdown();
-      serverHandle = null;
-      await pgRepo?.close();
-      pgRepo = null;
+      if (serverHandle) {
+        await serverHandle.shutdown();
+        serverHandle = null;
+        pgRepo = null;
+      } else if (pgRepo) {
+        await pgRepo.close();
+        pgRepo = null;
+      }
       await pgPool?.end();
       pgPool = null;
 
