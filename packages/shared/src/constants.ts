@@ -7,6 +7,10 @@ export const DEFAULT_COMPETITIVE_MAX_UNDO_COUNT = 10 as const;
 
 export const MIN_MULTIPLAYER_PLAYERS = 2 as const;
 export const MAX_MULTIPLAYER_PLAYERS = 8 as const;
+export const MULTIPLAYER_ROOM_NAME = 'parabox_match' as const;
+export const DEFAULT_RECONNECTION_GRACE_SECONDS = 30 as const;
+export const DEFAULT_MULTIPLAYER_COUNTDOWN_MS = 3_000 as const;
+export const MINIBOARD_BROADCAST_INTERVAL_MS = 200 as const;
 
 export const DEFAULT_ENGINE_LIMITS = {
   maxGridWidth: 32,

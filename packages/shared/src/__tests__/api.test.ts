@@ -97,7 +97,7 @@ describe('@parabox/shared — HTTP API contracts', () => {
     ).toMatchObject({
       maxPlayers: 8,
       maxUndoCount: 10,
-      allowProgressTiebreak: true,
+      allowProgressTiebreak: false,
       isPrivate: false,
     });
 

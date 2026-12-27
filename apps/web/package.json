@@ -12,6 +12,7 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
+    "@colyseus/sdk": "^0.18.10",
     "@parabox/game-engine": "workspace:*",
     "@parabox/level-editor": "workspace:*",
     "@parabox/shared": "workspace:*",

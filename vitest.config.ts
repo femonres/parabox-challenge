@@ -12,6 +12,9 @@ export default defineConfig({
         new URL('./packages/level-editor/dist/index.js', import.meta.url),
       ),
       '@parabox/api': fileURLToPath(new URL('./apps/api/dist/index.js', import.meta.url)),
+      '@parabox/multiplayer': fileURLToPath(
+        new URL('./apps/multiplayer/dist/index.js', import.meta.url),
+      ),
     },
   },
   test: {
@@ -20,6 +23,7 @@ export default defineConfig({
       'packages/*/src/**/*.test.ts',
       'packages/*/tests/**/*.test.ts',
       'apps/api/src/**/*.test.ts',
+      'apps/multiplayer/src/**/*.test.ts',
       'tests/unit/**/*.spec.ts',
       'tests/integration/**/*.spec.ts',
     ],

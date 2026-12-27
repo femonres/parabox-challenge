@@ -90,11 +90,13 @@ Todo replay enviado para verificación competitiva o consultado para reproducci�
 | `move` | `{ seq: number, direction: "UP" \| "DOWN" \| "LEFT" \| "RIGHT" }` | Intención de movimiento discreto (`GR-02`) |
 | `undo` | `{ seq: number }` | Solicitud de deshacer (hasta `maxUndoCount` configurable, por defecto `10`, sin descontar del contador acumulado; `GR-08`) |
 | `reset` | `{ seq: number }` | Reinicio del tablero sin eliminar el costo acumulado de la tentativa (`GR-08`) |
+| `rematch` | `{}` | Solo host en estado `finished`: reinicia la sala a `waiting` (`ready: false`) e incrementa `matchNumber` (`MP-06`) |
+| `select_level` | `{ levelVersionId?: uuid, random?: boolean }` | Solo host en estado `waiting`: selecciona un nivel `verified` específico o uno aleatorio del pool verificado (`MP-07`) |
 
 ### Eventos Servidor -> Cliente y Estado `@colyseus/schema`
 
-- **Estado sincronizado:** `phase` (`waiting` | `countdown` | `playing` | `finished` | `aborted`), `mode` (`first_to_solve` | `competitive_moves`, `GR-11`), `maxPlayers` (`2..8`), `maxUndoCount`, `timeLimitMs` (dinámico por nivel, `MP-04`), `allowProgressTiebreak` (boolean), `levelVersionId`, `startedAtMs`, `players` (mapa con `userId`, `username`, `connected`, `ready`, `moveCount`, `undoCount`, `progress`, `solved`, `finishedAtMs`, `durationMs`, y `miniBoardState` compacto/delta para mini-tableros en vivo de oponentes, `MP-02`).
-- **Eventos puntuales:** `match_start`, `action_applied` (con `EngineEvent[]` y hash lógico para el jugador emisor), `opponent_miniboard_patch` (actualización compacta/throttled para mini-tableros en vivo cuando proceda fuera del schema), `action_rejected` (`seq`, `reason`), `player_finished`, `match_finished` (clasificación final con soporte de empate compartido según `GR-11`).
+- **Estado sincronizado:** `phase` (`waiting` | `countdown` | `playing` | `finished` | `aborted`), `mode` (`first_to_solve` | `competitive_moves`, `GR-11`), `maxPlayers` (`2..8`), `maxUndoCount`, `timeLimitMs` (dinámico por nivel, `MP-04`), `allowProgressTiebreak` (boolean, por defecto `false` para declarar partida nula si nadie resuelve en `competitive_moves`), `levelVersionId`, `hostUserId`, `matchNumber`, `isPrivate`, `startedAtMs`, `countdownEndsAtMs`, `endsAtMs`, `players` (mapa con `userId`, `username`, `connected`, `ready`, `moveCount`, `undoCount`, `progressBps`, `solved`, `finishedAtMs`, `durationMs`).
+- **Eventos puntuales:** `room_sync` (unicast al unirse, reconectar `MP-04` o cambiar nivel; entrega `LevelDefinition` autoritativo, `appliedInputs` del propio jugador, `stateHash`, `availableLevels` y `opponentMiniBoards`), `match_start`, `action_applied` (con `EngineEvent[]` y hash lógico para el jugador emisor), `opponent_miniboard_patch` (actualización compacta/throttled `<= 5 Hz` para mini-tableros en vivo, `MP-02`), `action_rejected` (`seq`, `reason` de motor o protocolo), `player_finished`, `match_finished` (clasificación final con soporte de empate compartido y `isNullMatch: true` con `rank: null` según `GR-11`), y `rematch_reset` (`MP-06`).
 
 ---
 

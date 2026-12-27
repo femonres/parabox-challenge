@@ -308,7 +308,7 @@ export const CreateMultiplayerRoomRequestSchema = z.strictObject({
     .default(MAX_MULTIPLAYER_PLAYERS),
   maxUndoCount: z.number().int().nonnegative().default(DEFAULT_COMPETITIVE_MAX_UNDO_COUNT),
   timeLimitMs: z.number().int().positive().optional(),
-  allowProgressTiebreak: z.boolean().default(true),
+  allowProgressTiebreak: z.boolean().default(false),
   isPrivate: z.boolean().default(false),
 });
 
