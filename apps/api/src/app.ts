@@ -48,6 +48,7 @@ import {
 import { validateLevel, verifyReplay } from '@parabox/game-engine';
 import { validateForPublish } from '@parabox/level-editor';
 import { optionalAuthMiddleware, requireAuthMiddleware } from './auth.js';
+import { DEFAULT_CORS_ORIGINS, isAllowedCorsOrigin } from './config.js';
 import {
   compressReplayPayload,
   decompressReplayPayload,
@@ -90,12 +91,6 @@ const INVITE_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const ONE_MINUTE_MS = 60_000;
 const MIN_ROOM_TIME_LIMIT_MS = 10_000;
 const MAX_ROOM_TIME_LIMIT_MS = 3_600_000;
-
-const DEFAULT_CORS_ORIGINS = [
-  'http://127.0.0.1:5173',
-  'http://localhost:5173',
-  'http://127.0.0.1:4173',
-] as const;
 
 function parseUuidParam(raw: string, field: string): string {
   const result = UuidSchema.safeParse(raw);
@@ -266,6 +261,7 @@ export function createApiApp(options: CreateApiAppOptions): Hono<ApiEnv> {
   const serviceName = options.serviceName ?? 'parabox-api';
   const serviceVersion = options.serviceVersion ?? '0.1.0';
   const allowedOrigins = new Set(options.corsOrigins ?? DEFAULT_CORS_ORIGINS);
+  const allowLanCors = options.allowLanCors ?? false;
 
   const nowIso = (): string => new Date(clock()).toISOString();
 
@@ -304,11 +300,12 @@ export function createApiApp(options: CreateApiAppOptions): Hono<ApiEnv> {
     await next();
   });
 
-  // 2. Allowlisted CORS
+  // 2. Allowlisted CORS (with optional RFC1918 / localhost / *.local LAN allowance)
   app.use(
     '*',
     cors({
-      origin: (origin) => (allowedOrigins.has(origin) ? origin : null),
+      origin: (origin) =>
+        isAllowedCorsOrigin(origin, allowedOrigins, allowLanCors) ? origin : null,
       allowMethods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
       allowHeaders: ['Content-Type', 'Authorization', 'X-Request-Id', 'Content-Encoding'],
       exposeHeaders: [

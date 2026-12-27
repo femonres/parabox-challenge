@@ -269,6 +269,7 @@ export interface CreateApiAppOptions {
   readonly repository: import('./repository/types.js').ApiRepository;
   readonly jwtVerifier: JwtVerifier;
   readonly corsOrigins?: ReadonlyArray<string>;
+  readonly allowLanCors?: boolean;
   readonly rateLimiter?: import('./rateLimiter.js').SlidingWindowRateLimiter;
   readonly rateLimits?: Partial<RateLimitsConfig>;
   readonly clock?: ClockFn;

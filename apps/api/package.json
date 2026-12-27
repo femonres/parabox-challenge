@@ -14,7 +14,9 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "start": "node dist/server.js",
+    "dev": "tsc -p tsconfig.build.json && node --watch --env-file-if-exists=../../.env dist/server.js",
+    "start": "node --env-file-if-exists=../../.env dist/server.js",
+    "dev:token": "node --env-file-if-exists=../../.env dist/mintDevToken.js",
     "test": "vitest run",
     "clean": "rm -rf dist"
   },

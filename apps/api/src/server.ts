@@ -1,68 +1,43 @@
 import { serve } from '@hono/node-server';
 import { createApiApp } from './app.js';
 import { createJwtVerifier } from './auth.js';
+import { resolveServerConfig } from './config.js';
 import { InMemoryApiRepository } from './repository/inMemoryRepository.js';
 import { PostgresApiRepository } from './repository/postgresRepository.js';
 import type { ApiRepository } from './repository/types.js';
 
-function parseCorsOrigins(raw: string | undefined): string[] {
-  if (!raw || raw.trim() === '') {
-    return ['http://127.0.0.1:5173', 'http://localhost:5173', 'http://127.0.0.1:4173'];
-  }
-  return raw
-    .split(',')
-    .map((origin) => origin.trim())
-    .filter((origin) => origin.length > 0);
-}
-
 function main(): void {
-  const portRaw = process.env['API_PORT'] ?? '3001';
-  const port = Number(portRaw);
-  if (!Number.isInteger(port) || port < 1 || port > 65535) {
-    throw new Error(`Invalid API_PORT value: "${portRaw}"`);
-  }
+  const config = resolveServerConfig(process.env);
 
-  const storageMode = (process.env['API_STORAGE'] ?? 'memory').trim().toLowerCase();
-  let repository: ApiRepository;
-  if (storageMode === 'postgres') {
-    const databaseUrl = process.env['DATABASE_URL'];
-    if (!databaseUrl || databaseUrl.trim() === '') {
-      throw new Error('DATABASE_URL is required when API_STORAGE=postgres');
-    }
-    repository = new PostgresApiRepository(databaseUrl);
-  } else if (storageMode === 'memory') {
-    repository = new InMemoryApiRepository({ seed: true });
-  } else {
-    throw new Error(`Unsupported API_STORAGE mode: "${storageMode}" (expected "memory" or "postgres")`);
-  }
+  const repository: ApiRepository =
+    config.storageMode === 'postgres'
+      ? new PostgresApiRepository(config.databaseUrl!)
+      : new InMemoryApiRepository({ seed: true });
 
-  const jwtSecret = process.env['SUPABASE_JWT_SECRET'];
-  const jwksUrl = process.env['SUPABASE_JWKS_URL'];
   const jwtVerifier = createJwtVerifier({
-    ...(jwtSecret ? { secret: jwtSecret } : {}),
-    ...(jwksUrl ? { jwksUrl } : {}),
+    ...(config.jwtSecret ? { secret: config.jwtSecret } : {}),
+    ...(config.jwksUrl ? { jwksUrl: config.jwksUrl } : {}),
   });
-
-  const trustProxyHeaders = process.env['TRUST_PROXY_HEADERS'] === 'true';
-  const replayCompressionRaw = process.env['REPLAY_COMPRESSION']?.trim().toLowerCase();
-  const replayCompression = replayCompressionRaw === 'zstd' ? 'zstd' : 'gzip';
 
   const app = createApiApp({
     repository,
     jwtVerifier,
-    corsOrigins: parseCorsOrigins(process.env['CORS_ORIGINS']),
-    trustProxyHeaders,
-    replayCompression,
+    corsOrigins: config.corsOrigins,
+    allowLanCors: config.corsAllowLan,
+    trustProxyHeaders: config.trustProxyHeaders,
+    replayCompression: config.replayCompression,
   });
 
   const server = serve(
     {
       fetch: app.fetch,
-      port,
+      hostname: config.host,
+      port: config.port,
     },
     (info) => {
       console.log(
-        `[parabox-api] listening on http://localhost:${info.port}/api/v1 (storage=${storageMode}, codec=${replayCompression})`,
+        `[parabox-api] listening on http://localhost:${info.port}/api/v1 ` +
+          `(hostname=${config.host}, storage=${config.storageMode}, codec=${config.replayCompression}, corsAllowLan=${config.corsAllowLan})`,
       );
     },
   );
