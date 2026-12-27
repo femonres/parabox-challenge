@@ -76,6 +76,7 @@ function mapLevelRow(row: VerifiedLevelRow): VerifiedLevelRecord {
 export class PostgresMultiplayerRepository implements MultiplayerRepository {
   readonly storageKind = 'postgres' as const;
   private readonly pool: Pool;
+  private closePromise: Promise<void> | null = null;
 
   constructor(connectionStringOrConfig: string | PoolConfig) {
     this.pool =
@@ -309,6 +310,9 @@ export class PostgresMultiplayerRepository implements MultiplayerRepository {
   }
 
   async close(): Promise<void> {
-    await this.pool.end();
+    if (!this.closePromise) {
+      this.closePromise = this.pool.end();
+    }
+    await this.closePromise;
   }
 }
