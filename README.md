@@ -1,96 +1,291 @@
 # Parabox Challenge
 
-**Parabox Challenge** es un juego web de puzzles inspirado en las mecánicas generales de los juegos de cajas recursivas, con interfaz responsive para navegadores modernos en **Windows, macOS y Linux**, y dos modos competitivos:
+**Parabox Challenge** es un juego web de puzzles espaciales recursivos inspirado en las mecánicas generales de cajas recursivas (*Patrick's Parabox*), con interfaz responsive multiplataforma para navegadores modernos (**Windows, macOS, Linux y móviles**), motor determinista puro `v3.0.0` y dos modos competitivos autoritativos:
 
-- **Asíncrono:** competición por resolver puzzles con el menor número de movimientos y reproducción verificable de soluciones.
-- **Tiempo real:** varios jugadores resuelven simultáneamente el mismo puzzle en salas multijugador autoritativas.
+- **Asíncrono (`apps/api`):** retos privados entre amigos, reto diario global, rankings verificados por menor número de movimientos y tiempo autoritativo de servidor, y reproductor de soluciones (*Replay Viewer*) con verificación SHA-256.
+- **Tiempo real (`apps/multiplayer` — Colyseus 0.18):** salas autoritativas para **2 a 8 jugadores** con resolución simultánea (`first_to_solve` y `competitive_moves`), mini-tableros SVG en vivo de oponentes (`MP-02`), reconexión automática con ventana de gracia de `30 s` (`MP-04`), selección de nivel / aleatorio verificado por el host (`MP-07`) y revancha en la misma sala (`MP-06`).
 
-### Ecosistema del Producto
-  - Motor determinista de puzzles recursivos.
-  - Editor visual de niveles con validación de solubilidad.
-  - Usuarios, perfiles y sistema de amigos.
-  - Retos privados entre amigos y retos diarios globales.
-  - Rankings verificados y reproductor interactivo de soluciones (*Replay Viewer*).
-  - Salas multijugador públicas y privadas.
+---
 
-## Estado actual del proyecto
+## Características implementadas (`v3.0.0` + Fase 5)
 
-> **Fase 0 — Inicialización del entorno multiagente (Completada).**
-> Este repositorio contiene exclusivamente la arquitectura documental, reglas de ingeniería, agentes especializados, skills, workflows y guardrails técnicos. **No se ha iniciado todavía la programación del juego ni la instalación de dependencias.**
+- **Motor determinista puro (`packages/game-engine`):** multigrafo dirigido recursivo con detección de ciclos Tarjan SCC, aperturas perimetrales reales, *Eat/Swallow*, transferencia directa Caja→Caja, *Flip/Mirror*, *Swap Box*, casillas especiales activas (`pressure_plate`, `gate`, `one_way`, `ice`) y nodos virtuales deterministas **Infinity (`∞`)** y **Epsilon (`ε`)**.
+- **Cliente web React 19 + Phaser 3 (`apps/web`):**
+  - Renderizado recursivo *Render-to-Texture* (RTT) con *Nested Viewports 1:1* y transición de zoom logarítmico.
+  - **Campaña solitaria** de 5 mundos / 15 niveles auditados por BFS + **Generador Procedural BFS** anti-trivialidad.
+  - **Editor visual `v3`** con *upcasters* `v1 → v2 → v3`, validación estructural de 7 reglas, *playtest* y publicación competitiva.
+  - **Replay Viewer** determinista con *scrubber*, checkpoints periódicos cada 25 movimientos y detección de manipulación.
+  - **Interfaz móvil `100dvh`** sin scroll vertical, controles táctiles (`PV-01`), gestos *swipe* y *Focus Mode*.
+  - **Pestaña `Live` (Multijugador en tiempo real):** lobby, salas públicas/privadas, mini-tableros SVG en vivo (`MP-02`), banner de reconexión, resultados con partida nula (`GR-11`) y revancha (`MP-06`).
+- **Backend HTTP (`apps/api`):** Hono 5 + Node.js 22, paginación keyset por cursor, *rate limiting* multicapa, compresión `gzip`/`zstd` de replays, verificación autoritativa de soluciones y soporte dual Memoria / PostgreSQL 16.
+- **Base de datos (`supabase/`):** 11 tablas PostgreSQL 16 con Row Level Security (RLS) estricto, vista materializada de rankings globales, 3 migraciones *forward-only* y seeds deterministas `v3.0.0`.
 
-Consulta [PROJECT_STATUS.md](./PROJECT_STATUS.md) para ver el estado por módulo y las decisiones pendientes antes de iniciar la Fase 1.
+---
 
-## Stack tecnológico planificado
+## Stack tecnológico y estructura del monorepo
 
-| Capa | Tecnología |
-| :--- | :--- |
-| Lenguaje y contratos | TypeScript, Zod |
-| Frontend y renderizado | React, Vite, Phaser 3 |
-| Backend HTTP | Node.js |
-| Multijugador tiempo real | Colyseus (`@colyseus/schema`) |
-| Base de datos y Auth | Supabase, PostgreSQL (RLS) |
-| Monorepo y tooling | pnpm |
-| Pruebas y QA | Vitest, Playwright (Chromium, Firefox, WebKit) |
+| Capa | Tecnología | Módulo |
+| :--- | :--- | :--- |
+| Contratos y validación | TypeScript 5.8, Zod v4 | `packages/shared` (`@parabox/shared`) |
+| Motor determinista puro | TypeScript puro (sin DOM/IO) | `packages/game-engine` (`@parabox/game-engine`) |
+| Editor lógico y generador BFS | TypeScript puro | `packages/level-editor` (`@parabox/level-editor`) |
+| Frontend y tablero | React 19, Vite 7, Phaser 3.90, `@colyseus/sdk` 0.18 | `apps/web` (`@parabox/web`) |
+| Backend HTTP asíncrono | Node.js 22, Hono 5, `jose`, `pg` | `apps/api` (`@parabox/api`) |
+| Multijugador en tiempo real | Colyseus 0.18 (`@colyseus/core`, `@colyseus/schema` 5, `@colyseus/ws-transport`) | `apps/multiplayer` (`@parabox/multiplayer`) |
+| Persistencia y seguridad | PostgreSQL 16, Supabase SQL + RLS | `supabase/` |
+| Pruebas y QA | Vitest 3, Playwright (Chromium, Firefox, WebKit, Mobile Chrome, Mobile Safari) | `tests/` |
 
-## Estructura del workspace
+---
 
-### Estructura actual (Fase 0)
+## Requisitos previos
 
-- [AGENTS.md](./AGENTS.md) — Constitución de coordinación, propiedad de archivos y protocolo de colaboración.
-- [PROJECT_STATUS.md](./PROJECT_STATUS.md) — Estado de madurez, hitos preparados y bloqueos/decisiones abiertas.
-- [.env.example](./.env.example) — Plantilla de variables de entorno locales (sin secretos reales).
-- `docs/` — Visión de producto, arquitectura, reglas del juego, diseños técnicos, contratos API, hoja de ruta, hitos (`docs/milestones/`) y ADRs.
-- `.agents/` — Agentes (`.agents/agents/`), 7 reglas (`.agents/rules/`, incluyendo `agent-file-ownership.md`), 10 skills (`.agents/skills/`) y guardrails `PreToolUse` (`.agents/hooks.json`, `.agents/hooks/`).
+- **Node.js `>= 22.0.0`** (necesario para `--env-file-if-exists` y `--watch` nativos).
+- **pnpm `>= 10.26.0`** (`corepack enable` o instalación global).
+- *(Opcional)* **Docker** o **Supabase CLI** si deseas persistencia real en PostgreSQL 16 (por defecto tanto `apps/api` como `apps/multiplayer` arrancan en modo `memory` con datos *seed* listos para probar al instante).
 
-### Estructura planificada del monorepo (a crear desde Fase 1)
+---
 
-```text
-parabox-challenge/
-├── apps/
-│   ├── web/            # React + Vite + Phaser 3 (frontend-developer)
-│   ├── api/            # Node.js HTTP API + verificación de replays (backend-developer)
-│   └── multiplayer/    # Colyseus real-time server (multiplayer-engineer)
-├── packages/
-│   ├── shared/         # Contratos Zod, tipos y constantes (tech-lead)
-│   ├── game-engine/    # Motor determinista puro (game-engine-developer)
-│   └── level-editor/   # Esquemas y lógica compartida del editor (gobernado por tech-lead)
-├── supabase/           # Migraciones SQL, RLS y seeds locales (database-engineer)
-├── tests/              # Suites unit/, integration/ y e2e/ Playwright (qa-engineer)
-├── docs/               # Visión, arquitectura, reglas, diseños, contratos y ADRs
-├── AGENTS.md           # Gobernanza multiagente y matriz de propiedad de archivos
-├── PROJECT_STATUS.md   # Estado vivo del proyecto, fases y cuestiones abiertas
-└── README.md           # Entrada general al repositorio
+## Instalación y configuración inicial
+
+```bash
+# 1. Instalar dependencias del monorepo
+pnpm install
+
+# 2. Compilar todos los paquetes y aplicaciones
+pnpm run build
+
+# 3. Crear archivo de entorno local a partir de la plantilla (nunca subas .env a Git)
+cp .env.example .env
 ```
 
-## Índice de Documentación
+Edita `.env` en la raíz del repositorio y define un secreto JWT local (mínimo 32 caracteres recomendados):
 
-- **Gobernanza y Estado**:
-  - [`AGENTS.md`](./AGENTS.md) — Catálogo de agentes, fronteras de propiedad de archivos y protocolo de coordinación.
-  - [`PROJECT_STATUS.md`](./PROJECT_STATUS.md) — Estado actual, bloqueos/cuestiones pendientes e hitos.
-- **Producto y Arquitectura (`docs/`)**:
-  - [`docs/PRODUCT_VISION.md`](./docs/PRODUCT_VISION.md) — Visión del producto, modos de juego, pilares de UX y alcance.
-  - [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) — Arquitectura monorepo, grafo de dependencias y flujos de datos.
-  - [`docs/GAME_RULES.md`](./docs/GAME_RULES.md) — Mecánicas base verificadas vs. decisiones de reglas pendientes.
-  - [`docs/GAME_ENGINE_DESIGN.md`](./docs/GAME_ENGINE_DESIGN.md) — Diseño interno del motor determinista, estado, eventos y anti-ciclos.
-  - [`docs/MULTIPLAYER_DESIGN.md`](./docs/MULTIPLAYER_DESIGN.md) — Diseño de salas Colyseus, autoridad, reconexión y anti-cheat.
-  - [`docs/DATABASE_DESIGN.md`](./docs/DATABASE_DESIGN.md) — Modelo relacional PostgreSQL, políticas RLS e índices de rankings.
-  - [`docs/API_CONTRACTS.md`](./docs/API_CONTRACTS.md) — Contratos Zod entre módulos, eventos del motor, REST/RPC y WebSockets.
-  - [`docs/DEVELOPMENT_ROADMAP.md`](./docs/DEVELOPMENT_ROADMAP.md) — Hoja de ruta por fases con entregables y criterios de salida.
-  - [`docs/milestones/M1-recursive-engine-research.md`](./docs/milestones/M1-recursive-engine-research.md) — Hito M1 preparado (Research & Specification of Recursive Puzzle Engine).
-  - [`docs/ADR/0001-initial-architecture.md`](./docs/ADR/0001-initial-architecture.md) — ADR fundacional de arquitectura y stack.
+```dotenv
+# Secreto HS256 compartido por @parabox/api, @parabox/multiplayer y el CLI dev:token
+SUPABASE_JWT_SECRET=parabox-local-dev-jwt-secret-change-me-0123456789
 
-## Entorno multiagente en Antigravity
+# IMPORTANTE para pruebas locales con dev:token (HS256):
+# Mantén SUPABASE_JWKS_URL comentada. Si defines SUPABASE_JWKS_URL,
+# ambos servidores exigirán tokens asimétricos (RS256/ES256/EdDSA) emitidos por Supabase Auth.
+# SUPABASE_JWKS_URL=http://localhost:54321/auth/v1/.well-known/jwks.json
+```
 
-- **Coordinador (Antigravity Orchestrator):**
-  - Planner: Gemini 4 Neon (`High`).
-  - Executor: Gemini 4 Hydrogen / Helium (`Medium`).
-- **Agentes configurados (7):** `tech-lead` (`inherit`), `game-engine-developer` (`pro`), `frontend-developer` (`inherit`), `backend-developer` (`pro`), `multiplayer-engineer` (`pro`), `database-engineer` (`inherit`), `qa-engineer` (`flash`).
-- **Reglas activas (7):** `general-engineering`, `architecture`, `typescript-conventions`, `testing-requirements`, `git-workflow`, `security-requirements`, `agent-file-ownership`.
-- **Specialized Skills (5):** `game-engine-development`, `recursive-puzzles`, `multiplayer-development`, `database-management`, `quality-assurance`.
-- **Operational Skills invocables como slash commands (5):** `/bootstrap-project`, `/feature-development`, `/parallel-development`, `/code-review`, `/release-check`.
+> **Carga automática de `.env`:** Los scripts `dev`, `start` y `dev:token` de `@parabox/api` y `@parabox/multiplayer` invocan Node 22 con `--env-file-if-exists=../../.env`, por lo que cargan automáticamente el `.env` raíz del monorepo sin exportar variables manualmente. Si falta `SUPABASE_JWT_SECRET` (y `SUPABASE_JWKS_URL`), ambos servidores rechazan arrancar (*fail-closed*) con un mensaje de diagnóstico.
 
-## Cómo comenzar el siguiente hito (M1)
+---
 
-1. Revisar el hito preparado en [`docs/milestones/M1-recursive-engine-research.md`](./docs/milestones/M1-recursive-engine-research.md).
-2. Revisar y resolver las preguntas abiertas de reglas del juego en [docs/GAME_RULES.md](./docs/GAME_RULES.md).
-3. Autorizar explícitamente al `tech-lead` para ejecutar **M1 (Research & Specification of Recursive Puzzle Engine)** antes de iniciar cualquier implementación de código en Fase 1.
+## Cómo ejecutar y probar localmente (en tu equipo)
+
+Abre **3 terminales** en la raíz del proyecto (después de ejecutar `pnpm run build` al menos una vez):
+
+```bash
+# Terminal 1 — API HTTP asíncrona (puerto 3001, modo memory con datos seed)
+pnpm --filter @parabox/api dev
+
+# Terminal 2 — Servidor multijugador Colyseus (puerto 2567, modo memory con niveles verificados)
+pnpm --filter @parabox/multiplayer dev
+
+# Terminal 3 — Cliente web React + Vite + Phaser 3 (http://127.0.0.1:5173)
+pnpm --filter @parabox/web dev
+```
+
+*(También puedes usar `start` en lugar de `dev` si ya compilaste con `pnpm run build`: `pnpm --filter @parabox/api start` y `pnpm --filter @parabox/multiplayer start`.)*
+
+### Comprobar que los servicios están activos
+
+```bash
+curl http://127.0.0.1:3001/api/v1/health
+curl http://127.0.0.1:2567/health
+curl http://127.0.0.1:2567/levels
+```
+
+### Generar JWTs locales de prueba (`alice`, `bob`, `carol` o UUID)
+
+Para autenticarte en las pestañas **Hub** (asíncrono) y **Live** (multijugador en tiempo real) usando los usuarios *seed* (`Alice_Parabox`, `Bob_Recursive`, `Carol_Solver`):
+
+```bash
+# Imprime un JWT HS256 limpio firmado con SUPABASE_JWT_SECRET de tu .env (validez 24h por defecto)
+pnpm --silent --filter @parabox/api dev:token alice
+pnpm --silent --filter @parabox/api dev:token bob
+pnpm --silent --filter @parabox/api dev:token carol
+
+# Duración personalizada o UUID propio:
+pnpm --silent --filter @parabox/api dev:token alice --expires 7d
+```
+
+1. Abre **http://127.0.0.1:5173** en tu navegador.
+2. En **Play / Campaign / Editor / Replays** puedes jugar y editar sin iniciar sesión.
+3. Para probar **Hub** o **Live**: pega el JWT de `alice` en el campo de token (se comparte automáticamente entre ambas pestañas) y pulsa **Connect / Check Server**.
+4. Para probar una partida multijugador de **2 jugadores en el mismo equipo**: abre una segunda ventana (o ventana de incógnito), entra a **Live**, pega el JWT de `bob`, únete a la sala creada por `alice` y pulsa **Ready** en ambas ventanas.
+
+---
+
+## Cómo ejecutar y probar en red local (LAN / Wi-Fi)
+
+Puedes alojar el juego en tu equipo principal y conectar **otros portátiles, PCs o teléfonos móviles** en la misma red Wi-Fi para jugar carreras en tiempo real y probar la interfaz móvil `100dvh`.
+
+### Paso 1 — Obtener la IP local (LAN) del equipo anfitrión
+
+- **macOS (Wi-Fi):**
+  ```bash
+  ipconfig getifaddr en0
+  ```
+  *(Si usas Ethernet, prueba `en1` o `ifconfig | grep "inet "`.)*
+- **Linux:**
+  ```bash
+  hostname -I | awk '{print $1}'
+  ```
+- **Windows (PowerShell):**
+  ```powershell
+  (Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.InterfaceAlias -notlike '*Loopback*' -and $_.IPAddress -notlike '169.254.*' } | Select-Object -First 1).IPAddress
+  ```
+
+Supongamos que tu IP local es **`192.168.1.50`**.
+
+### Paso 2 — Configurar `.env` para acceso LAN
+
+En tu `.env` raíz, habilita CORS para la red privada local y deja `VITE_API_URL` y `VITE_MULTIPLAYER_URL` **vacías o comentadas** para que el cliente web auto-detecte automáticamente `http://<IP_LAN>:3001/api/v1` y `ws://<IP_LAN>:2567` desde el `hostname` con el que se abra el navegador en cada dispositivo:
+
+```dotenv
+# Auto-detección LAN en apps/web (dejar comentadas o vacías)
+# VITE_API_URL=
+# VITE_MULTIPLAYER_URL=
+
+# Enlace en todas las interfaces de red local
+API_HOST=0.0.0.0
+API_PORT=3001
+MULTIPLAYER_HOST=0.0.0.0
+MULTIPLAYER_PORT=2567
+
+# Permite orígenes HTTP/HTTPS en localhost, 127.0.0.1, *.local y rangos privados RFC1918
+# (10.x.x.x, 172.16-31.x.x, 192.168.x.x) rechazando dominios públicos externos.
+CORS_ALLOW_LAN=true
+
+# Secreto HS256 compartido para dev:token
+SUPABASE_JWT_SECRET=parabox-local-dev-jwt-secret-change-me-0123456789
+# SUPABASE_JWKS_URL=
+```
+
+*(Alternativa sin auto-detección: si prefieres fijar explícitamente tu IP en `.env`, define `VITE_API_URL=http://192.168.1.50:3001/api/v1`, `VITE_MULTIPLAYER_URL=ws://192.168.1.50:2567` y añade `http://192.168.1.50:5173` a `CORS_ORIGINS`.)*
+
+### Paso 3 — Arrancar los 3 servicios expuestos en la LAN
+
+```bash
+# Terminal 1 — API HTTP escuchando en 0.0.0.0:3001
+pnpm --filter @parabox/api dev
+
+# Terminal 2 — Colyseus escuchando en 0.0.0.0:2567
+pnpm --filter @parabox/multiplayer dev
+
+# Terminal 3 — Frontend Vite expuesto en la LAN (0.0.0.0:5173)
+pnpm --filter @parabox/web dev:lan
+```
+
+### Paso 4 — Permitir los puertos en el firewall (si aplica)
+
+Asegúrate de que el firewall del equipo anfitrión permita conexiones entrantes en tu red local a los puertos TCP:
+- **`5173`** (Frontend Vite)
+- **`3001`** (API HTTP `@parabox/api`)
+- **`2567`** (Multijugador WebSocket/HTTP `@parabox/multiplayer`)
+
+- **macOS:** *Ajustes del Sistema → Red → Firewall* (permitir `node`).
+- **Linux (`ufw`):** `sudo ufw allow from 192.168.1.0/24 to any port 5173,3001,2567 proto tcp`
+- **Windows Defender Firewall:** crear regla de entrada TCP para puertos `5173, 3001, 2567` en perfil **Privado**.
+
+### Paso 5 — Jugar una partida multijugador real entre 2+ dispositivos en la LAN
+
+1. En el equipo anfitrión, genera un token distinto para cada jugador:
+   ```bash
+   pnpm --silent --filter @parabox/api dev:token alice
+   pnpm --silent --filter @parabox/api dev:token bob
+   pnpm --silent --filter @parabox/api dev:token carol
+   ```
+2. En cada dispositivo (PC, otro portátil o teléfono conectado al mismo Wi-Fi), abre en el navegador:
+   ```text
+   http://192.168.1.50:5173
+   ```
+3. Ve a la pestaña **Live**:
+   - Comprueba que la URL del servidor se auto-completó como `ws://192.168.1.50:2567`.
+   - Pega un token distinto por dispositivo (`alice` en el primero, `bob` en el segundo, etc.).
+   - Pulsa **Check Server** → debe cambiar a `Online · @parabox/multiplayer · v3.0.0`.
+4. **Anfitrión (`alice`):** elige modo (`First to Solve` o `Competitive Moves`), capacidad (`2–8`), nivel verificado o aleatorio (`MP-07`), marca o desmarca *Private Room* y pulsa **Create Room**.
+5. **Rivales (`bob`, `carol`, ...):** pulsan **Refresh** en *Public Rooms* y luego **Join** (o introducen el *Room ID* si la sala es privada).
+6. Todos pulsan **Tap to Ready Up** → comienza la cuenta atrás, arranca el tablero Phaser 3 autoritativo con **mini-tableros SVG en vivo de los oponentes (`MP-02`)** y al finalizar el anfitrión puede pulsar **Rematch (`MP-06`)** para jugar otra ronda en la misma sala.
+
+---
+
+## Persistencia opcional con PostgreSQL 16 local
+
+Por defecto `API_STORAGE=memory` y `MULTIPLAYER_STORAGE=memory` permiten probar todo sin base de datos. Para persistir partidas, rankings, retos y políticas RLS en PostgreSQL 16 local:
+
+```bash
+# 1. Levantar un contenedor PostgreSQL 16 local en el puerto 54322
+docker run -d --name parabox-pg16 \
+  -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=postgres \
+  -p 54322:5432 postgres:16-alpine
+
+# 2. Inicializar roles/esquema auth mínimo de Supabase (si no usas `supabase start`)
+docker exec -i parabox-pg16 psql -v ON_ERROR_STOP=1 -U postgres -d postgres <<'SQL'
+CREATE ROLE anon NOLOGIN;
+CREATE ROLE authenticated NOLOGIN;
+CREATE ROLE service_role NOLOGIN BYPASSRLS;
+CREATE SCHEMA IF NOT EXISTS auth;
+CREATE OR REPLACE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$
+  SELECT NULLIF(current_setting('request.jwt.claim.sub', true), '')::uuid;
+$$;
+CREATE OR REPLACE FUNCTION auth.role() RETURNS text LANGUAGE sql STABLE AS $$
+  SELECT COALESCE(NULLIF(current_setting('request.jwt.claim.role', true), ''), 'anon');
+$$;
+CREATE TABLE IF NOT EXISTS auth.users (id uuid PRIMARY KEY, email text, raw_user_meta_data jsonb DEFAULT '{}'::jsonb);
+SQL
+
+# 3. Aplicar migraciones forward-only y seed determinista v3.0.0
+for f in supabase/migrations/*.sql; do
+  docker exec -i parabox-pg16 psql -v ON_ERROR_STOP=1 -U postgres -d postgres < "$f"
+done
+docker exec -i parabox-pg16 psql -v ON_ERROR_STOP=1 -U postgres -d postgres < supabase/seed.sql
+
+# 4. Verificar políticas RLS (Tests 1-6)
+docker exec -i parabox-pg16 psql -v ON_ERROR_STOP=1 -U postgres -d postgres < supabase/tests/rls_verification.sql
+```
+
+Luego actualiza en tu `.env`:
+
+```dotenv
+API_STORAGE=postgres
+MULTIPLAYER_STORAGE=postgres
+DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres
+```
+
+---
+
+## Ejecución de pruebas automatizadas
+
+```bash
+# Compilación y verificación de tipos de todo el workspace y pruebas
+pnpm run build
+pnpm run typecheck
+pnpm run typecheck:tests
+
+# Pruebas unitarias e integración en memoria (Vitest: paquetes, API, Multiplayer y QA)
+pnpm run test
+
+# Pruebas unitarias y de componentes React/Web (Vitest + jsdom)
+pnpm --filter @parabox/web test
+
+# Pruebas de integración duales (In-Memory + PostgreSQL 16 real)
+PARABOX_TEST_DATABASE_URL="postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
+  pnpm exec vitest run tests/integration/api tests/integration/multiplayer --fileParallelism=false
+
+# Pruebas E2E multi-navegador y móviles (Chromium, Firefox, WebKit, Mobile Chrome, Mobile Safari)
+pnpm run test:e2e
+```
+
+---
+
+## Índice de documentación
+
+- **Gobernanza y Estado:** [`AGENTS.md`](./AGENTS.md) · [`PROJECT_STATUS.md`](./PROJECT_STATUS.md) · [`.env.example`](./.env.example)
+- **Producto y Arquitectura:** [`docs/PRODUCT_VISION.md`](./docs/PRODUCT_VISION.md) · [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) · [`docs/DEVELOPMENT_ROADMAP.md`](./docs/DEVELOPMENT_ROADMAP.md)
+- **Especificaciones técnicas:** [`docs/GAME_RULES.md`](./docs/GAME_RULES.md) · [`docs/GAME_ENGINE_DESIGN.md`](./docs/GAME_ENGINE_DESIGN.md) · [`docs/API_CONTRACTS.md`](./docs/API_CONTRACTS.md) · [`docs/DATABASE_DESIGN.md`](./docs/DATABASE_DESIGN.md) · [`docs/MULTIPLAYER_DESIGN.md`](./docs/MULTIPLAYER_DESIGN.md)
+- **ADRs (`docs/ADR/`):** [`0001`](./docs/ADR/0001-initial-architecture.md) a [`0009-phase5-colyseus-realtime-multiplayer.md`](./docs/ADR/0009-phase5-colyseus-realtime-multiplayer.md)
