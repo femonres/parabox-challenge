@@ -7,6 +7,19 @@ export {
   type SignTestJwtOptions,
 } from './auth.js';
 export {
+  DEFAULT_CORS_ORIGINS,
+  isAllowedCorsOrigin,
+  isPrivateLanHostname,
+  parseCorsOrigins,
+  resolveServerConfig,
+  type ResolvedServerConfig,
+} from './config.js';
+export {
+  mintDevJwtFromArgs,
+  type MintDevTokenOptions,
+  type MintDevTokenResult,
+} from './mintDevToken.js';
+export {
   compressReplayPayload,
   decompressReplayPayload,
   readBoundedJsonBody,
