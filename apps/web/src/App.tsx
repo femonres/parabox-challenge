@@ -17,6 +17,7 @@ import { isAudioMuted, toggleAudioMuted } from './audio/soundSynth';
 import { CampaignView } from './components/CampaignView';
 import { EditorView } from './components/EditorView';
 import { HubView, type AsyncAttemptLaunch } from './components/HubView';
+import { MultiplayerView } from './components/MultiplayerView';
 import {
   PlayView,
   type AsyncAttemptSession,
@@ -32,8 +33,9 @@ import {
   type CampaignProgressState,
 } from './data/campaignProgress';
 import { SAMPLE_REPLAYS } from './data/sampleReplays';
+import { getDefaultMultiplayerUrl } from './multiplayer/colyseusClient';
 
-export type AppView = 'play' | 'campaign' | 'editor' | 'replay' | 'hub';
+export type AppView = 'play' | 'campaign' | 'editor' | 'replay' | 'hub' | 'multiplayer';
 
 export function App() {
   const [activeView, setActiveView] = useState<AppView>('play');
@@ -55,6 +57,8 @@ export function App() {
 
   const [apiBaseUrl, setApiBaseUrl] = useState<string>(() => getDefaultApiBaseUrl());
   const [apiToken, setApiToken] = useState<string>('');
+  const [mpServerUrl, setMpServerUrl] = useState<string>(() => getDefaultMultiplayerUrl());
+  const [isMultiplayerActiveMatch, setIsMultiplayerActiveMatch] = useState<boolean>(false);
   const [apiHealth, setApiHealth] = useState<HealthResponse | null>(null);
   const [apiProfile, setApiProfile] = useState<PublicProfile | null>(null);
 
@@ -231,9 +235,12 @@ export function App() {
     [editorDoc.level, playtest, asyncAttempt, campaignSession],
   );
 
+  const compactGameShell =
+    activeView === 'play' || (activeView === 'multiplayer' && isMultiplayerActiveMatch);
+
   return (
-    <div className={`app-shell ${activeView === 'play' ? 'app-shell-play' : ''}`}>
-      <header className={`app-header ${activeView === 'play' ? 'app-header-play' : ''}`}>
+    <div className={`app-shell ${compactGameShell ? 'app-shell-play' : ''}`}>
+      <header className={`app-header ${compactGameShell ? 'app-header-play' : ''}`}>
         <div className="brand-block">
           <span className="brand-mark" aria-hidden="true">
             ▣
@@ -292,6 +299,15 @@ export function App() {
               onClick={() => setActiveView('hub')}
             >
               Hub
+            </button>
+            <button
+              type="button"
+              className={`nav-tab ${activeView === 'multiplayer' ? 'nav-tab-active' : ''}`}
+              data-testid="nav-multiplayer"
+              aria-current={activeView === 'multiplayer' ? 'page' : undefined}
+              onClick={() => setActiveView('multiplayer')}
+            >
+              Live
             </button>
           </nav>
 
@@ -353,7 +369,7 @@ export function App() {
             onSelectReplayId={setActiveReplayId}
             extraLevels={extraLevels}
           />
-        ) : (
+        ) : activeView === 'hub' ? (
           <HubView
             apiBaseUrl={apiBaseUrl}
             apiToken={apiToken}
@@ -365,6 +381,14 @@ export function App() {
             onConnectionUpdated={handleConnectionUpdated}
             onLaunchAsyncLevel={handleLaunchAsyncLevel}
             onOpenReplay={handleOpenReplay}
+          />
+        ) : (
+          <MultiplayerView
+            serverUrl={mpServerUrl}
+            token={apiToken}
+            onServerUrlChange={setMpServerUrl}
+            onTokenChange={setApiToken}
+            onActiveMatchChange={setIsMultiplayerActiveMatch}
           />
         )}
       </main>
