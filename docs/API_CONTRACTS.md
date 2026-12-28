@@ -45,7 +45,8 @@
 
 | Dominio | Método y Ruta | Auth | Propósito |
 | :--- | :--- | :--- | :--- |
-| Salud | `GET /api/v1/health` | No | Estado del servicio y versión |
+| Salud | `GET /api/v1/health` | No | Estado del servicio, versión y `guestAuthEnabled` |
+| Invitado Local/LAN | `POST /api/v1/auth/guest` (y `POST /guest-token` en Colyseus) | No *(solo si `ALLOW_QUICK_GUEST_AUTH=true`)* | Emite JWT HS256 con apodo (`GuestTokenRequestSchema` → `GuestTokenResponseSchema`), `403` si el flag está desactivado, `15 req/min` por IP (`ADR-0010`) |
 | Perfiles | `GET /api/v1/profiles/me`, `PATCH /api/v1/profiles/me`, `GET /api/v1/profiles/:username` | Sí / Público | Gestión y consulta de perfiles |
 | Niveles | `GET /api/v1/levels`, `POST /api/v1/levels`, `GET /api/v1/levels/:id`, `PATCH /api/v1/levels/:id`, `POST /api/v1/levels/:id/publish` | Mixto | CRUD del editor y publicación (7 validaciones estructurales + política de resolubilidad por categoría `GR-09`) |
 | Tentativas y Soluciones | `POST /api/v1/levels/:id/attempts`, `POST /api/v1/levels/:id/solutions`, `GET /api/v1/solutions/:id/replay` | Sí / Público | Inicio de tentativa con timestamp de servidor (`GR-10`), envío de `attemptId` + `replayPayload` para verificación autoritativa (`GR-12`) y reproducción |

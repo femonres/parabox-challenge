@@ -6,35 +6,10 @@ description: >-
   índices y seeds locales deterministas.
 ---
 
-# Specialized Skill: Database Management
+# `database-management`
 
-Procedimiento técnico para evolucionar el esquema y seguridad de base de datos en `supabase/`.
-
-## Entradas
-- Contrato de tarea de 8 puntos del `tech-lead`.
-- Modelo y decisiones en `docs/DATABASE_DESIGN.md` (`DB-01..DB-06`) y `docs/API_CONTRACTS.md`.
-
-## Pasos
-1. **Alinear con el modelo de datos:**
-   - Confirmar que las decisiones `DB-01..DB-06` afectadas están resueltas antes de crear tablas o índices.
-2. **Crear migración *forward-only*:**
-   - Añadir un nuevo archivo SQL con marca de tiempo en `supabase/migrations/`.
-   - Nunca modificar migraciones ya integradas en `develop` o `main`.
-3. **Aplicar Row Level Security (RLS):**
-   - Habilitar `ALTER TABLE ... ENABLE ROW LEVEL SECURITY;` en toda tabla nueva con políticas explícitas de mínimo privilegio.
-   - Bloquear inserciones directas desde clientes (`authenticated`/`anon`) en tablas autoritativas (`solutions`, `daily_challenges`, `multiplayer_matches`).
-4. **Optimizar índices y mantener seeds locales:**
-   - Indexar rankings (`level_version_id, move_count, duration_ms`), retos diarios y amistades.
-   - Mantener `supabase/seed.sql` idempotente, sin secretos ni datos reales.
-5. **Validar únicamente en local:**
-   - Probar migración limpia desde cero y políticas RLS en local. **Prohibido** ejecutar `supabase db push` o mutar bases remotas sin autorización explícita.
-
-## Resultados esperados
-- Migraciones SQL *forward-only*, políticas RLS verificadas y seeds locales reproducibles.
-
-## Criterios de finalización
-- Aplicación limpia en local sin errores y verificación positiva/negativa de políticas RLS.
-
-## Referencias
-- [docs/DATABASE_DESIGN.md](../../../docs/DATABASE_DESIGN.md)
-- [.agents/rules/security-requirements.md](../../rules/security-requirements.md)
+Procedimiento para `supabase/**`:
+1. **Migraciones *forward-only*:** crear archivo con timestamp en `supabase/migrations/`; nunca editar migraciones ya integradas en `develop`/`main`.
+2. **RLS estricto:** `ENABLE ROW LEVEL SECURITY` en toda tabla nueva con políticas de mínimo privilegio; bloquear escrituras directas de cliente en tablas autoritativas.
+3. **Índices y seeds:** mantener índices de rankings/retos y `supabase/seed.sql` idempotente sin secretos.
+4. **Solo local:** probar migración limpia y `rls_verification.sql` en PG16 local; prohibido `supabase db push` o mutar bases remotas sin autorización.

@@ -67,14 +67,27 @@ export const HealthResponseSchema = z.strictObject({
   version: z.string().min(1),
   engineRulesVersion: z.string().min(1),
   storage: z.enum(['memory', 'postgres']).optional(),
+  guestAuthEnabled: z.boolean().optional(),
 });
 
-// Profiles
+// Profiles & Local/LAN Quick Guest Auth (opt-in via ALLOW_QUICK_GUEST_AUTH=true)
 export const UsernameSchema = z
   .string()
   .min(3)
   .max(32)
   .regex(/^[a-zA-Z0-9_-]+$/, 'Username may contain only letters, digits, underscores, and hyphens');
+
+export const GuestTokenRequestSchema = z.strictObject({
+  username: UsernameSchema,
+  clientId: z.uuid().optional(),
+});
+
+export const GuestTokenResponseSchema = z.strictObject({
+  token: z.string().min(1),
+  userId: z.uuid(),
+  username: UsernameSchema,
+  expiresInSeconds: z.number().int().positive(),
+});
 
 export const PublicProfileSchema = z.strictObject({
   id: z.uuid(),
@@ -329,6 +342,8 @@ export type ApiErrorCode = z.infer<typeof ApiErrorCodeSchema>;
 export type ApiErrorResponse = z.infer<typeof ApiErrorResponseSchema>;
 export type CursorPaginationQuery = z.infer<typeof CursorPaginationQuerySchema>;
 export type HealthResponse = z.infer<typeof HealthResponseSchema>;
+export type GuestTokenRequest = z.infer<typeof GuestTokenRequestSchema>;
+export type GuestTokenResponse = z.infer<typeof GuestTokenResponseSchema>;
 export type PublicProfile = z.infer<typeof PublicProfileSchema>;
 export type UpdateProfileRequest = z.infer<typeof UpdateProfileRequestSchema>;
 export type ListLevelsQuery = z.infer<typeof ListLevelsQuerySchema>;

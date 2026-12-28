@@ -1,14 +1,10 @@
 ---
 trigger: model_decision
-description: "Aplicar al diseñar, escribir o revisar pruebas unitarias, de contrato, determinismo (Vitest) o E2E multiplataforma (Playwright)."
+description: "Requisitos de pruebas Vitest (unidad/integración) y Playwright (E2E multiplataforma)."
 ---
 
 # Requisitos de Pruebas y Calidad
 
-1. **Cobertura por funcionalidad:** Toda funcionalidad nueva debe incluir criterios de aceptación y pruebas automatizadas asociadas antes de integrarse en `develop`.
-2. **Pirámide de pruebas:**
-   - **Vitest (unidad y determinismo):** Obligatorio en `packages/game-engine` (reglas, replays round-trip, golden fixtures, límites contra ciclos infinitos) y `packages/shared` (esquemas Zod).
-   - **Vitest (integración/contrato):** Validación de endpoints HTTP (`apps/api`) y simulación de salas Colyseus (`apps/multiplayer`).
-   - **Playwright (E2E multiplataforma):** Flujos críticos de usuario ejecutables en Chromium, Firefox y WebKit para garantizar compatibilidad en Windows, macOS y Linux.
-3. **Pruebas de regresión:** Cada bug corregido debe ir acompañado de una prueba que falle antes del fix y pase después.
-4. **Integridad:** Prohibido desactivar assertions o saltar tests (`skip`) para dar por válida una entrega. Reporta exactamente el alcance ejecutado y cualquier fallo.
+1. **Cobertura trazable:** cada criterio de aceptación lleva pruebas automatizadas antes de integrar en `develop`.
+2. **Pirámide:** Vitest unidad/determinismo (`packages/*`, `tests/unit/`), Vitest integración (`apps/{api,multiplayer}`, `tests/integration/`), Playwright E2E multi-navegador y responsive (`tests/e2e/`).
+3. **Regresión e integridad:** cada fix incluye test que reproduzca el fallo; prohibido `skip` injustificado o relajar assertions; ejecutar con `CI=1 NO_COLOR=1` para salidas compactas.

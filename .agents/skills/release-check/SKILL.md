@@ -6,36 +6,10 @@ description: >-
   completas sin publicar ni desplegar automáticamente.
 ---
 
-# Operational Skill: Release Check (`/release-check`)
+# `/release-check`
 
-Verificación integral previa a promover `develop` hacia `main` o preparar una entrega.
-
-## Entradas
-- Rama `develop` candidata a release.
-- `PROJECT_STATUS.md` y suites en `tests/` (`unit`, `integration`, `e2e`).
-
-## Pasos
-1. **Verificar estado Git y documentación:**
-   - Confirmar `working tree clean`, cero worktrees huérfanos y `PROJECT_STATUS.md` actualizado.
-2. **Auditar seguridad e higiene:**
-   - Confirmar ausencia de secretos o `.env` reales y vigencia de `.env.example`.
-   - Confirmar que toda migración SQL en `supabase/migrations/` es *forward-only* y aplica RLS.
-3. **Ejecutar batería completa de pruebas:**
-   - Typecheck y lint en todo el monorepo.
-   - Suites Vitest (`tests/unit`, `tests/integration` y paquetes).
-   - Suites Playwright E2E (`tests/e2e`) en Chromium, Firefox y WebKit validando diseño responsive.
-4. **Emitir veredicto Go / No-Go:**
-   - Documentar comandos ejecutados, conteos reales de pruebas y riesgos residuales.
-5. **Restricción estricta:**
-   - **Nunca** ejecutar `git push`, `npm/pnpm publish` ni despliegues remotos sin autorización explícita del usuario.
-
-## Resultados esperados
-- Informe Go / No-Go con evidencias reales de ejecución.
-
-## Criterios de finalización
-- Todas las suites requeridas ejecutadas tras la última edición sin fallos críticos ni secretos expuestos.
-
-## Referencias
-- [PROJECT_STATUS.md](../../../PROJECT_STATUS.md)
-- [.agents/rules/testing-requirements.md](../../rules/testing-requirements.md)
-- [.agents/rules/security-requirements.md](../../rules/security-requirements.md)
+Checklist Go / No-Go previo a promover `develop` → `main`:
+1. **Git y docs:** árbol limpio (respetando archivos locales no versionados), cero worktrees huérfanos, `PROJECT_STATUS.md` y `README.md` al día.
+2. **Seguridad y BD:** cero secretos/`.env` rastreados; migraciones SQL *forward-only* + `rls_verification.sql` pasando en PG16 local.
+3. **Batería completa (`CI=1 NO_COLOR=1`):** `pnpm run build`, `typecheck`, `typecheck:tests`, `test`, `@parabox/web test`, integración dual PG16 y Playwright E2E multi-navegador/responsive.
+4. **Restricción:** nunca ejecutar `git push`, `publish` ni despliegues sin autorización explícita del usuario.

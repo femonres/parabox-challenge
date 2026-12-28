@@ -6,6 +6,8 @@ import {
   CursorPaginationQuerySchema,
   FriendEntrySchema,
   FriendsPageSchema,
+  GuestTokenRequestSchema,
+  GuestTokenResponseSchema,
   HealthResponseSchema,
   LeaderboardPageSchema,
   LeaderboardQuerySchema,
@@ -39,6 +41,20 @@ describe('@parabox/shared — HTTP API contracts', () => {
         version: '0.1.0',
         engineRulesVersion: '3.0.0',
         storage: 'memory',
+        guestAuthEnabled: true,
+      }).success,
+    ).toBe(true);
+
+    expect(
+      GuestTokenRequestSchema.safeParse({ username: 'Felipe_LAN', clientId: UUID_1 }).success,
+    ).toBe(true);
+    expect(GuestTokenRequestSchema.safeParse({ username: 'ab' }).success).toBe(false);
+    expect(
+      GuestTokenResponseSchema.safeParse({
+        token: 'eyJhbGciOiJIUzI1NiJ9.payload.sig',
+        userId: UUID_1,
+        username: 'Felipe_LAN',
+        expiresInSeconds: 86_400,
       }).success,
     ).toBe(true);
 
