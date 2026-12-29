@@ -20,6 +20,7 @@ export interface ResolvedServerConfig {
   readonly corsOrigins: string[];
   readonly corsAllowLan: boolean;
   readonly trustProxyHeaders: boolean;
+  readonly allowQuickGuestAuth: boolean;
   readonly replayCompression: ReplayCompressionCodec;
 }
 
@@ -144,6 +145,7 @@ export function resolveServerConfig(
   const corsOrigins = parseCorsOrigins(env['CORS_ORIGINS']);
   const corsAllowLan = env['CORS_ALLOW_LAN']?.trim().toLowerCase() === 'true';
   const trustProxyHeaders = env['TRUST_PROXY_HEADERS']?.trim().toLowerCase() === 'true';
+  const allowQuickGuestAuth = env['ALLOW_QUICK_GUEST_AUTH']?.trim().toLowerCase() === 'true';
   const replayCompressionRaw = env['REPLAY_COMPRESSION']?.trim().toLowerCase();
   const replayCompression: ReplayCompressionCodec =
     replayCompressionRaw === 'zstd' ? 'zstd' : 'gzip';
@@ -158,6 +160,7 @@ export function resolveServerConfig(
     corsOrigins,
     corsAllowLan,
     trustProxyHeaders,
+    allowQuickGuestAuth,
     replayCompression,
   };
 }

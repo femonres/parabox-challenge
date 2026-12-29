@@ -26,6 +26,8 @@ function main(): void {
     allowLanCors: config.corsAllowLan,
     trustProxyHeaders: config.trustProxyHeaders,
     replayCompression: config.replayCompression,
+    allowQuickGuestAuth: config.allowQuickGuestAuth,
+    ...(config.jwtSecret !== undefined ? { guestJwtSecret: config.jwtSecret } : {}),
   });
 
   const server = serve(
@@ -37,7 +39,7 @@ function main(): void {
     (info) => {
       console.log(
         `[parabox-api] listening on http://localhost:${info.port}/api/v1 ` +
-          `(hostname=${config.host}, storage=${config.storageMode}, codec=${config.replayCompression}, corsAllowLan=${config.corsAllowLan})`,
+          `(hostname=${config.host}, storage=${config.storageMode}, codec=${config.replayCompression}, corsAllowLan=${config.corsAllowLan}, guestAuth=${config.allowQuickGuestAuth && Boolean(config.jwtSecret)})`,
       );
     },
   );

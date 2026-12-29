@@ -15,6 +15,8 @@ import {
   ENGINE_RULES_VERSION,
   FriendEntrySchema,
   FriendsPageSchema,
+  GuestTokenRequestSchema,
+  GuestTokenResponseSchema,
   HealthResponseSchema,
   InviteCodeSchema,
   IsoDateSchema,
@@ -47,7 +49,7 @@ import {
 } from '@parabox/shared';
 import { validateLevel, verifyReplay } from '@parabox/game-engine';
 import { validateForPublish } from '@parabox/level-editor';
-import { optionalAuthMiddleware, requireAuthMiddleware } from './auth.js';
+import { optionalAuthMiddleware, requireAuthMiddleware, signJwtForTests } from './auth.js';
 import { DEFAULT_CORS_ORIGINS, isAllowedCorsOrigin } from './config.js';
 import {
   compressReplayPayload,
@@ -89,6 +91,9 @@ const REQUEST_ID_RE = /^[A-Za-z0-9._-]{1,64}$/;
 const UuidSchema = z.uuid();
 const INVITE_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const ONE_MINUTE_MS = 60_000;
+const GUEST_AUTH_RATE_LIMIT_PER_MIN = 15;
+const GUEST_AUTH_MAX_BODY_BYTES = 4096;
+const GUEST_AUTH_TTL_SECONDS = 86_400;
 const MIN_ROOM_TIME_LIMIT_MS = 10_000;
 const MAX_ROOM_TIME_LIMIT_MS = 3_600_000;
 
@@ -262,6 +267,11 @@ export function createApiApp(options: CreateApiAppOptions): Hono<ApiEnv> {
   const serviceVersion = options.serviceVersion ?? '0.1.0';
   const allowedOrigins = new Set(options.corsOrigins ?? DEFAULT_CORS_ORIGINS);
   const allowLanCors = options.allowLanCors ?? false;
+  const allowQuickGuestAuth = options.allowQuickGuestAuth ?? false;
+  const guestJwtSecret =
+    options.guestJwtSecret && options.guestJwtSecret.trim().length > 0
+      ? options.guestJwtSecret.trim()
+      : undefined;
 
   const nowIso = (): string => new Date(clock()).toISOString();
 
@@ -338,8 +348,55 @@ export function createApiApp(options: CreateApiAppOptions): Hono<ApiEnv> {
       service: serviceName,
       version: serviceVersion,
       engineRulesVersion: ENGINE_RULES_VERSION,
+      guestAuthEnabled: Boolean(allowQuickGuestAuth && guestJwtSecret),
     });
     return c.json(body, 200);
+  });
+
+  // --------------------------------------------------------------------------
+  // Quick Guest Auth (opt-in local/LAN, fail-closed)
+  // --------------------------------------------------------------------------
+  v1.post('/auth/guest', async (c) => {
+    if (!allowQuickGuestAuth) {
+      throw forbidden('Quick guest authentication is disabled');
+    }
+    if (!guestJwtSecret) {
+      throw new ApiError(
+        503,
+        'INTERNAL_ERROR',
+        'Quick guest authentication is unavailable: signing secret is not configured',
+      );
+    }
+    enforceRateLimits(c, rateLimiter, [
+      {
+        key: `auth:guest:ip:${c.get('clientIp')}`,
+        rule: { limit: GUEST_AUTH_RATE_LIMIT_PER_MIN, windowMs: ONE_MINUTE_MS },
+      },
+    ]);
+
+    const body = await readBoundedJsonBody(c.req.raw, GuestTokenRequestSchema, {
+      maxBytes: GUEST_AUTH_MAX_BODY_BYTES,
+    });
+
+    const userId = body.clientId ?? randomUUID();
+    const token = await signJwtForTests(userId, guestJwtSecret, {
+      username: body.username,
+      expiresIn: '24h',
+    });
+
+    if (repository.ensureGuestProfile) {
+      await repository.ensureGuestProfile(userId, body.username, nowIso());
+    }
+
+    return c.json(
+      GuestTokenResponseSchema.parse({
+        token,
+        userId,
+        username: body.username,
+        expiresInSeconds: GUEST_AUTH_TTL_SECONDS,
+      }),
+      200,
+    );
   });
 
   // --------------------------------------------------------------------------

@@ -125,6 +125,11 @@ export interface ApiRepository {
     patch: { readonly username?: string; readonly avatarUrl?: string | null },
     nowIso: string,
   ): Promise<StoredProfileRecord>;
+  ensureGuestProfile?(
+    userId: string,
+    username: string,
+    nowIso: string,
+  ): Promise<StoredProfileRecord>;
 
   // Friendships
   isAcceptedFriend(userAId: string, userBId: string): Promise<boolean>;

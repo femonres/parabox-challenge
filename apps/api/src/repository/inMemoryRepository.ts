@@ -281,6 +281,27 @@ export class InMemoryApiRepository implements ApiRepository {
     return { ...updated };
   }
 
+  public async ensureGuestProfile(
+    userId: string,
+    username: string,
+    nowIso: string,
+  ): Promise<StoredProfileRecord> {
+    const existing = this.profiles.get(userId);
+    if (existing) {
+      return { ...existing };
+    }
+    const record: StoredProfileRecord = {
+      id: userId,
+      username,
+      usernameNormalized: username.toLowerCase(),
+      avatarUrl: null,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+    this.profiles.set(userId, record);
+    return { ...record };
+  }
+
   // --- Friendships ---
 
   public async isAcceptedFriend(userAId: string, userBId: string): Promise<boolean> {
