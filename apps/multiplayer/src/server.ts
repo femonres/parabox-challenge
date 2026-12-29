@@ -68,6 +68,7 @@ async function main(): Promise<void> {
 
   const corsOrigins = parseCorsOrigins(process.env['CORS_ORIGINS']);
   const corsAllowLan = process.env['CORS_ALLOW_LAN'] === 'true';
+  const allowQuickGuestAuth = process.env['ALLOW_QUICK_GUEST_AUTH'] === 'true';
   const graceSeconds = parsePositiveIntEnv(
     'MULTIPLAYER_GRACE_SECONDS',
     DEFAULT_RECONNECTION_GRACE_SECONDS,
@@ -80,6 +81,8 @@ async function main(): Promise<void> {
   const handle = createMultiplayerServer({
     repository,
     jwtVerifier,
+    allowQuickGuestAuth,
+    ...(jwtSecret ? { guestJwtSecret: jwtSecret } : {}),
     corsOrigins,
     corsAllowLan,
     graceSeconds,
@@ -90,7 +93,7 @@ async function main(): Promise<void> {
 
   const boundPort = await handle.listen(port, host);
   console.log(
-    `[parabox-multiplayer] listening on http://${host}:${boundPort} (storage=${storageMode}, corsAllowLan=${corsAllowLan})`,
+    `[parabox-multiplayer] listening on http://${host}:${boundPort} (storage=${storageMode}, corsAllowLan=${corsAllowLan}, guestAuthEnabled=${Boolean(allowQuickGuestAuth && jwtSecret)})`,
   );
 
   let shuttingDown = false;
