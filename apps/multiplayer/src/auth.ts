@@ -27,6 +27,7 @@ export interface SignMultiplayerTestJwtOptions {
   readonly audience?: string;
   readonly email?: string;
   readonly role?: string;
+  readonly username?: string;
   readonly issuedAtSeconds?: number;
 }
 
@@ -38,11 +39,16 @@ function buildAuthenticatedUser(payload: Record<string, unknown>): Authenticated
 
   const email = typeof payload['email'] === 'string' ? payload['email'] : undefined;
   const role = typeof payload['role'] === 'string' ? payload['role'] : undefined;
+  const rawUsername = payload['username'];
+  const usernameResult =
+    typeof rawUsername === 'string' ? UsernameSchema.safeParse(rawUsername) : undefined;
+  const username = usernameResult?.success ? usernameResult.data : undefined;
 
   return {
     userId: subResult.data,
     ...(email !== undefined ? { email } : {}),
     ...(role !== undefined ? { role } : {}),
+    ...(username !== undefined ? { username } : {}),
   };
 }
 
@@ -115,6 +121,7 @@ export async function signMultiplayerTestJwt(
   const jwt = new SignJWT({
     role: options?.role ?? 'authenticated',
     ...(options?.email !== undefined ? { email: options.email } : {}),
+    ...(options?.username !== undefined ? { username: options.username } : {}),
   })
     .setProtectedHeader({ alg: 'HS256', typ: 'JWT' })
     .setSubject(userId);

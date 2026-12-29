@@ -17,6 +17,7 @@ export interface AuthenticatedUser {
   readonly userId: string;
   readonly email?: string;
   readonly role?: string;
+  readonly username?: string;
 }
 
 export interface RoomAuthData {
@@ -170,6 +171,8 @@ export interface MultiplayerServerOptions {
   readonly jwtVerifier?: MultiplayerJwtVerifier;
   readonly jwtSecret?: string;
   readonly jwksUrl?: string;
+  readonly allowQuickGuestAuth?: boolean;
+  readonly guestJwtSecret?: string;
   readonly port?: number;
   readonly host?: string;
   readonly corsOrigins?: ReadonlyArray<string>;

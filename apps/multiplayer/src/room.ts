@@ -232,7 +232,7 @@ export class ParaboxRoom extends Room<{
     }
 
     const storedUsername = await deps.repository.getUsername(user.userId);
-    const username = storedUsername ?? deriveFallbackUsername(user);
+    const username = storedUsername ?? user.username ?? deriveFallbackUsername(user);
 
     return {
       userId: user.userId,
