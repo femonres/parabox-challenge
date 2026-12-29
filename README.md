@@ -11,12 +11,13 @@
 
 - **Motor determinista puro (`packages/game-engine`):** multigrafo dirigido recursivo con detección de ciclos Tarjan SCC, aperturas perimetrales reales, *Eat/Swallow*, transferencia directa Caja→Caja, *Flip/Mirror*, *Swap Box*, casillas especiales activas (`pressure_plate`, `gate`, `one_way`, `ice`) y nodos virtuales deterministas **Infinity (`∞`)** y **Epsilon (`ε`)**.
 - **Cliente web React 19 + Phaser 3 (`apps/web`):**
+  - **Menú de Inicio multiplataforma (`HomeView`)** con 4 tarjetas grandes (*Play & Campaign*, *Multiplayer Online/LAN*, *Daily & Rankings*, *Level Studio & Replays*), perfil editable del jugador y ajustes avanzados de servidor en el modal **⚙️**.
   - Renderizado recursivo *Render-to-Texture* (RTT) con *Nested Viewports 1:1* y transición de zoom logarítmico.
   - **Campaña solitaria** de 5 mundos / 15 niveles auditados por BFS + **Generador Procedural BFS** anti-trivialidad.
   - **Editor visual `v3`** con *upcasters* `v1 → v2 → v3`, validación estructural de 7 reglas, *playtest* y publicación competitiva.
   - **Replay Viewer** determinista con *scrubber*, checkpoints periódicos cada 25 movimientos y detección de manipulación.
-  - **Interfaz móvil `100dvh`** sin scroll vertical, controles táctiles (`PV-01`), gestos *swipe* y *Focus Mode*.
-  - **Pestaña `Live` (Multijugador en tiempo real):** lobby, salas públicas/privadas, mini-tableros SVG en vivo (`MP-02`), banner de reconexión, resultados con partida nula (`GR-11`) y revancha (`MP-06`).
+  - **Modo Focus automático en celular y tablet (vertical y horizontal):** `100dvh × 100vw` sin scroll ni barra global durante la partida — layout vertical ergonómico y **layout horizontal de 3 columnas** (D-pad izquierdo · tablero Phaser 3 maximizado al centro · HUD/acciones y mini-tableros `MP-02` a la derecha).
+  - **Multijugador sin fricción (`Live`):** auto-conexión al servidor, acceso rápido por **apodo** en local/LAN (`ALLOW_QUICK_GUEST_AUTH=true`), código grande, **enlaces directos de invitación (`/?join=<ROOM_ID>`)**, mini-tableros SVG en vivo (`MP-02`), reconexión (`MP-04`), partida nula (`GR-11`) y revancha (`MP-06`).
 - **Backend HTTP (`apps/api`):** Hono 5 + Node.js 22, paginación keyset por cursor, *rate limiting* multicapa, compresión `gzip`/`zstd` de replays, verificación autoritativa de soluciones y soporte dual Memoria / PostgreSQL 16.
 - **Base de datos (`supabase/`):** 11 tablas PostgreSQL 16 con Row Level Security (RLS) estricto, vista materializada de rankings globales, 3 migraciones *forward-only* y seeds deterministas `v3.0.0`.
 
@@ -64,7 +65,11 @@ Edita `.env` en la raíz del repositorio y define un secreto JWT local (mínimo 
 # Secreto HS256 compartido por @parabox/api, @parabox/multiplayer y el CLI dev:token
 SUPABASE_JWT_SECRET=parabox-local-dev-jwt-secret-change-me-0123456789
 
-# IMPORTANTE para pruebas locales con dev:token (HS256):
+# (Recomendado en local/LAN) Permite entrar al multijugador escribiendo solo un apodo
+# sin copiar ni pegar JWTs en cada teléfono/tablet (fail-closed = false en producción).
+ALLOW_QUICK_GUEST_AUTH=true
+
+# IMPORTANTE para pruebas locales con dev:token o acceso rápido por apodo (HS256):
 # Mantén SUPABASE_JWKS_URL comentada. Si defines SUPABASE_JWKS_URL,
 # ambos servidores exigirán tokens asimétricos (RS256/ES256/EdDSA) emitidos por Supabase Auth.
 # SUPABASE_JWKS_URL=http://localhost:54321/auth/v1/.well-known/jwks.json
@@ -161,7 +166,10 @@ MULTIPLAYER_PORT=2567
 # (10.x.x.x, 172.16-31.x.x, 192.168.x.x) rechazando dominios públicos externos.
 CORS_ALLOW_LAN=true
 
-# Secreto HS256 compartido para dev:token
+# Acceso rápido solo con apodo en dispositivos de tu Wi-Fi (sin copiar tokens manualmente)
+ALLOW_QUICK_GUEST_AUTH=true
+
+# Secreto HS256 compartido para acceso rápido por apodo y dev:token
 SUPABASE_JWT_SECRET=parabox-local-dev-jwt-secret-change-me-0123456789
 # SUPABASE_JWKS_URL=
 ```
@@ -194,23 +202,16 @@ Asegúrate de que el firewall del equipo anfitrión permita conexiones entrantes
 
 ### Paso 5 — Jugar una partida multijugador real entre 2+ dispositivos en la LAN
 
-1. En el equipo anfitrión, genera un token distinto para cada jugador:
-   ```bash
-   pnpm --silent --filter @parabox/api dev:token alice
-   pnpm --silent --filter @parabox/api dev:token bob
-   pnpm --silent --filter @parabox/api dev:token carol
-   ```
-2. En cada dispositivo (PC, otro portátil o teléfono conectado al mismo Wi-Fi), abre en el navegador:
+1. En cada dispositivo (PC, otro portátil, tablet o teléfono conectado al mismo Wi-Fi), abre en el navegador:
    ```text
    http://192.168.1.50:5173
    ```
-3. Ve a la pestaña **Live**:
-   - Comprueba que la URL del servidor se auto-completó como `ws://192.168.1.50:2567`.
-   - Pega un token distinto por dispositivo (`alice` en el primero, `bob` en el segundo, etc.).
-   - Pulsa **Check Server** → debe cambiar a `Online · @parabox/multiplayer · v3.0.0`.
-4. **Anfitrión (`alice`):** elige modo (`First to Solve` o `Competitive Moves`), capacidad (`2–8`), nivel verificado o aleatorio (`MP-07`), marca o desmarca *Private Room* y pulsa **Create Room**.
-5. **Rivales (`bob`, `carol`, ...):** pulsan **Refresh** en *Public Rooms* y luego **Join** (o introducen el *Room ID* si la sala es privada).
-6. Todos pulsan **Tap to Ready Up** → comienza la cuenta atrás, arranca el tablero Phaser 3 autoritativo con **mini-tableros SVG en vivo de los oponentes (`MP-02`)** y al finalizar el anfitrión puede pulsar **Rematch (`MP-06`)** para jugar otra ronda en la misma sala.
+2. Desde el **Menú de Inicio**, toca **Multiplayer (Online / LAN)**:
+   - El cliente detecta automáticamente `ws://192.168.1.50:2567` y se conecta solo.
+   - Con `ALLOW_QUICK_GUEST_AUTH=true`, cada jugador simplemente escribe su **apodo** (p. ej. `Felipe`, `Ana`) y pulsa **Continue** (cero copiar/pegar tokens). *(Si prefieres usar cuentas seed con JWT manual, abre el engranaje **⚙️** arriba a la derecha y pega un token generado con `pnpm --silent --filter @parabox/api dev:token alice`.)*
+3. **Anfitrión:** elige modo (*Speed Race* o *Fewest Moves*), capacidad (`2–8`), nivel aleatorio o específico (`MP-07`), marca si es sala pública o privada y pulsa **Create Room**.
+4. **Invitar amigos en 1 toque:** en la sala de espera pulsa **Copy Invite Link** (`http://192.168.1.50:5173/?join=<ROOM_ID>`) o comparte el código grande; los rivales también pueden pulsar **Join** en *Open Rooms*.
+5. Todos pulsan **Tap to Ready Up** → comienza la cuenta atrás y en celulares/tablets se activa automáticamente el **Modo Focus** tanto en **vertical** como en **horizontal** (tablero maximizado al centro + controles táctiles + mini-tableros SVG en vivo `MP-02`), con botón **Rematch (`MP-06`)** al terminar.
 
 ---
 

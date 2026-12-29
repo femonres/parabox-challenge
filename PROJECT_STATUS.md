@@ -1,7 +1,7 @@
 # PROJECT_STATUS.md — Estado del Proyecto Parabox Challenge
 
-**Última actualización:** 2026-12-26
-**Fase actual:** **Fase 5 — Completada y Verificada** (**Multijugador Autoritativo en Tiempo Real Colyseus 0.18 + Mini-Tableros SVG en Vivo `MP-02` + Reconexión `30s` `MP-04` + Revancha `MP-06` + Selección Nivel/Aleatorio `MP-07` + Ergonomía Local/LAN y Guía `README.md`** — **`51` archivos / `318` pruebas Vitest** + **`26/26` integración real Docker PG16 + `rls_verification.sql` Tests 1–6** + **`80/80` E2E Playwright en 5 navegadores/dispositivos**); **Fase 6 (`/release-check` y pulido final) lista para iniciar**
+**Última actualización:** 2026-12-28
+**Fase actual:** **Fase 5.5 — Completada y Verificada** (**Optimización de Prompts/Tokens `-61%` + Menú de Inicio 4 Tarjetas + Multijugador Sin Fricción con Quick Guest Auth `ALLOW_QUICK_GUEST_AUTH` y Enlaces `?join=` + Modo Focus Automático Celular/Tablet Vertical y Horizontal** — **`54` archivos / `337` pruebas Vitest** + **`26/26` integración real Docker PG16** + **`110/110` E2E Playwright en 5 navegadores/dispositivos**); **Fase 6 (`/release-check` y pulido final) lista para iniciar**
 **Rama activa:** `develop`
 
 ---
@@ -26,7 +26,21 @@
 
 ---
 
-## 2. Fase Recién Completada: Fase 5 — Multijugador en Tiempo Real (Colyseus 0.18) y Ergonomía Local/LAN
+## 2. Fase Recién Completada: Fase 5.5 — Optimización de Tokens y UX/UI Multiplataforma (`ADR-0010`)
+
+- **Optimización de gobernanza y tokens (`77667ba`):** `AGENTS.md` + `.agents/**` reducidos de `1,040 líneas / 58.8 KB` a `487 líneas / 27.8 KB` (**-53%** total; **-61.2%** en overhead fijo por turno: `~17 KB → 6.6 KB`), lectura quirúrgica bajo demanda, sesiones frescas por fase, reportes ≤ 20 líneas y salidas compactas (`CI=1 NO_COLOR=1`).
+- **Quick Guest Auth opt-in fail-closed (`38e2cb0`, `39ada9e`):** `POST /api/v1/auth/guest` (`apps/api`, `26/26` tests) y `POST /guest-token` + claim `username` en JWT (`apps/multiplayer`, `29/29` tests), desactivados por defecto (`403` si `ALLOW_QUICK_GUEST_AUTH !== 'true'`), *rate-limited* `15 req/min` por IP y anunciados en `HealthResponse.guestAuthEnabled`.
+- **Simplificación UX/UI y Focus Mode (`45e29ee`):**
+  - Nuevo **Menú de Inicio (`HomeView`)** de 4 tarjetas (*Play & Campaign*, *Multiplayer Online/LAN*, *Daily & Rankings*, *Level Studio & Replays*), identidad editable y modal **⚙️ `ServerSettingsModal`** ocultando URLs/JWT manuales.
+  - **Multijugador sin fricción:** auto-detección/auto-conexión, acceso por apodo, enlace directo `/?join=<ROOM_ID>` con auto-unión, `Copy Invite Link` y flujo limpio *Crear Sala / Unirse con Código / Salas Abiertas*.
+  - **Modo Focus automático en celular y tablet (vertical y horizontal):** hook `useViewportMode()` (`pointer: coarse` / `width <= 1180` / `height <= 600`), `<header>` global oculto en partida activa, `data-focus-layout="portrait"` y grid horizontal de 3 columnas `data-focus-layout="landscape"` (`100dvh × 100vw`, cero scroll, `MultiplayerLiveStrip` vertical).
+- **Verificación QA Fase 5.5 (`3186849`):**
+  - **Vitest monorepo:** **`54` archivos / `337` pruebas en verde** (`41` raíz / `280` pruebas + `13` `@parabox/web` / `57` pruebas).
+  - **Playwright E2E multi-navegador:** **`110/110` en verde (`2.3m`)** en `chromium`, `firefox`, `webkit`, `mobile-chrome` y `mobile-safari`, validando `HomeView`, Quick Guest Auth + `/?join=`, y Focus Mode con `0px` overflow H/V en `390×844`, `844×390`, `820×1180` y `1024×768`.
+
+---
+
+## 2b. Fase Anterior: Fase 5 — Multijugador en Tiempo Real (Colyseus 0.18) y Ergonomía Local/LAN
 
 - **Fase 5.0 (`6188417`, `d10eeec`):** Aceptado [ADR-0009](./docs/ADR/0009-phase5-colyseus-realtime-multiplayer.md), actualizado `docs/API_CONTRACTS.md` (§3), congelados contratos WS/HTTP en `@parabox/shared` (`rematch`, `select_level`, `room_sync`, `rematch_reset`, `isNullMatch`, `rank: nullable`, `allowProgressTiebreak = false`, `HealthResponse.storage?`), `.env.example` actualizado para LAN y dependencias Colyseus `0.18` instaladas.
 - **Fase 5A + 5B (paralelo en 3 worktrees aislados integrados secuencialmente):**
