@@ -57,12 +57,121 @@ export const test = base.extend<{ runtimeErrorGuard: void }>({
 export { expect };
 
 /**
- * Navigates to the web app root and waits for the Play View shell to render.
+ * Navigates to the web app root and waits for the Home View main menu to render.
  */
-export async function gotoApp(page: Page): Promise<void> {
+export async function gotoHome(page: Page): Promise<void> {
   await page.goto('/');
-  await expect(page.getByTestId('nav-play')).toBeVisible();
+  await expect(page.getByTestId('home-view')).toBeVisible();
+}
+
+/**
+ * Navigates from Home View into Free Play (`PlayView`) and waits for the board stage.
+ */
+export async function gotoPlayFromHome(page: Page): Promise<void> {
+  await gotoHome(page);
+  await page.getByTestId('home-open-play').click();
   await expect(page.getByTestId('game-board-stage')).toBeVisible();
+}
+
+/**
+ * Navigates from Home View into the Campaign Map (`CampaignView`).
+ */
+export async function gotoCampaignFromHome(page: Page): Promise<void> {
+  await gotoHome(page);
+  const openMapBtn = page.getByTestId('home-open-campaign');
+  if (await openMapBtn.isVisible()) {
+    await openMapBtn.click();
+  } else {
+    await page.getByTestId('home-continue-campaign-btn').click();
+  }
+  await expect(page.getByTestId('campaign-map')).toBeVisible();
+}
+
+/**
+ * Navigates from Home View into Live Multiplayer (`MultiplayerView`).
+ */
+export async function gotoMultiplayerFromHome(page: Page): Promise<void> {
+  await gotoHome(page);
+  await page.getByTestId('home-card-multiplayer').click();
+  await expect(page.getByTestId('mp-health-status')).toBeVisible();
+}
+
+/**
+ * Navigates from Home View into the Async Hub (`HubView`).
+ */
+export async function gotoHubFromHome(page: Page): Promise<void> {
+  await gotoHome(page);
+  await page.getByTestId('home-card-hub').click();
+  await expect(page.getByTestId('hub-connection-status')).toBeVisible();
+}
+
+/**
+ * Navigates from Home View into Level Studio (`EditorView`).
+ */
+export async function gotoEditorFromHome(page: Page): Promise<void> {
+  await gotoHome(page);
+  await page.getByTestId('home-open-editor').click();
+  await expect(page.getByTestId('editor-grid')).toBeVisible();
+}
+
+/**
+ * Navigates from Home View into Deterministic Replay (`ReplayView`).
+ */
+export async function gotoReplayFromHome(page: Page): Promise<void> {
+  await gotoHome(page);
+  await page.getByTestId('home-open-replay').click();
+  await expect(page.getByTestId('replay-verification-badge')).toBeVisible();
+}
+
+/**
+ * Exits an active Campaign PlayView back to the Campaign Map across Desktop and Touch Focus modes.
+ */
+export async function exitPlayToCampaign(page: Page): Promise<void> {
+  const focusBack = page.getByTestId('focus-back-btn');
+  if (await focusBack.isVisible()) {
+    await focusBack.click();
+  } else {
+    await page.getByTestId('nav-campaign').click();
+  }
+  await expect(page.getByTestId('campaign-map')).toBeVisible();
+}
+
+/**
+ * Opens `server-settings-modal` from the global header, configures Multiplayer server URL
+ * (and optional JWT token), and saves before entering MultiplayerView.
+ */
+export async function configureMultiplayerViaSettingsModal(
+  page: Page,
+  serverUrl: string,
+  token?: string,
+): Promise<void> {
+  await page.getByTestId('server-settings-btn').click();
+  const modal = page.getByTestId('server-settings-modal');
+  await expect(modal).toBeVisible();
+  await page.getByTestId('mp-server-url-input').fill(serverUrl);
+  if (token !== undefined) {
+    await page.getByTestId('mp-token-input').fill(token);
+  }
+  await page.getByTestId('settings-save-btn').click();
+  await expect(modal).toBeHidden();
+}
+
+/**
+ * Intercepts requests to the default Colyseus port (`127.0.0.1:2567`) so offline/initial-mount
+ * health auto-checks resolve cleanly to `Offline` without `net::ERR_CONNECTION_REFUSED` errors.
+ */
+export async function mockDefaultMultiplayerOffline(
+  page: Page,
+  onRequest?: (url: string) => void,
+): Promise<void> {
+  await page.route('http://127.0.0.1:2567/**', async (route): Promise<void> => {
+    onRequest?.(route.request().url());
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ error: { message: 'Offline' } }),
+    });
+  });
 }
 
 /**
@@ -107,6 +216,28 @@ export async function expectNoHorizontalOverflow(page: Page): Promise<void> {
   });
 
   expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.innerWidth + 2);
+}
+
+/**
+ * Verifies that the current viewport has no vertical layout overflow (`scrollHeight <= innerHeight + 2`).
+ */
+export async function expectNoVerticalOverflow(page: Page): Promise<void> {
+  const metrics = await page.evaluate((): { scrollHeight: number; innerHeight: number } => {
+    const browserGlobal = globalThis as unknown as {
+      readonly innerHeight: number;
+      readonly document: {
+        readonly documentElement: {
+          readonly scrollHeight: number;
+        };
+      };
+    };
+    return {
+      scrollHeight: browserGlobal.document.documentElement.scrollHeight,
+      innerHeight: browserGlobal.innerHeight,
+    };
+  });
+
+  expect(metrics.scrollHeight).toBeLessThanOrEqual(metrics.innerHeight + 2);
 }
 
 /**

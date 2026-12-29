@@ -2,7 +2,7 @@ import {
   expect,
   expectNoHorizontalOverflow,
   expectRealPhaserBoard,
-  gotoApp,
+  gotoReplayFromHome,
   test,
 } from './helpers.js';
 
@@ -31,8 +31,7 @@ test.describe('Replay View — deterministic verification, playback controls, ch
   test('renders verified replay on read-only Phaser 3 board and supports step, playback, scrubber, and restart', async ({
     page,
   }) => {
-    await gotoApp(page);
-    await page.getByTestId('nav-replay').click();
+    await gotoReplayFromHome(page);
 
     await expectRealPhaserBoard(page);
     await expectNoHorizontalOverflow(page);
@@ -90,8 +89,7 @@ test.describe('Replay View — deterministic verification, playback controls, ch
   test('verifies periodic @25 checkpoints and rejects tampered stepHash and finalStateHash payloads', async ({
     page,
   }) => {
-    await gotoApp(page);
-    await page.getByTestId('nav-replay').click();
+    await gotoReplayFromHome(page);
 
     const sampleSelect = page.getByTestId('replay-sample-select');
     const badge = page.getByTestId('replay-verification-badge');

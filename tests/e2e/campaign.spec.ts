@@ -1,8 +1,9 @@
 import {
+  exitPlayToCampaign,
   expect,
   expectNoHorizontalOverflow,
   expectRealPhaserBoard,
-  gotoApp,
+  gotoCampaignFromHome,
   test,
 } from './helpers.js';
 
@@ -10,8 +11,7 @@ test.describe('Campaign View — v3.0.0 5-world map, progression, celebration au
   test('renders campaign map without horizontal overflow and enforces initial progression locks', async ({
     page,
   }) => {
-    await gotoApp(page);
-    await page.getByTestId('nav-campaign').click();
+    await gotoCampaignFromHome(page);
 
     await expect(page.getByTestId('campaign-map')).toBeVisible();
     await expectNoHorizontalOverflow(page);
@@ -31,8 +31,7 @@ test.describe('Campaign View — v3.0.0 5-world map, progression, celebration au
   test('solves 1-1 (13 moves), auto-advances to 1-2, solves 1-2 (10 moves) with Stay, and unlocks World 5 Infinity Horizon (∞)', async ({
     page,
   }) => {
-    await gotoApp(page);
-    await page.getByTestId('nav-campaign').click();
+    await gotoCampaignFromHome(page);
 
     await page.getByTestId('campaign-node-w1-1-threshold').click();
     const banner = page.getByTestId('campaign-banner');
@@ -92,7 +91,7 @@ test.describe('Campaign View — v3.0.0 5-world map, progression, celebration au
     await expect(banner).toContainText('1-2');
 
     // Return to Campaign Map, click Unlock All, and launch World 5 Infinity Horizon (∞)
-    await page.getByTestId('nav-campaign').click();
+    await exitPlayToCampaign(page);
     await page.getByTestId('campaign-unlock-all-btn').click();
     const node52 = page.getByTestId('campaign-node-w5-2-infinity-horizon');
     await expect(node52).toHaveAttribute('data-status', 'unlocked');
@@ -107,8 +106,7 @@ test.describe('Campaign View — v3.0.0 5-world map, progression, celebration au
   test('generates anti-trivial BFS-certified procedural puzzle (standard Par >= 12) and launches on real Phaser 3 board', async ({
     page,
   }) => {
-    await gotoApp(page);
-    await page.getByTestId('nav-campaign').click();
+    await gotoCampaignFromHome(page);
 
     const proceduralPanel = page.getByTestId('procedural-panel');
     await expect(proceduralPanel).toBeVisible();

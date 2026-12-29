@@ -7,37 +7,41 @@ import {
 } from '../../apps/multiplayer/dist/index.js';
 import {
   attachRuntimeErrorGuards,
+  configureMultiplayerViaSettingsModal,
   expect,
   expectNoHorizontalOverflow,
+  expectNoVerticalOverflow,
   expectRealPhaserBoard,
-  gotoApp,
+  gotoHome,
+  gotoMultiplayerFromHome,
+  mockDefaultMultiplayerOffline,
   test,
 } from './helpers.js';
 
 const MP_E2E_JWT_SECRET = 'qa-e2e-multiplayer-hs256-secret-key-0123456789';
 
-test.describe('Multiplayer View — offline safety and live 2-player Colyseus match', () => {
+test.describe('Multiplayer View — offline safety, Quick Guest Auth + ?join=, and live 2-player Colyseus matches', () => {
   test.describe.configure({ mode: 'serial' });
 
-  test('renders Live multiplayer tab safely without automatic network calls or horizontal overflow', async ({
+  test('auto-checks server health on mount and renders Offline state safely without console errors or horizontal overflow', async ({
     page,
   }) => {
-    const serverRequests: string[] = [];
-    page.on('request', (req) => {
-      const url = req.url();
-      if (url.includes(':2567')) {
-        serverRequests.push(url);
-      }
+    const healthRequests: string[] = [];
+    await mockDefaultMultiplayerOffline(page, (url) => {
+      healthRequests.push(url);
     });
 
-    await gotoApp(page);
-    await page.getByTestId('nav-multiplayer').click();
+    await gotoMultiplayerFromHome(page);
 
-    await expect(page.getByTestId('mp-health-status')).toHaveText('Not checked');
+    await expect(page.getByTestId('mp-health-status')).toHaveText('Offline');
+    await expect(page.getByTestId('mp-open-settings-btn')).toBeVisible();
     await expect(page.getByTestId('mp-create-room-form')).toBeVisible();
     await expect(page.getByTestId('mp-public-rooms-list')).toBeVisible();
+    await page.getByTestId('mp-advanced-toggle').click();
+    await expect(page.getByTestId('mp-server-url-input')).toBeVisible();
+    await expect(page.getByTestId('mp-token-input')).toBeVisible();
     await expectNoHorizontalOverflow(page);
-    expect(serverRequests).toEqual([]);
+    expect(healthRequests.some((url) => url.includes('/health'))).toBe(true);
   });
 
   test('runs a full live 2-player race (lobby, MP-07 level select, countdown, Phaser 3 moves, MP-02 SVG mini-board, results, MP-06 rematch)', async ({
@@ -74,26 +78,19 @@ test.describe('Multiplayer View — offline safety and live 2-player Colyseus ma
     try {
       const appUrl = testInfo.project.use.baseURL ?? 'http://127.0.0.1:4173';
 
-      // Both players open Live Multiplayer tab
-      await gotoApp(page);
-      await page.getByTestId('nav-multiplayer').click();
+      // Configure server URL and JWT via Settings modal from Home before entering Multiplayer
+      await gotoHome(page);
+      await configureMultiplayerViaSettingsModal(page, wsUrl, aliceToken);
+      await page.getByTestId('home-card-multiplayer').click();
+      await expect(page.getByTestId('mp-health-status')).toContainText('Online');
       await expectNoHorizontalOverflow(page);
 
       await bobPage.goto(appUrl);
-      await expect(bobPage.getByTestId('nav-multiplayer')).toBeVisible();
-      await bobPage.getByTestId('nav-multiplayer').click();
-      await expectNoHorizontalOverflow(bobPage);
-
-      // Connect and check server health on both contexts
-      await page.getByTestId('mp-server-url-input').fill(wsUrl);
-      await page.getByTestId('mp-token-input').fill(aliceToken);
-      await page.getByTestId('mp-health-btn').click();
-      await expect(page.getByTestId('mp-health-status')).toContainText('Online');
-
-      await bobPage.getByTestId('mp-server-url-input').fill(wsUrl);
-      await bobPage.getByTestId('mp-token-input').fill(bobToken);
-      await bobPage.getByTestId('mp-health-btn').click();
+      await expect(bobPage.getByTestId('home-view')).toBeVisible();
+      await configureMultiplayerViaSettingsModal(bobPage, wsUrl, bobToken);
+      await bobPage.getByTestId('home-card-multiplayer').click();
       await expect(bobPage.getByTestId('mp-health-status')).toContainText('Online');
+      await expectNoHorizontalOverflow(bobPage);
 
       // Alice unchecks random level, selects Intro Recursive Push, and creates public room
       const randomCheckbox = page.getByTestId('mp-create-random-level-checkbox');
@@ -195,6 +192,121 @@ test.describe('Multiplayer View — offline safety and live 2-player Colyseus ma
       expect(
         bobErrors.errors,
         `Unexpected browser console/page errors on opponent page:\n${bobErrors.errors.join('\n')}`,
+      ).toEqual([]);
+    }
+  });
+
+  test('supports frictionless Quick Guest Auth, direct ?join=<ROOM_ID> auto-join, and Landscape Touch Focus Mode (844x390)', async ({
+    browser,
+    page,
+  }, testInfo) => {
+    const repo = new InMemoryMultiplayerRepository({ seed: true });
+    let serverHandle: MultiplayerServerHandle | null = createMultiplayerServer({
+      repository: repo,
+      jwtSecret: MP_E2E_JWT_SECRET,
+      allowQuickGuestAuth: true,
+      host: '127.0.0.1',
+      port: 0,
+      countdownMs: 300,
+      miniBoardIntervalMs: 40,
+      corsOrigins: ['http://127.0.0.1:4173', 'http://localhost:5173', 'http://127.0.0.1:5173'],
+    });
+    const port = await serverHandle.listen(0, '127.0.0.1');
+    const wsUrl = `ws://127.0.0.1:${port}`;
+
+    const bobContext = await browser.newContext({
+      viewport: { width: 844, height: 390 },
+    });
+    const bobPage = await bobContext.newPage();
+    const bobErrors = attachRuntimeErrorGuards(bobPage);
+
+    try {
+      const appUrl = testInfo.project.use.baseURL ?? 'http://127.0.0.1:4173';
+
+      // Alice opens Multiplayer with Quick Guest Auth (nickname only, no manual JWT)
+      await gotoHome(page);
+      await configureMultiplayerViaSettingsModal(page, wsUrl);
+      await page.getByTestId('home-card-multiplayer').click();
+      await expect(page.getByTestId('mp-health-status')).toContainText('Online');
+
+      await expect(page.getByTestId('mp-guest-card')).toBeVisible();
+      await page.getByTestId('mp-nickname-input').fill('Alice_LAN');
+      await page.getByTestId('mp-guest-signin-btn').click();
+      await expect(page.getByTestId('mp-signed-in-pill')).toContainText('@Alice_LAN');
+      await expect(page.getByTestId('mp-guest-card')).toBeHidden();
+
+      // Alice creates room with Intro Recursive Push and verifies invite link button
+      const randomCheckbox = page.getByTestId('mp-create-random-level-checkbox');
+      if (await randomCheckbox.isChecked()) {
+        await randomCheckbox.uncheck();
+      }
+      await page.getByTestId('mp-create-level-select').selectOption(MULTIPLAYER_SEED_IDS.version1Id);
+      await page.getByTestId('mp-create-room-btn').click();
+
+      const roomIdEl = page.getByTestId('mp-room-id');
+      await expect(roomIdEl).toBeVisible();
+      const roomId = (await roomIdEl.textContent())?.trim() ?? '';
+      expect(roomId.length).toBeGreaterThan(0);
+      await expect(page.getByTestId('mp-copy-invite-link-btn')).toBeVisible();
+
+      // Bob opens direct ?join=<ROOM_ID> URL on a 844x390 landscape phone viewport
+      await mockDefaultMultiplayerOffline(bobPage);
+      await bobPage.goto(`${appUrl}/?join=${encodeURIComponent(roomId)}`);
+
+      await expect(bobPage.getByTestId('mp-invite-banner')).toContainText(roomId);
+      await expect(bobPage.getByTestId('mp-join-room-id-input')).toHaveValue(roomId);
+
+      // Point Bob to the ephemeral test server via advanced toggle, then sign in with nickname only
+      await bobPage.getByTestId('mp-advanced-toggle').click();
+      await bobPage.getByTestId('mp-server-url-input').fill(wsUrl);
+      await expect(bobPage.getByTestId('mp-health-status')).toContainText('Online');
+
+      await expect(bobPage.getByTestId('mp-guest-card')).toBeVisible();
+      await bobPage.getByTestId('mp-nickname-input').fill('Bob_LAN');
+      await bobPage.getByTestId('mp-guest-signin-btn').click();
+
+      // Auto-join completes automatically after Quick Guest Auth
+      await expect(bobPage.getByTestId('mp-room-id')).toHaveText(roomId);
+      await expect(page.getByTestId('mp-lobby-players')).toContainText('Alice_LAN');
+      await expect(page.getByTestId('mp-lobby-players')).toContainText('Bob_LAN');
+      await expect(bobPage.getByTestId('mp-lobby-players')).toContainText('Alice_LAN');
+      await expect(bobPage.getByTestId('mp-lobby-players')).toContainText('Bob_LAN');
+
+      // Start match and verify Bob's Landscape Touch Focus layout (board + vertical rival strip, 0px overflow)
+      await page.getByTestId('mp-ready-btn').click();
+      await bobPage.getByTestId('mp-ready-btn').click();
+
+      await expect(bobPage.locator('header.app-header')).toHaveCount(0);
+      await expect(bobPage.locator('[data-focus-layout="landscape"]')).toBeVisible();
+      await expectRealPhaserBoard(bobPage);
+
+      const bobLiveStrip = bobPage.getByTestId('multiplayer-live-strip');
+      await expect(bobLiveStrip).toBeVisible();
+      await expect(bobLiveStrip).toHaveAttribute('data-layout', 'vertical');
+      await expectNoHorizontalOverflow(bobPage);
+      await expectNoVerticalOverflow(bobPage);
+
+      // Alice makes a move and Bob's vertical mini-board strip reflects it live
+      await page.getByTestId('touch-right').click();
+      await expect(page.getByTestId('mp-move-count')).toHaveText('1');
+      const aliceMiniSvg = bobPage.locator('[data-testid^="mp-miniboard-svg-"]').first();
+      await expect(aliceMiniSvg).toBeVisible();
+      await expect(aliceMiniSvg.locator('circle').first()).toHaveAttribute('data-x', '2');
+
+      // Bob exits cleanly via landscape focus leave button
+      await bobPage.getByTestId('mp-leave-room-btn').click();
+      await expect(bobPage.getByTestId('mp-create-room-form')).toBeVisible();
+    } finally {
+      bobErrors.detach();
+      await bobPage.close().catch(() => undefined);
+      await bobContext.close().catch(() => undefined);
+      if (serverHandle) {
+        await serverHandle.shutdown();
+        serverHandle = null;
+      }
+      expect(
+        bobErrors.errors,
+        `Unexpected browser console/page errors on guest opponent page:\n${bobErrors.errors.join('\n')}`,
       ).toEqual([]);
     }
   });
