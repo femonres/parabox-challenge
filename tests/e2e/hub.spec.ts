@@ -11,7 +11,7 @@ import {
   expect,
   expectNoHorizontalOverflow,
   expectRealPhaserBoard,
-  gotoApp,
+  gotoHubFromHome,
   isMobilePlayMode,
   openMobileDrawerIfNeeded,
   test,
@@ -23,8 +23,7 @@ test.describe('Hub View — offline safety and end-to-end Web ↔ Hono API integ
   test('renders Hub View safely in offline local mode without console errors or horizontal overflow', async ({
     page,
   }) => {
-    await gotoApp(page);
-    await page.getByTestId('nav-hub').click();
+    await gotoHubFromHome(page);
 
     await expect(page.getByTestId('hub-connection-status')).toHaveText('Offline (Local Mode)');
     await expect(page.getByTestId('hub-api-url')).toHaveValue('http://127.0.0.1:3001/api/v1');
@@ -85,8 +84,7 @@ test.describe('Hub View — offline safety and end-to-end Web ↔ Hono API integ
       });
     });
 
-    await gotoApp(page);
-    await page.getByTestId('nav-hub').click();
+    await gotoHubFromHome(page);
     await expectNoHorizontalOverflow(page);
 
     // 1. Connect with Alice's signed JWT

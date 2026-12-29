@@ -2,7 +2,7 @@ import {
   expect,
   expectNoHorizontalOverflow,
   expectRealPhaserBoard,
-  gotoApp,
+  gotoEditorFromHome,
   test,
 } from './helpers.js';
 
@@ -10,8 +10,7 @@ test.describe('Editor View — cell painting, undo/redo, JSON serialization, GR-
   test('paints walls, supports undo/redo, exports/imports canonical JSON, and fits without horizontal overflow', async ({
     page,
   }) => {
-    await gotoApp(page);
-    await page.getByTestId('nav-editor').click();
+    await gotoEditorFromHome(page);
     await expect(page.getByTestId('editor-grid')).toBeVisible();
     await expectNoHorizontalOverflow(page);
 
@@ -54,8 +53,7 @@ test.describe('Editor View — cell painting, undo/redo, JSON serialization, GR-
   test('inspects perimeter openings, supports v3 Option B tools (swap_box/infinity_box/epsilon_box/flipH/special tiles), and enforces v3 Rules #4 and #5', async ({
     page,
   }) => {
-    await gotoApp(page);
-    await page.getByTestId('nav-editor').click();
+    await gotoEditorFromHome(page);
     await expect(page.getByTestId('editor-grid')).toBeVisible();
 
     // Verify v3 Option B tools & Special Tile preset selector
@@ -123,8 +121,7 @@ test.describe('Editor View — cell painting, undo/redo, JSON serialization, GR-
   test('completes Playtest verification flow to unlock competitive publication', async ({
     page,
   }) => {
-    await gotoApp(page);
-    await page.getByTestId('nav-editor').click();
+    await gotoEditorFromHome(page);
     await expect(page.getByTestId('editor-grid')).toBeVisible();
 
     // Switch template round-trip back to basic_push and set category to competitive

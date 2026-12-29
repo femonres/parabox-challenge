@@ -3,7 +3,7 @@ import {
   expect,
   expectNoHorizontalOverflow,
   expectRealPhaserBoard,
-  gotoApp,
+  gotoPlayFromHome,
   isMobilePlayMode,
   openMobileDrawerIfNeeded,
   openRecordedReplayFromPlay,
@@ -17,7 +17,7 @@ test.describe('Play View — v3.0.0 Phaser 3 RTT, Mobile Game Mode, Swipe, Focus
   test('renders real Phaser 3 board, supports PV-01 controls, audio mute, peek-out, mobile drawer/swipe, or desktop Focus Mode', async ({
     page,
   }) => {
-    await gotoApp(page);
+    await gotoPlayFromHome(page);
     await expectRealPhaserBoard(page);
     await expectNoHorizontalOverflow(page);
 
@@ -115,7 +115,7 @@ test.describe('Play View — v3.0.0 Phaser 3 RTT, Mobile Game Mode, Swipe, Focus
   test('solves Recursive Threshold (7 moves), verifies entry/exit telemetry, and opens verified Replay View', async ({
     page,
   }) => {
-    await gotoApp(page);
+    await gotoPlayFromHome(page);
     await expectRealPhaserBoard(page);
 
     const stage = page.getByTestId('game-board-stage');
@@ -169,7 +169,7 @@ test.describe('Play View — v3.0.0 Phaser 3 RTT, Mobile Game Mode, Swipe, Focus
   });
 
   test('enforces GR-08 undo/reset rules across normal and competitive modes', async ({ page }) => {
-    await gotoApp(page);
+    await gotoPlayFromHome(page);
 
     await openMobileDrawerIfNeeded(page);
     await expect(page.getByTestId('mode-select')).toHaveValue('normal');
@@ -218,7 +218,7 @@ test.describe('Play View — v3.0.0 Phaser 3 RTT, Mobile Game Mode, Swipe, Focus
   test('solves Ouroboros Paradox (GR-06) via keyboard and runs Infinity Mirror Lab (v3.0.0 RTT/∞/ε) on real Phaser 3 board', async ({
     page,
   }) => {
-    await gotoApp(page);
+    await gotoPlayFromHome(page);
     await expectRealPhaserBoard(page);
 
     await selectPlayLevel(page, 'ouroboros-paradox');
