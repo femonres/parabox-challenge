@@ -537,4 +537,73 @@ describe('ParaboxMultiplayerClient — HTTP discovery, auth, schema normalizatio
 
     unbind();
   });
+
+  it('requests a validated quick guest token via POST /guest-token and validates health.guestAuthEnabled', async () => {
+    const guestClientId = '77777777-7777-4777-8777-777777777777';
+    const guestUserId = '88888888-8888-4888-8888-888888888888';
+
+    const mockFetch = vi.fn<typeof fetch>().mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url === 'http://192.168.1.50:2567/health') {
+        return jsonResponse({
+          status: 'ok',
+          service: 'parabox-multiplayer',
+          version: '0.1.0',
+          engineRulesVersion: '3.0.0',
+          guestAuthEnabled: true,
+        });
+      }
+      if (url === 'http://192.168.1.50:2567/guest-token' && init?.method === 'POST') {
+        const parsedBody = JSON.parse(String(init.body)) as {
+          username: string;
+          clientId?: string;
+        };
+        if (parsedBody.username === 'disabled_err') {
+          return jsonResponse(
+            {
+              error: {
+                code: 'FORBIDDEN',
+                message: 'Quick guest auth is disabled on this server.',
+              },
+            },
+            403,
+          );
+        }
+        return jsonResponse({
+          token: 'eyJ.guest.token.123',
+          userId: guestUserId,
+          username: parsedBody.username,
+          expiresInSeconds: 86_400,
+        });
+      }
+      return jsonResponse({ error: { message: 'Not Found' } }, 404);
+    });
+
+    const client = new ParaboxMultiplayerClient({
+      serverUrl: 'ws://192.168.1.50:2567',
+      fetchImpl: mockFetch,
+    });
+
+    const health = await client.checkHealth();
+    expect(health.guestAuthEnabled).toBe(true);
+
+    const tokenRes = await client.requestGuestToken('  Nova_42  ', guestClientId);
+    expect(tokenRes).toEqual({
+      token: 'eyJ.guest.token.123',
+      userId: guestUserId,
+      username: 'Nova_42',
+      expiresInSeconds: 86_400,
+    });
+
+    // Rejects invalid username client-side without issuing HTTP request
+    await expect(client.requestGuestToken('ab')).rejects.toMatchObject({
+      code: 'VALIDATION_ERROR',
+    });
+
+    // Propagates server HTTP 403 error code cleanly
+    await expect(client.requestGuestToken('disabled_err')).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+      status: 403,
+    });
+  });
 });

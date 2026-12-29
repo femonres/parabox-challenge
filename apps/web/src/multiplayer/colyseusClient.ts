@@ -1,6 +1,8 @@
 import { Client, CloseCode } from '@colyseus/sdk';
 import {
   DEFAULT_COMPETITIVE_MAX_UNDO_COUNT,
+  GuestTokenRequestSchema,
+  GuestTokenResponseSchema,
   HealthResponseSchema,
   MAX_MULTIPLAYER_PLAYERS,
   MULTIPLAYER_ROOM_NAME,
@@ -12,6 +14,7 @@ import {
   WsClientMessageSchema,
   WsServerEventSchema,
   type Direction,
+  type GuestTokenResponse,
   type HealthResponse,
   type MultiplayerJoinCreateOptions,
   type MultiplayerMode,
@@ -584,6 +587,71 @@ export class ParaboxMultiplayerClient {
         this.parseSchema(MultiplayerRoomSummarySchema, item, `public room[${idx}]`),
       );
     });
+  }
+
+  public async requestGuestToken(
+    username: string,
+    clientId?: string,
+  ): Promise<GuestTokenResponse> {
+    const trimmedName = username.trim();
+    const trimmedClientId = clientId?.trim();
+    const requestPayload = {
+      username: trimmedName,
+      ...(trimmedClientId && trimmedClientId.length > 0 ? { clientId: trimmedClientId } : {}),
+    };
+
+    const parsedRequest = GuestTokenRequestSchema.safeParse(requestPayload);
+    if (!parsedRequest.success) {
+      const firstIssue = parsedRequest.error.issues[0];
+      throw new ParaboxMultiplayerError(
+        firstIssue?.message ?? 'Invalid guest nickname.',
+        'VALIDATION_ERROR',
+      );
+    }
+
+    const url = `${this.getHttpBaseUrl()}/guest-token`;
+    let response: Response;
+    try {
+      response = await this.fetchImpl(url, {
+        method: 'POST',
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(parsedRequest.data),
+      });
+    } catch (err) {
+      throw new ParaboxMultiplayerError(
+        err instanceof Error ? err.message : 'Unable to reach multiplayer server.',
+        'NETWORK_ERROR',
+      );
+    }
+
+    let payload: unknown = null;
+    try {
+      const text = await response.text();
+      payload = text.trim().length > 0 ? JSON.parse(text) : null;
+    } catch {
+      throw new ParaboxMultiplayerError(
+        `Invalid JSON returned by /guest-token (HTTP ${response.status}).`,
+        'INVALID_RESPONSE',
+        response.status,
+      );
+    }
+
+    if (!response.ok) {
+      const errMsg =
+        isRecord(payload) && isRecord(payload.error) && typeof payload.error.message === 'string'
+          ? payload.error.message
+          : `Guest authentication failed (HTTP ${response.status}).`;
+      const errCode =
+        isRecord(payload) && isRecord(payload.error) && typeof payload.error.code === 'string'
+          ? payload.error.code
+          : 'HTTP_ERROR';
+      throw new ParaboxMultiplayerError(errMsg, errCode, response.status);
+    }
+
+    return this.parseSchema(GuestTokenResponseSchema, payload, 'guest token');
   }
 
   private createSdkClient(overrideToken?: string): { sdk: ColyseusSdkLike; effectiveToken: string } {

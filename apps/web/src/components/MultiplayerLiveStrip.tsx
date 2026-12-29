@@ -25,6 +25,7 @@ export interface MultiplayerLiveStripProps {
   readonly opponents?: ReadonlyArray<MultiplayerOpponentSummary>;
   readonly compiledLevel?: CompiledStaticLevel | null;
   readonly level?: LevelDefinition | null;
+  readonly layout?: 'horizontal' | 'vertical';
 }
 
 const MINI_CELL_SIZE = 10;
@@ -228,6 +229,7 @@ export function MultiplayerLiveStrip({
   opponents = [],
   compiledLevel = null,
   level = null,
+  layout = 'horizontal',
 }: MultiplayerLiveStripProps) {
   const resolvedCompiled = useMemo(() => {
     if (compiledLevel) {
@@ -249,8 +251,11 @@ export function MultiplayerLiveStrip({
 
   return (
     <section
-      className="multiplayer-live-strip"
+      className={`multiplayer-live-strip ${
+        layout === 'vertical' ? 'multiplayer-live-strip-vertical' : ''
+      }`}
       data-testid="multiplayer-live-strip"
+      data-layout={layout}
       aria-label="Live multiplayer opponents"
     >
       {opponents.map((opp) => {

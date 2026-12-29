@@ -31,7 +31,7 @@ describe('CampaignView v3 — 5-world map, progression, celebration auto-advance
     vi.useFakeTimers();
     render(<App />);
 
-    fireEvent.click(screen.getByTestId('nav-campaign'));
+    fireEvent.click(screen.getByTestId('home-continue-campaign-btn'));
     expect(screen.getByTestId('campaign-map')).toBeDefined();
 
     const node1 = screen.getByTestId('campaign-node-w1-1-threshold');
@@ -72,7 +72,7 @@ describe('CampaignView v3 — 5-world map, progression, celebration auto-advance
   it('cancels auto-advance when clicking Stay and supports Unlock All including Infinity & Epsilon levels', () => {
     vi.useFakeTimers();
     render(<App />);
-    fireEvent.click(screen.getByTestId('nav-campaign'));
+    fireEvent.click(screen.getByTestId('home-continue-campaign-btn'));
 
     // Unlock all makes World 5 Infinity & Epsilon Finale clickable immediately
     fireEvent.click(screen.getByTestId('campaign-unlock-all-btn'));
@@ -98,7 +98,7 @@ describe('CampaignView v3 — 5-world map, progression, celebration auto-advance
 
   it('generates deterministic v3 BFS-certified procedural puzzles and launches them in Play or Editor', () => {
     render(<App />);
-    fireEvent.click(screen.getByTestId('nav-campaign'));
+    fireEvent.click(screen.getByTestId('home-continue-campaign-btn'));
 
     const panel = screen.getByTestId('procedural-panel');
     expect(panel).toBeDefined();

@@ -28,6 +28,7 @@ import {
   type CampaignLevelEntry,
 } from '../data/campaign';
 import { CURATED_LEVELS, findCatalogLevel } from '../data/catalog';
+import { useViewportMode } from '../hooks/useViewportMode';
 import { GameBoard } from './GameBoard';
 import type { AsyncAttemptLaunch } from './HubView';
 import {
@@ -37,34 +38,6 @@ import {
 import { TouchControls } from './TouchControls';
 
 const AUTO_ADVANCE_MS = 2_800;
-const MOBILE_MEDIA_QUERY = '(max-width: 768px)';
-
-function useIsMobileViewport(): boolean {
-  const [isMobile, setIsMobile] = useState<boolean>(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-      return false;
-    }
-    return window.matchMedia(MOBILE_MEDIA_QUERY).matches;
-  });
-
-  useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-      return;
-    }
-    const mql = window.matchMedia(MOBILE_MEDIA_QUERY);
-    setIsMobile(mql.matches);
-    const onChange = (event: MediaQueryListEvent) => {
-      setIsMobile(event.matches);
-    };
-    if (typeof mql.addEventListener === 'function') {
-      mql.addEventListener('change', onChange);
-      return () => mql.removeEventListener('change', onChange);
-    }
-    return undefined;
-  }, []);
-
-  return isMobile;
-}
 
 export interface PlaytestSession {
   readonly id: number;
@@ -91,6 +64,9 @@ export interface PlayViewProps {
   readonly campaignSession: CampaignPlaySession | null;
   readonly apiClient: ParaboxApiClient;
   readonly opponents?: ReadonlyArray<MultiplayerOpponentSummary>;
+  readonly audioMuted?: boolean;
+  readonly onToggleMute?: () => void;
+  readonly onNavigateHome?: () => void;
   readonly onExitPlaytest: () => void;
   readonly onClearPlaytest: () => void;
   readonly onExitAsyncAttempt: () => void;
@@ -235,6 +211,9 @@ export function PlayView({
   campaignSession,
   apiClient,
   opponents = [],
+  audioMuted = false,
+  onToggleMute,
+  onNavigateHome,
   onExitPlaytest,
   onClearPlaytest,
   onExitAsyncAttempt,
@@ -246,7 +225,9 @@ export function PlayView({
   onPlaytestSolved,
   onOpenReplay,
 }: PlayViewProps) {
-  const isMobile = useIsMobileViewport();
+  const viewport = useViewportMode();
+  const isTouchFocus = viewport.isTouchFocus;
+  const isLandscapeFocus = isTouchFocus && viewport.orientation === 'landscape';
   const [selectedCatalogId, setSelectedCatalogId] = useState<string>(CURATED_LEVELS[0]!.id);
   const [isReady, setIsReady] = useState<boolean>(false);
   const [peekOut, setPeekOut] = useState<boolean>(false);
@@ -285,10 +266,10 @@ export function PlayView({
 
   // Close mobile drawer cleanly on Escape or viewport switch to desktop
   useEffect(() => {
-    if (!isMobile && mobileDrawerOpen) {
+    if (!isTouchFocus && mobileDrawerOpen) {
       setMobileDrawerOpen(false);
     }
-  }, [isMobile, mobileDrawerOpen]);
+  }, [isTouchFocus, mobileDrawerOpen]);
 
   useEffect(() => {
     if (!mobileDrawerOpen) {
@@ -674,7 +655,7 @@ export function PlayView({
     <>
       {campaignSession ? (
         <div
-          className={`banner banner-campaign ${isMobile ? 'banner-compact' : ''}`}
+          className={`banner banner-campaign ${isTouchFocus ? 'banner-compact' : ''}`}
           data-testid="campaign-banner"
           role="status"
         >
@@ -682,7 +663,7 @@ export function PlayView({
             <strong>
               {campaignSession.stageLabel} · {campaignSession.level.title}
             </strong>
-            {!isMobile ? (
+            {!isTouchFocus ? (
               <span>
                 {campaignSession.worldTitle} · Par: <strong>{campaignSession.parMoves} moves</strong>
                 {campaignSession.kind === 'campaign'
@@ -705,13 +686,13 @@ export function PlayView({
 
       {asyncAttempt ? (
         <div
-          className={`banner banner-playtest ${isMobile ? 'banner-compact' : ''}`}
+          className={`banner banner-playtest ${isTouchFocus ? 'banner-compact' : ''}`}
           data-testid="async-attempt-banner"
           role="status"
         >
           <div className="banner-content">
             <strong>{asyncAttempt.sourceLabel}</strong>
-            {!isMobile ? (
+            {!isTouchFocus ? (
               <span>
                 {asyncAttempt.attempt
                   ? `Server Attempt ${asyncAttempt.attempt.attemptId.slice(0, 8)} · mode: ${asyncAttempt.attempt.mode} · started ${asyncAttempt.attempt.startedAt}`
@@ -773,7 +754,7 @@ export function PlayView({
 
       {playtest ? (
         <div
-          className={`banner banner-playtest ${isMobile ? 'banner-compact' : ''}`}
+          className={`banner banner-playtest ${isTouchFocus ? 'banner-compact' : ''}`}
           data-testid="playtest-banner"
           role="status"
         >
@@ -833,13 +814,312 @@ export function PlayView({
     </div>
   );
 
+  const handleFocusBack = () => {
+    if (playtest) {
+      onExitPlaytest();
+      return;
+    }
+    if (asyncAttempt) {
+      onExitAsyncAttempt();
+      return;
+    }
+    if (campaignSession) {
+      onExitCampaign();
+      return;
+    }
+    onNavigateHome?.();
+  };
+
+  const mobileDetailsDrawerNode = mobileDrawerOpen ? (
+    <div
+      className="mobile-drawer-backdrop"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) {
+          setMobileDrawerOpen(false);
+        }
+      }}
+    >
+      <div
+        id="mobile-details-drawer"
+        className="mobile-details-drawer"
+        data-testid="mobile-details-drawer"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Puzzle controls and telemetry"
+      >
+        <div className="panel-header">
+          <h2>Puzzle Details &amp; Settings</h2>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            aria-label="Close puzzle details"
+            onClick={() => setMobileDrawerOpen(false)}
+          >
+            ✕ Close
+          </button>
+        </div>
+
+        <div className="form-stack">
+          <div className="field-group">
+            <label className="field-label" htmlFor="play-level-select">
+              Puzzle
+            </label>
+            <select
+              id="play-level-select"
+              className="select-control"
+              data-testid="level-select"
+              value={selectedCatalogId}
+              onChange={(e) => {
+                handleCatalogChange(e.target.value);
+                setMobileDrawerOpen(false);
+              }}
+            >
+              {CURATED_LEVELS.map((entry) => (
+                <option key={entry.id} value={entry.id}>
+                  {entry.level.title} ({entry.level.category})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="field-group">
+            <label className="field-label" htmlFor="play-mode-select">
+              Rules Mode (GR-08)
+            </label>
+            <select
+              id="play-mode-select"
+              className="select-control"
+              data-testid="mode-select"
+              value={session.mode}
+              onChange={(e) => handleModeChange(e.target.value as EngineMode)}
+            >
+              <option value="normal">Normal (Unlimited Undo, Reset Clears)</option>
+              <option value="competitive">
+                Competitive (Max {DEFAULT_COMPETITIVE_MAX_UNDO_COUNT} Undos, Persistent Cost)
+              </option>
+            </select>
+          </div>
+
+          <button
+            type="button"
+            className="btn btn-accent"
+            data-testid="open-replay-btn"
+            onClick={handleOpenRecordedReplay}
+          >
+            ▶ Inspect Replay
+          </button>
+
+          {onNavigateHome ? (
+            <button
+              type="button"
+              className="btn btn-outline"
+              onClick={() => {
+                setMobileDrawerOpen(false);
+                onNavigateHome();
+              }}
+            >
+              ← Main Menu
+            </button>
+          ) : null}
+        </div>
+
+        <div className="hud-metrics-grid" style={{ marginTop: '0.8rem' }}>
+          <div className="metric-card">
+            <span className="metric-label">Undos Used</span>
+            <span
+              className="metric-value"
+              data-testid={!isLandscapeFocus ? 'hud-undos' : undefined}
+            >
+              {session.state.undoCount}
+            </span>
+          </div>
+          <div className="metric-card">
+            <span className="metric-label">Remaining Undos</span>
+            <span className="metric-value" data-testid="hud-remaining-undos">
+              {remainingUndos}
+            </span>
+          </div>
+          <div className="metric-card">
+            <span className="metric-label">Progress</span>
+            <span className="metric-value" data-testid="hud-progress">
+              {progressPercent}%
+            </span>
+          </div>
+          <div className="metric-card">
+            <span className="metric-label">Active Space</span>
+            <span
+              className="metric-value mono"
+              style={{ fontSize: '0.88rem' }}
+              data-testid="hud-space"
+            >
+              {activeSpaceId}
+            </span>
+          </div>
+        </div>
+
+        <dl className="hud-details">
+          <div className="hud-detail-row">
+            <dt>State Hash (SHA-256)</dt>
+            <dd
+              className="mono"
+              data-testid="hud-hash"
+              data-full-hash={session.state.stateHash}
+              title={session.state.stateHash}
+            >
+              {session.state.stateHash.slice(0, 16)}…
+            </dd>
+          </div>
+          <div className="hud-detail-row">
+            <dt>Last Event</dt>
+            <dd className="mono" data-testid="hud-last-event" aria-live="polite">
+              {lastEventText}
+            </dd>
+          </div>
+          <div className="hud-detail-row">
+            <dt>Recorded Inputs</dt>
+            <dd className="mono">
+              {session.recorder.inputs.length} inputs · {session.recorder.checkpoints.length}{' '}
+              checkpoints
+            </dd>
+          </div>
+        </dl>
+
+        {legendNode}
+      </div>
+    </div>
+  ) : null;
+
   // =========================================================================
-  // MOBILE GAME MODE (<= 768px): Clean 100dvh layout without page scroll
+  // TOUCH FOCUS MODE — LANDSCAPE (Phone & Tablet horizontal: 3-column console)
   // =========================================================================
-  if (isMobile) {
+  if (isLandscapeFocus) {
     return (
-      <div className="mobile-play-shell">
-        <header className="mobile-game-bar" data-testid="mobile-game-bar">
+      <div
+        className="focus-shell focus-shell-landscape"
+        data-focus-layout="landscape"
+      >
+        <aside className="focus-rail focus-rail-left" aria-label="Navigation and directional pad">
+          <div className="focus-rail-header" data-testid="mobile-game-bar">
+            <button
+              type="button"
+              className="btn btn-secondary btn-icon-compact"
+              data-testid="focus-back-btn"
+              aria-label="Back to menu"
+              onClick={handleFocusBack}
+            >
+              ←
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary btn-icon-compact"
+              data-testid="mobile-drawer-btn"
+              aria-expanded={mobileDrawerOpen}
+              aria-controls="mobile-details-drawer"
+              aria-label="Toggle puzzle details and controls"
+              onClick={() => setMobileDrawerOpen((prev) => !prev)}
+            >
+              ⋮
+            </button>
+          </div>
+
+          <div className="focus-rail-title" title={session.level.title}>
+            {session.level.title}
+          </div>
+
+          <div className="focus-rail-dpad-wrap">
+            <TouchControls
+              layout="dpad-only"
+              onAction={handleAction}
+              isReady={isReady}
+              onToggleReady={() => setIsReady((prev) => !prev)}
+              compactMobile
+            />
+          </div>
+        </aside>
+
+        <div className="focus-center-board">
+          {(campaignSession || asyncAttempt || playtest || session.initError) ? (
+            <div className="focus-floating-banners">{bannersNode}</div>
+          ) : null}
+          <GameBoard
+            state={session.state}
+            events={session.lastEvents}
+            level={session.level}
+            onAction={handleAction}
+            overlay={victoryOverlayNode}
+            compactMobile
+            peekOut={peekOut}
+            onPeekOutChange={setPeekOut}
+          />
+        </div>
+
+        <aside className="focus-rail focus-rail-right" aria-label="Puzzle telemetry and actions">
+          <div className="focus-stats-compact">
+            <span className="mobile-stat-pill" title="Moves">
+              M <strong data-testid="hud-moves">{session.state.moveCount}</strong>
+            </span>
+            <span className="mobile-stat-pill" title="Goals">
+              G <strong data-testid="hud-goals">{goalsText}</strong>
+            </span>
+            <span className="mobile-stat-pill" title="Undos used">
+              ↶ <strong data-testid="hud-undos">{session.state.undoCount}</strong>
+            </span>
+            <span className="mobile-stat-pill" title="Depth">
+              D <strong data-testid="hud-depth">{containmentDepth}</strong>
+            </span>
+            <span
+              className={`status-badge status-badge-xs ${
+                session.state.status === 'solved' ? 'status-badge-solved' : 'status-badge-playing'
+              }`}
+              data-testid="hud-status"
+              role="status"
+              aria-live="polite"
+            >
+              {session.state.status}
+            </span>
+          </div>
+
+          <TouchControls
+            layout="actions-only"
+            onAction={handleAction}
+            isReady={isReady}
+            onToggleReady={() => setIsReady((prev) => !prev)}
+            compactMobile
+            showReady={false}
+            canPeekOut={canPeekOut}
+            peekOut={peekOut}
+            onTogglePeekOut={() => setPeekOut((prev) => !prev)}
+            audioMuted={audioMuted}
+            {...(onToggleMute ? { onToggleMute } : {})}
+          />
+
+          <MultiplayerLiveStrip layout="vertical" opponents={opponents} />
+        </aside>
+
+        {mobileDetailsDrawerNode}
+      </div>
+    );
+  }
+
+  // =========================================================================
+  // TOUCH FOCUS MODE — PORTRAIT (Phone & Tablet vertical: 100dvh, zero scroll)
+  // =========================================================================
+  if (isTouchFocus) {
+    return (
+      <div
+        className="mobile-play-shell focus-shell focus-shell-portrait"
+        data-focus-layout="portrait"
+      >
+        <header className="mobile-game-bar focus-topbar" data-testid="mobile-game-bar">
+          <button
+            type="button"
+            className="btn btn-secondary btn-icon-compact"
+            data-testid="focus-back-btn"
+            aria-label="Back to menu"
+            onClick={handleFocusBack}
+          >
+            ←
+          </button>
           <div className="mobile-bar-title" title={session.level.title}>
             {session.level.title}
           </div>
@@ -863,6 +1143,18 @@ export function PlayView({
             >
               {session.state.status}
             </span>
+            {onToggleMute ? (
+              <button
+                type="button"
+                className={`btn btn-icon-compact ${audioMuted ? 'btn-outline' : 'btn-secondary'}`}
+                data-testid="audio-mute-btn"
+                aria-pressed={audioMuted}
+                aria-label={audioMuted ? 'Unmute audio' : 'Mute audio'}
+                onClick={onToggleMute}
+              >
+                {audioMuted ? '🔇' : '🔊'}
+              </button>
+            ) : null}
             <button
               type="button"
               className="btn btn-secondary btn-icon-compact"
@@ -879,7 +1171,7 @@ export function PlayView({
 
         {bannersNode}
 
-        <MultiplayerLiveStrip opponents={opponents} />
+        <MultiplayerLiveStrip layout="horizontal" opponents={opponents} />
 
         <div className="mobile-board-slot">
           <GameBoard
@@ -904,144 +1196,7 @@ export function PlayView({
           onTogglePeekOut={() => setPeekOut((prev) => !prev)}
         />
 
-        {mobileDrawerOpen ? (
-          <div
-            className="mobile-drawer-backdrop"
-            onClick={(e) => {
-              if (e.target === e.currentTarget) {
-                setMobileDrawerOpen(false);
-              }
-            }}
-          >
-            <div
-              id="mobile-details-drawer"
-              className="mobile-details-drawer"
-              data-testid="mobile-details-drawer"
-              role="dialog"
-              aria-modal="true"
-              aria-label="Puzzle controls and telemetry"
-            >
-              <div className="panel-header">
-                <h2>Puzzle Details &amp; Settings</h2>
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  aria-label="Close puzzle details"
-                  onClick={() => setMobileDrawerOpen(false)}
-                >
-                  ✕ Close
-                </button>
-              </div>
-
-              <div className="form-stack">
-                <div className="field-group">
-                  <label className="field-label" htmlFor="play-level-select">
-                    Puzzle
-                  </label>
-                  <select
-                    id="play-level-select"
-                    className="select-control"
-                    data-testid="level-select"
-                    value={selectedCatalogId}
-                    onChange={(e) => {
-                      handleCatalogChange(e.target.value);
-                      setMobileDrawerOpen(false);
-                    }}
-                  >
-                    {CURATED_LEVELS.map((entry) => (
-                      <option key={entry.id} value={entry.id}>
-                        {entry.level.title} ({entry.level.category})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="field-group">
-                  <label className="field-label" htmlFor="play-mode-select">
-                    Rules Mode (GR-08)
-                  </label>
-                  <select
-                    id="play-mode-select"
-                    className="select-control"
-                    data-testid="mode-select"
-                    value={session.mode}
-                    onChange={(e) => handleModeChange(e.target.value as EngineMode)}
-                  >
-                    <option value="normal">Normal (Unlimited Undo, Reset Clears)</option>
-                    <option value="competitive">
-                      Competitive (Max {DEFAULT_COMPETITIVE_MAX_UNDO_COUNT} Undos, Persistent Cost)
-                    </option>
-                  </select>
-                </div>
-
-                <button
-                  type="button"
-                  className="btn btn-accent"
-                  data-testid="open-replay-btn"
-                  onClick={handleOpenRecordedReplay}
-                >
-                  ▶ Inspect Replay
-                </button>
-              </div>
-
-              <div className="hud-metrics-grid" style={{ marginTop: '0.8rem' }}>
-                <div className="metric-card">
-                  <span className="metric-label">Undos Used</span>
-                  <span className="metric-value" data-testid="hud-undos">
-                    {session.state.undoCount}
-                  </span>
-                </div>
-                <div className="metric-card">
-                  <span className="metric-label">Remaining Undos</span>
-                  <span className="metric-value" data-testid="hud-remaining-undos">
-                    {remainingUndos}
-                  </span>
-                </div>
-                <div className="metric-card">
-                  <span className="metric-label">Progress</span>
-                  <span className="metric-value" data-testid="hud-progress">
-                    {progressPercent}%
-                  </span>
-                </div>
-                <div className="metric-card">
-                  <span className="metric-label">Active Space</span>
-                  <span className="metric-value mono" style={{ fontSize: '0.88rem' }} data-testid="hud-space">
-                    {activeSpaceId}
-                  </span>
-                </div>
-              </div>
-
-              <dl className="hud-details">
-                <div className="hud-detail-row">
-                  <dt>State Hash (SHA-256)</dt>
-                  <dd
-                    className="mono"
-                    data-testid="hud-hash"
-                    data-full-hash={session.state.stateHash}
-                    title={session.state.stateHash}
-                  >
-                    {session.state.stateHash.slice(0, 16)}…
-                  </dd>
-                </div>
-                <div className="hud-detail-row">
-                  <dt>Last Event</dt>
-                  <dd className="mono" data-testid="hud-last-event" aria-live="polite">
-                    {lastEventText}
-                  </dd>
-                </div>
-                <div className="hud-detail-row">
-                  <dt>Recorded Inputs</dt>
-                  <dd className="mono">
-                    {session.recorder.inputs.length} inputs · {session.recorder.checkpoints.length}{' '}
-                    checkpoints
-                  </dd>
-                </div>
-              </dl>
-
-              {legendNode}
-            </div>
-          </div>
-        ) : null}
+        {mobileDetailsDrawerNode}
       </div>
     );
   }
