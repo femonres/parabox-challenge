@@ -26,6 +26,7 @@ export interface SignTestJwtOptions {
   readonly audience?: string;
   readonly email?: string;
   readonly role?: string;
+  readonly username?: string;
   readonly issuedAtSeconds?: number;
 }
 
@@ -107,6 +108,7 @@ export async function signJwtForTests(
   const jwt = new SignJWT({
     role: options?.role ?? 'authenticated',
     ...(options?.email !== undefined ? { email: options.email } : {}),
+    ...(options?.username !== undefined ? { username: options.username } : {}),
   })
     .setProtectedHeader({ alg: 'HS256', typ: 'JWT' })
     .setSubject(userId);

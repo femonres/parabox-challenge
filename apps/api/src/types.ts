@@ -278,4 +278,6 @@ export interface CreateApiAppOptions {
   readonly serviceVersion?: string;
   readonly trustProxyHeaders?: boolean;
   readonly getClientIp?: (c: Context<ApiEnv>) => string | undefined;
+  readonly allowQuickGuestAuth?: boolean;
+  readonly guestJwtSecret?: string;
 }
