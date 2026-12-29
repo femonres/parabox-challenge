@@ -112,27 +112,71 @@ function jsonResponse(body: unknown, status = 200): Response {
   });
 }
 
+const originalMatchMedia = window.matchMedia;
+
+function mockViewport(width: number, height: number, coarsePointer = false): void {
+  Object.defineProperty(window, 'innerWidth', {
+    writable: true,
+    configurable: true,
+    value: width,
+  });
+  Object.defineProperty(window, 'innerHeight', {
+    writable: true,
+    configurable: true,
+    value: height,
+  });
+  Object.defineProperty(window, 'matchMedia', {
+    writable: true,
+    configurable: true,
+    value: vi.fn((query: string) => ({
+      matches: query.includes('pointer: coarse') ? coarsePointer : false,
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })),
+  });
+}
+
 afterEach(() => {
   cleanup();
+  Object.defineProperty(window, 'matchMedia', {
+    writable: true,
+    configurable: true,
+    value: originalMatchMedia,
+  });
   vi.restoreAllMocks();
 });
 
-describe('MultiplayerView & Live Tab Integration (Phase 5B-Web)', () => {
-  it('navigates to Live tab without auto-fetching and shares JWT token with Hub tab', () => {
-    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+describe('MultiplayerView & Live Tab Integration (Phase 5B + 5.5 Frictionless UX)', () => {
+  it('auto-checks server gracefully offline without console errors and shares JWT token with Hub tab via Server & Token accordion', async () => {
+    const errorSpy = vi.spyOn(console, 'error');
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('ECONNREFUSED'));
     render(<App />);
 
-    fireEvent.click(screen.getByTestId('nav-hub'));
+    fireEvent.click(screen.getByTestId('home-card-hub'));
     fireEvent.change(screen.getByTestId('hub-jwt-input'), {
       target: { value: 'shared-jwt-secret-token' },
     });
 
     fireEvent.click(screen.getByTestId('nav-multiplayer'));
+
+    // Auto-discovery handles offline cleanly with Offline status pill & Retry button
+    await waitFor(() => {
+      expect(screen.getByTestId('mp-health-status').textContent).toContain('Offline');
+      expect(screen.getByTestId('mp-health-btn').textContent).toContain('Retry');
+    });
+    expect(errorSpy).not.toHaveBeenCalled();
+
+    // Advanced Server & Token Settings accordion keeps manual URL & JWT accessible
+    fireEvent.click(screen.getByTestId('mp-advanced-toggle'));
     const mpTokenInput = screen.getByTestId('mp-token-input') as HTMLInputElement;
     expect(mpTokenInput.value).toBe('shared-jwt-secret-token');
     expect(screen.getByTestId('mp-server-url-input')).toBeTruthy();
     expect(screen.getByTestId('mp-create-room-form')).toBeTruthy();
-    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it('completes full lifecycle: discovery -> create room -> host level select & ready -> live match + MP-02 SVG patch -> reconnect -> null match GR-11 -> rematch MP-06', async () => {
@@ -516,6 +560,7 @@ describe('MultiplayerView & Live Tab Integration (Phase 5B-Web)', () => {
     const client = new ParaboxMultiplayerClient({
       serverUrl: 'ws://127.0.0.1:2567',
       token: 'eyJ.guest.jwt',
+      fetchImpl: vi.fn(async () => jsonResponse({ items: [] })),
       sdkFactory: () => mockSdk,
     });
 
@@ -556,6 +601,7 @@ describe('MultiplayerView & Live Tab Integration (Phase 5B-Web)', () => {
     const client = new ParaboxMultiplayerClient({
       serverUrl: 'ws://127.0.0.1:2567',
       token: 'eyJ.host.jwt',
+      fetchImpl: vi.fn(async () => jsonResponse({ items: [] })),
       sdkFactory: () => mockSdk,
     });
 
@@ -699,5 +745,252 @@ describe('MultiplayerView & Live Tab Integration (Phase 5B-Web)', () => {
     const playerDot = svgAfterPatch.querySelector(`[data-entity-index="${playerIdx}"]`);
     expect(playerDot?.getAttribute('data-x')).toBe(String(rivalPos.x));
     expect(playerDot?.getAttribute('data-y')).toBe(String(rivalPos.y));
+  });
+
+  it('supports frictionless nickname sign-in (POST /guest-token), Copy Invite Link, and ?join= auto-join', async () => {
+    const harness = createTestRoomHarness('ROOM-LAN-99', 'sess-guest-1');
+    const createSpy = vi.fn(async () => harness.room);
+    const joinSpy = vi.fn(async () => harness.room);
+    const writeTextSpy = vi.fn(async () => undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: writeTextSpy },
+    });
+
+    const mockFetch = vi.fn<typeof fetch>().mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.endsWith('/health')) {
+        return jsonResponse({
+          status: 'ok',
+          service: 'parabox-multiplayer',
+          version: '0.1.0',
+          engineRulesVersion: '3.0.0',
+          guestAuthEnabled: true,
+        });
+      }
+      if (url.endsWith('/guest-token') && init?.method === 'POST') {
+        const body = JSON.parse(String(init.body)) as { username: string };
+        return jsonResponse({
+          token: 'eyJ.auto.guest.jwt',
+          userId: HOST_USER_ID,
+          username: body.username,
+          expiresInSeconds: 86_400,
+        });
+      }
+      return jsonResponse({ items: [] });
+    });
+
+    const mockSdk: ColyseusSdkLike = {
+      auth: { token: undefined },
+      create: createSpy,
+      joinById: joinSpy,
+    };
+
+    const client = new ParaboxMultiplayerClient({
+      serverUrl: 'ws://127.0.0.1:2567',
+      fetchImpl: mockFetch,
+      sdkFactory: () => mockSdk,
+    });
+
+    const onTokenChange = vi.fn();
+    const onPlayerNameChange = vi.fn();
+
+    render(
+      <MultiplayerView
+        serverUrl="ws://127.0.0.1:2567"
+        token=""
+        initialJoinRoomId="ROOM-LAN-99"
+        onServerUrlChange={vi.fn()}
+        onTokenChange={onTokenChange}
+        onPlayerNameChange={onPlayerNameChange}
+        client={client}
+      />,
+    );
+
+    // Auto-discovery enables friendly nickname card
+    await waitFor(() => {
+      expect(screen.getByTestId('mp-guest-card')).toBeTruthy();
+      expect(screen.getByTestId('mp-health-status').textContent).toContain('Online');
+    });
+
+    fireEvent.change(screen.getByTestId('mp-nickname-input'), {
+      target: { value: 'SkyWalker_9' },
+    });
+    fireEvent.click(screen.getByTestId('mp-guest-signin-btn'));
+
+    // Guest token obtained and invited room auto-joined automatically
+    await waitFor(() => {
+      expect(onTokenChange).toHaveBeenCalledWith('eyJ.auto.guest.jwt');
+      expect(onPlayerNameChange).toHaveBeenCalledWith('SkyWalker_9');
+      expect(joinSpy).toHaveBeenCalledWith('ROOM-LAN-99', { token: 'eyJ.auto.guest.jwt' });
+      expect(screen.getByTestId('mp-room-id').textContent).toBe('ROOM-LAN-99');
+    });
+
+    // Lobby Copy Invite Link copies origin/?join=<ROOM_ID>
+    fireEvent.click(screen.getByTestId('mp-copy-invite-link-btn'));
+    await waitFor(() => {
+      expect(writeTextSpy).toHaveBeenCalledWith(expect.stringContaining('/?join=ROOM-LAN-99'));
+    });
+  });
+
+  it('offers direct Settings button when guestAuthEnabled is false and no token is configured', async () => {
+    const onOpenSettings = vi.fn();
+    const mockFetch = vi.fn<typeof fetch>().mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/health')) {
+        return jsonResponse({
+          status: 'ok',
+          service: 'parabox-multiplayer',
+          version: '0.1.0',
+          engineRulesVersion: '3.0.0',
+          guestAuthEnabled: false,
+        });
+      }
+      return jsonResponse({ items: [] });
+    });
+
+    const client = new ParaboxMultiplayerClient({
+      serverUrl: 'ws://127.0.0.1:2567',
+      fetchImpl: mockFetch,
+    });
+
+    render(
+      <MultiplayerView
+        serverUrl="ws://127.0.0.1:2567"
+        token=""
+        onServerUrlChange={vi.fn()}
+        onTokenChange={vi.fn()}
+        onOpenSettings={onOpenSettings}
+        client={client}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('mp-open-settings-btn')).toBeTruthy();
+    });
+    expect(screen.queryByTestId('mp-guest-card')).toBeNull();
+    fireEvent.click(screen.getByTestId('mp-open-settings-btn'));
+    expect(onOpenSettings).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders 3-column Landscape Focus Mode with vertical MultiplayerLiveStrip during active match on phone/tablet horizontal', async () => {
+    mockViewport(844, 390, true);
+    const level = CURATED_LEVELS[0]!.level;
+    const init = createInitialState(level, { mode: 'competitive', maxUndoCount: 10 });
+    expect(init.ok).toBe(true);
+    if (!init.ok) return;
+
+    const harness = createTestRoomHarness('room-land-55', 'sess-host');
+    const mockSdk: ColyseusSdkLike = {
+      auth: { token: undefined },
+      create: vi.fn(async () => harness.room),
+      joinById: vi.fn(async () => harness.room),
+    };
+
+    const client = new ParaboxMultiplayerClient({
+      serverUrl: 'ws://127.0.0.1:2567',
+      token: 'eyJ.host.jwt',
+      fetchImpl: vi.fn(async () => jsonResponse({ items: [] })),
+      sdkFactory: () => mockSdk,
+    });
+
+    const onActiveMatchChange = vi.fn();
+
+    render(
+      <MultiplayerView
+        serverUrl="ws://127.0.0.1:2567"
+        token="eyJ.host.jwt"
+        audioMuted={false}
+        onToggleMute={vi.fn()}
+        onServerUrlChange={vi.fn()}
+        onTokenChange={vi.fn()}
+        onActiveMatchChange={onActiveMatchChange}
+        client={client}
+      />,
+    );
+
+    fireEvent.click(screen.getByTestId('mp-create-room-btn'));
+    await waitFor(() => {
+      expect(screen.getByTestId('mp-room-id').textContent).toBe('room-land-55');
+    });
+
+    const now = Date.now();
+    act(() => {
+      harness.emitState({
+        roomId: 'room-land-55',
+        phase: 'playing',
+        mode: 'first_to_solve',
+        maxPlayers: 4,
+        maxUndoCount: 10,
+        timeLimitMs: 120_000,
+        allowProgressTiebreak: false,
+        isPrivate: false,
+        levelVersionId: LEVEL_VER_1,
+        levelTitle: level.title,
+        hostUserId: HOST_USER_ID,
+        matchNumber: 1,
+        startedAtMs: now,
+        countdownEndsAtMs: 0,
+        endsAtMs: now + 120_000,
+        players: {
+          'sess-host': {
+            sessionId: 'sess-host',
+            userId: HOST_USER_ID,
+            username: 'alice_host',
+            connected: true,
+            ready: true,
+            moveCount: 0,
+            undoCount: 0,
+            progressBps: 0,
+            solved: false,
+            finishedAtMs: 0,
+            durationMs: 0,
+          },
+          'sess-rival': {
+            sessionId: 'sess-rival',
+            userId: RIVAL_USER_ID,
+            username: 'bob_rival',
+            connected: true,
+            ready: true,
+            moveCount: 2,
+            undoCount: 0,
+            progressBps: 5000,
+            solved: false,
+            finishedAtMs: 0,
+            durationMs: 0,
+          },
+        },
+      });
+      harness.emitMessage('match_start', {
+        type: 'match_start',
+        roomId: 'room-land-55',
+        levelVersionId: LEVEL_VER_1,
+        startedAtMs: now,
+        endsAtMs: now + 120_000,
+        matchNumber: 1,
+        levelTitle: level.title,
+        level,
+        config: {
+          mode: 'first_to_solve',
+          maxPlayers: 4,
+          maxUndoCount: 10,
+          timeLimitMs: 120_000,
+          allowProgressTiebreak: false,
+        },
+      });
+    });
+
+    expect(onActiveMatchChange).toHaveBeenCalledWith(true);
+    expect(document.querySelector('[data-focus-layout="landscape"]')).toBeTruthy();
+    expect(screen.getByTestId('touch-controls')).toBeTruthy();
+    expect(screen.getByTestId('touch-actions-panel')).toBeTruthy();
+    expect(screen.getByTestId('audio-mute-btn')).toBeTruthy();
+    expect(screen.getByTestId('mp-move-count').textContent).toBe('0');
+    expect(screen.getByTestId('mp-timer')).toBeTruthy();
+
+    // Right rail renders MultiplayerLiveStrip in vertical layout with rival SVG mini-board
+    const liveStrip = screen.getByTestId('multiplayer-live-strip');
+    expect(liveStrip.getAttribute('data-layout')).toBe('vertical');
+    expect(screen.getByTestId('mp-miniboard-svg-sess-rival')).toBeTruthy();
   });
 });

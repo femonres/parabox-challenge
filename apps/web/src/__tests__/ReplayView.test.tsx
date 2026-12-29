@@ -5,7 +5,7 @@ import { App } from '../App';
 describe('ReplayView — authoritative verifyReplay badge, stepping, scrubber, and tamper detection', () => {
   it('renders VERIFIED badge, steps forward/back/scrubber/restart, and keeps board read-only', () => {
     render(<App />);
-    fireEvent.click(screen.getByTestId('nav-replay'));
+    fireEvent.click(screen.getByTestId('home-open-replay'));
 
     const badge = screen.getByTestId('replay-verification-badge');
     expect(badge.getAttribute('data-verdict')).toBe('VERIFIED');
@@ -40,7 +40,7 @@ describe('ReplayView — authoritative verifyReplay badge, stepping, scrubber, a
 
   it('displays @25 periodic checkpoint on the 28-move sample and detects tampered replays as INVALID', () => {
     render(<App />);
-    fireEvent.click(screen.getByTestId('nav-replay'));
+    fireEvent.click(screen.getByTestId('home-open-replay'));
 
     // Select 28-move checkpoint sample
     fireEvent.change(screen.getByTestId('replay-sample-select'), {

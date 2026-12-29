@@ -16,6 +16,7 @@ import { getDefaultApiBaseUrl, ParaboxApiClient } from './api/paraboxApiClient';
 import { isAudioMuted, toggleAudioMuted } from './audio/soundSynth';
 import { CampaignView } from './components/CampaignView';
 import { EditorView } from './components/EditorView';
+import { HomeView } from './components/HomeView';
 import { HubView, type AsyncAttemptLaunch } from './components/HubView';
 import { MultiplayerView } from './components/MultiplayerView';
 import {
@@ -25,21 +26,65 @@ import {
   type PlaytestSession,
 } from './components/PlayView';
 import { ReplayView, type ReplayEntry } from './components/ReplayView';
-import { CAMPAIGN_WORLDS, type CampaignLevelEntry } from './data/campaign';
+import { ServerSettingsModal } from './components/ServerSettingsModal';
+import {
+  ALL_CAMPAIGN_LEVELS,
+  CAMPAIGN_WORLDS,
+  type CampaignLevelEntry,
+} from './data/campaign';
 import {
   loadCampaignProgress,
   recordCampaignSolve,
   saveCampaignProgress,
   type CampaignProgressState,
 } from './data/campaignProgress';
+import {
+  clearPlayerSession,
+  getOrCreateClientId,
+  loadAuthToken,
+  loadPlayerName,
+  saveAuthToken,
+  savePlayerName,
+} from './data/playerPrefs';
 import { SAMPLE_REPLAYS } from './data/sampleReplays';
+import { useViewportMode } from './hooks/useViewportMode';
 import { getDefaultMultiplayerUrl } from './multiplayer/colyseusClient';
 
-export type AppView = 'play' | 'campaign' | 'editor' | 'replay' | 'hub' | 'multiplayer';
+export type AppView =
+  | 'home'
+  | 'play'
+  | 'campaign'
+  | 'editor'
+  | 'replay'
+  | 'hub'
+  | 'multiplayer';
+
+function readInitialJoinParam(): string | null {
+  if (typeof window === 'undefined') {
+    return null;
+  }
+  try {
+    const raw = new URLSearchParams(window.location.search).get('join')?.trim() ?? '';
+    return raw.length > 0 ? raw : null;
+  } catch {
+    return null;
+  }
+}
 
 export function App() {
-  const [activeView, setActiveView] = useState<AppView>('play');
+  const viewport = useViewportMode();
+
+  const [initialJoinRoomId, setInitialJoinRoomId] = useState<string | null>(() =>
+    readInitialJoinParam(),
+  );
+  const [activeView, setActiveView] = useState<AppView>(() =>
+    readInitialJoinParam() ? 'multiplayer' : 'home',
+  );
   const [audioMuted, setAudioMuted] = useState<boolean>(() => isAudioMuted());
+  const [settingsOpen, setSettingsOpen] = useState<boolean>(false);
+
+  const [playerName, setPlayerName] = useState<string>(() => loadPlayerName());
+  const [clientId] = useState<string>(() => getOrCreateClientId());
 
   const [editorDoc, setEditorDoc] = useState<EditorDocument>(() => {
     const firstTemplate = createStarterTemplates()[0];
@@ -56,7 +101,7 @@ export function App() {
   const campaignCounterRef = useRef<number>(0);
 
   const [apiBaseUrl, setApiBaseUrl] = useState<string>(() => getDefaultApiBaseUrl());
-  const [apiToken, setApiToken] = useState<string>('');
+  const [apiToken, setApiToken] = useState<string>(() => loadAuthToken());
   const [mpServerUrl, setMpServerUrl] = useState<string>(() => getDefaultMultiplayerUrl());
   const [isMultiplayerActiveMatch, setIsMultiplayerActiveMatch] = useState<boolean>(false);
   const [apiHealth, setApiHealth] = useState<HealthResponse | null>(null);
@@ -78,6 +123,31 @@ export function App() {
 
   const handleToggleMute = useCallback(() => {
     setAudioMuted(toggleAudioMuted());
+  }, []);
+
+  const handlePlayerNameChange = useCallback((nextName: string) => {
+    setPlayerName(nextName);
+    savePlayerName(nextName);
+  }, []);
+
+  const handleTokenChange = useCallback((nextToken: string) => {
+    setApiToken(nextToken);
+    saveAuthToken(nextToken);
+  }, []);
+
+  const handleClearSession = useCallback(() => {
+    clearPlayerSession();
+    setApiToken('');
+    setPlayerName('');
+    setApiProfile(null);
+  }, []);
+
+  const handleNavigateHome = useCallback(() => {
+    setActiveView('home');
+  }, []);
+
+  const handleClearInitialJoinRoomId = useCallback(() => {
+    setInitialJoinRoomId(null);
   }, []);
 
   const handleDocumentChange = useCallback(
@@ -141,6 +211,20 @@ export function App() {
     setActiveView('play');
   }, []);
 
+  const handleContinueCampaign = useCallback(() => {
+    const completedCount = Object.keys(campaignProgress.completed).length;
+    if (completedCount > 0) {
+      const nextUnsolved = ALL_CAMPAIGN_LEVELS.find(
+        (lvl) => !campaignProgress.completed[lvl.id],
+      );
+      if (nextUnsolved) {
+        handlePlayCampaignLevel(nextUnsolved);
+        return;
+      }
+    }
+    setActiveView('campaign');
+  }, [campaignProgress.completed, handlePlayCampaignLevel]);
+
   const handlePlayProceduralLevel = useCallback((generated: GeneratedProceduralLevel) => {
     campaignCounterRef.current += 1;
     setPlaytest(null);
@@ -203,6 +287,10 @@ export function App() {
     (nextHealth: HealthResponse | null, nextProfile: PublicProfile | null) => {
       setApiHealth(nextHealth);
       setApiProfile(nextProfile);
+      if (nextProfile?.username) {
+        setPlayerName(nextProfile.username);
+        savePlayerName(nextProfile.username);
+      }
     },
     [],
   );
@@ -235,103 +323,166 @@ export function App() {
     [editorDoc.level, playtest, asyncAttempt, campaignSession],
   );
 
-  const compactGameShell =
+  const isGameViewActive =
     activeView === 'play' || (activeView === 'multiplayer' && isMultiplayerActiveMatch);
+  const isTouchFocusActive = viewport.isTouchFocus && isGameViewActive;
+  const displayName = playerName.trim() || apiProfile?.username || '';
 
   return (
-    <div className={`app-shell ${compactGameShell ? 'app-shell-play' : ''}`}>
-      <header className={`app-header ${compactGameShell ? 'app-header-play' : ''}`}>
-        <div className="brand-block">
-          <span className="brand-mark" aria-hidden="true">
-            ▣
-          </span>
-          <div>
-            <h1 className="brand-title">Parabox Challenge</h1>
-            <p className="brand-subtitle">
-              Recursive Box Puzzle Studio · Engine v{ENGINE_RULES_VERSION}
-            </p>
+    <div
+      className={`app-shell ${isTouchFocusActive ? 'app-shell-touch-focus' : ''} ${
+        isGameViewActive ? 'app-shell-play' : ''
+      }`}
+    >
+      {!isTouchFocusActive ? (
+        <header
+          className={`app-header ${
+            activeView === 'home' ? 'app-header-home' : 'app-header-compact'
+          }`}
+        >
+          {activeView === 'home' ? (
+            <div className="brand-block">
+              <span className="brand-mark" aria-hidden="true">
+                ▣
+              </span>
+              <div>
+                <h1 className="brand-title">Parabox Challenge</h1>
+                <p className="brand-subtitle">
+                  Recursive Box Puzzles · Engine v{ENGINE_RULES_VERSION}
+                </p>
+              </div>
+            </div>
+          ) : (
+            <div className="header-left-compact">
+              <button
+                type="button"
+                className="btn btn-sm btn-outline nav-home-btn"
+                data-testid="nav-home"
+                onClick={handleNavigateHome}
+              >
+                ← Menu
+              </button>
+              <nav className="app-nav" aria-label="Workspace views">
+                <button
+                  type="button"
+                  className={`nav-tab ${activeView === 'play' ? 'nav-tab-active' : ''}`}
+                  data-testid="nav-play"
+                  aria-current={activeView === 'play' ? 'page' : undefined}
+                  onClick={() => setActiveView('play')}
+                >
+                  Play
+                </button>
+                <button
+                  type="button"
+                  className={`nav-tab ${activeView === 'campaign' ? 'nav-tab-active' : ''}`}
+                  data-testid="nav-campaign"
+                  aria-current={activeView === 'campaign' ? 'page' : undefined}
+                  onClick={() => setActiveView('campaign')}
+                >
+                  Campaign
+                </button>
+                <button
+                  type="button"
+                  className={`nav-tab ${activeView === 'multiplayer' ? 'nav-tab-active' : ''}`}
+                  data-testid="nav-multiplayer"
+                  aria-current={activeView === 'multiplayer' ? 'page' : undefined}
+                  onClick={() => setActiveView('multiplayer')}
+                >
+                  Live
+                </button>
+                <button
+                  type="button"
+                  className={`nav-tab ${activeView === 'hub' ? 'nav-tab-active' : ''}`}
+                  data-testid="nav-hub"
+                  aria-current={activeView === 'hub' ? 'page' : undefined}
+                  onClick={() => setActiveView('hub')}
+                >
+                  Hub
+                </button>
+                <button
+                  type="button"
+                  className={`nav-tab ${activeView === 'editor' ? 'nav-tab-active' : ''}`}
+                  data-testid="nav-editor"
+                  aria-current={activeView === 'editor' ? 'page' : undefined}
+                  onClick={() => setActiveView('editor')}
+                >
+                  Editor
+                </button>
+                <button
+                  type="button"
+                  className={`nav-tab ${activeView === 'replay' ? 'nav-tab-active' : ''}`}
+                  data-testid="nav-replay"
+                  aria-current={activeView === 'replay' ? 'page' : undefined}
+                  onClick={() => setActiveView('replay')}
+                >
+                  Replays
+                </button>
+              </nav>
+            </div>
+          )}
+
+          <div className="header-utilities">
+            <button
+              type="button"
+              className="btn btn-sm btn-outline player-identity-btn"
+              data-testid="player-identity-btn"
+              aria-label={displayName ? `Player ${displayName}, edit settings` : 'Set player name'}
+              onClick={() => setSettingsOpen(true)}
+            >
+              <span aria-hidden="true">👤</span>
+              <span className="player-identity-label">
+                {displayName ? `@${displayName}` : 'Set Name'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className={`btn btn-sm audio-mute-btn ${audioMuted ? 'btn-outline' : 'btn-secondary'}`}
+              data-testid="audio-mute-btn"
+              aria-pressed={audioMuted}
+              aria-label={audioMuted ? 'Unmute audio' : 'Mute audio'}
+              onClick={handleToggleMute}
+            >
+              <span aria-hidden="true">{audioMuted ? '🔇' : '🔊'}</span>
+              <span className="audio-mute-label">{audioMuted ? 'Muted' : 'Sound'}</span>
+            </button>
+
+            <button
+              type="button"
+              className="btn btn-sm btn-outline server-settings-btn"
+              data-testid="server-settings-btn"
+              aria-label="Open server and player settings"
+              title="Server & Player Settings"
+              onClick={() => setSettingsOpen(true)}
+            >
+              ⚙
+            </button>
           </div>
-        </div>
-
-        <div className="header-controls">
-          <nav className="app-nav" aria-label="Workspace views">
-            <button
-              type="button"
-              className={`nav-tab ${activeView === 'play' ? 'nav-tab-active' : ''}`}
-              data-testid="nav-play"
-              aria-current={activeView === 'play' ? 'page' : undefined}
-              onClick={() => setActiveView('play')}
-            >
-              Play
-            </button>
-            <button
-              type="button"
-              className={`nav-tab ${activeView === 'campaign' ? 'nav-tab-active' : ''}`}
-              data-testid="nav-campaign"
-              aria-current={activeView === 'campaign' ? 'page' : undefined}
-              onClick={() => setActiveView('campaign')}
-            >
-              Campaign
-            </button>
-            <button
-              type="button"
-              className={`nav-tab ${activeView === 'editor' ? 'nav-tab-active' : ''}`}
-              data-testid="nav-editor"
-              aria-current={activeView === 'editor' ? 'page' : undefined}
-              onClick={() => setActiveView('editor')}
-            >
-              Editor
-            </button>
-            <button
-              type="button"
-              className={`nav-tab ${activeView === 'replay' ? 'nav-tab-active' : ''}`}
-              data-testid="nav-replay"
-              aria-current={activeView === 'replay' ? 'page' : undefined}
-              onClick={() => setActiveView('replay')}
-            >
-              Replays
-            </button>
-            <button
-              type="button"
-              className={`nav-tab ${activeView === 'hub' ? 'nav-tab-active' : ''}`}
-              data-testid="nav-hub"
-              aria-current={activeView === 'hub' ? 'page' : undefined}
-              onClick={() => setActiveView('hub')}
-            >
-              Hub
-            </button>
-            <button
-              type="button"
-              className={`nav-tab ${activeView === 'multiplayer' ? 'nav-tab-active' : ''}`}
-              data-testid="nav-multiplayer"
-              aria-current={activeView === 'multiplayer' ? 'page' : undefined}
-              onClick={() => setActiveView('multiplayer')}
-            >
-              Live
-            </button>
-          </nav>
-
-          <button
-            type="button"
-            className={`btn btn-sm audio-mute-btn ${audioMuted ? 'btn-outline' : 'btn-secondary'}`}
-            data-testid="audio-mute-btn"
-            aria-pressed={audioMuted}
-            aria-label={audioMuted ? 'Unmute audio' : 'Mute audio'}
-            onClick={handleToggleMute}
-          >
-            <span aria-hidden="true">{audioMuted ? '🔇' : '🔊'}</span>
-            <span className="audio-mute-label">{audioMuted ? 'Muted' : 'Sound'}</span>
-          </button>
-        </div>
-      </header>
+        </header>
+      ) : null}
 
       <main className="app-main">
-        {activeView === 'play' ? (
+        {activeView === 'home' ? (
+          <HomeView
+            playerName={displayName}
+            campaignProgress={campaignProgress}
+            onContinueCampaign={handleContinueCampaign}
+            onOpenCampaignMap={() => setActiveView('campaign')}
+            onOpenFreePlay={() => setActiveView('play')}
+            onOpenMultiplayer={() => setActiveView('multiplayer')}
+            onOpenHub={() => setActiveView('hub')}
+            onOpenEditor={() => setActiveView('editor')}
+            onOpenReplay={() => setActiveView('replay')}
+          />
+        ) : activeView === 'play' ? (
           <PlayView
             playtest={playtest}
             asyncAttempt={asyncAttempt}
             campaignSession={campaignSession}
             apiClient={apiClient}
+            audioMuted={audioMuted}
+            onToggleMute={handleToggleMute}
+            onNavigateHome={handleNavigateHome}
             onExitPlaytest={handleExitPlaytest}
             onClearPlaytest={handleClearPlaytest}
             onExitAsyncAttempt={handleExitAsyncAttempt}
@@ -377,21 +528,46 @@ export function App() {
             health={apiHealth}
             profile={apiProfile}
             onApiBaseUrlChange={setApiBaseUrl}
-            onApiTokenChange={setApiToken}
+            onApiTokenChange={handleTokenChange}
             onConnectionUpdated={handleConnectionUpdated}
             onLaunchAsyncLevel={handleLaunchAsyncLevel}
             onOpenReplay={handleOpenReplay}
+            onOpenSettings={() => setSettingsOpen(true)}
           />
         ) : (
           <MultiplayerView
             serverUrl={mpServerUrl}
             token={apiToken}
+            playerName={displayName}
+            clientId={clientId}
+            initialJoinRoomId={initialJoinRoomId}
+            audioMuted={audioMuted}
+            hideAdvancedInputs={settingsOpen}
             onServerUrlChange={setMpServerUrl}
-            onTokenChange={setApiToken}
+            onTokenChange={handleTokenChange}
+            onPlayerNameChange={handlePlayerNameChange}
+            onOpenSettings={() => setSettingsOpen(true)}
+            onToggleMute={handleToggleMute}
+            onClearInitialJoinRoomId={handleClearInitialJoinRoomId}
             onActiveMatchChange={setIsMultiplayerActiveMatch}
           />
         )}
       </main>
+
+      <ServerSettingsModal
+        open={settingsOpen}
+        playerName={playerName}
+        clientId={clientId}
+        apiBaseUrl={apiBaseUrl}
+        mpServerUrl={mpServerUrl}
+        token={apiToken}
+        onPlayerNameChange={handlePlayerNameChange}
+        onApiBaseUrlChange={setApiBaseUrl}
+        onMpServerUrlChange={setMpServerUrl}
+        onTokenChange={handleTokenChange}
+        onClearSession={handleClearSession}
+        onClose={() => setSettingsOpen(false)}
+      />
     </div>
   );
 }

@@ -13,12 +13,22 @@ afterEach(() => {
   });
 });
 
-function mockMobileViewport(matches: boolean): void {
+function mockViewport(width: number, height: number, coarsePointer = false): void {
+  Object.defineProperty(window, 'innerWidth', {
+    writable: true,
+    configurable: true,
+    value: width,
+  });
+  Object.defineProperty(window, 'innerHeight', {
+    writable: true,
+    configurable: true,
+    value: height,
+  });
   Object.defineProperty(window, 'matchMedia', {
     writable: true,
     configurable: true,
     value: vi.fn((query: string) => ({
-      matches: query.includes('max-width: 768px') ? matches : false,
+      matches: query.includes('pointer: coarse') ? coarsePointer : false,
       media: query,
       onchange: null,
       addEventListener: vi.fn(),
@@ -30,9 +40,14 @@ function mockMobileViewport(matches: boolean): void {
   });
 }
 
-describe('PlayView v3 — recursive gameplay, PV-01 controls, Focus Mode, Mobile Game Mode, Swipe, and MultiplayerLiveStrip', () => {
-  it('supports PV-01 touch controls, Peek Out toggle when nested, direct swipe gestures, and Focus Mode', () => {
-    render(<App />);
+function openFreePlay(): void {
+  render(<App />);
+  fireEvent.click(screen.getByTestId('home-open-play'));
+}
+
+describe('PlayView v3 — recursive gameplay, PV-01 controls, Focus Mode (Desktop + Portrait + Landscape), Swipe, and MultiplayerLiveStrip', () => {
+  it('supports PV-01 touch controls, Peek Out toggle when nested, direct swipe gestures, and Desktop Focus Mode', () => {
+    openFreePlay();
 
     const stage = screen.getByTestId('game-board-stage');
     expect(stage.getAttribute('data-active-space')).toBe('root');
@@ -86,11 +101,17 @@ describe('PlayView v3 — recursive gameplay, PV-01 controls, Focus Mode, Mobile
     expect(stage.getAttribute('data-peek-out')).toBe('false');
   });
 
-  it('renders Mobile Game Mode (<= 768px) with compact top bar, thumb Peek button, and toggleable details drawer', () => {
-    mockMobileViewport(true);
-    render(<App />);
+  it('renders Portrait Focus Mode on phone/tablet vertical, hides global header, and opens details drawer', () => {
+    mockViewport(390, 844, true);
+    openFreePlay();
+
+    // Global header is hidden in Touch Focus Mode; back button lives inside HUD
+    expect(screen.queryByTestId('nav-home')).toBeNull();
+    const portraitRoot = document.querySelector('[data-focus-layout="portrait"]');
+    expect(portraitRoot).toBeTruthy();
 
     expect(screen.getByTestId('mobile-game-bar')).toBeDefined();
+    expect(screen.getByTestId('focus-back-btn')).toBeDefined();
     expect(screen.getByTestId('hud-moves').textContent).toBe('0');
     expect(screen.getByTestId('hud-goals').textContent).toBe('0/2');
     expect(screen.getByTestId('hud-depth').textContent).toBe('0');
@@ -107,7 +128,7 @@ describe('PlayView v3 — recursive gameplay, PV-01 controls, Focus Mode, Mobile
     fireEvent.click(mobilePeek);
     expect(screen.getByTestId('game-board-stage').getAttribute('data-peek-out')).toBe('true');
 
-    // Open mobile details drawer via ⋮ button
+    // Open details drawer via ⋮ button
     const drawerBtn = screen.getByTestId('mobile-drawer-btn');
     expect(drawerBtn.getAttribute('aria-expanded')).toBe('false');
     fireEvent.click(drawerBtn);
@@ -122,10 +143,44 @@ describe('PlayView v3 — recursive gameplay, PV-01 controls, Focus Mode, Mobile
     // Escape closes drawer cleanly
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByTestId('mobile-details-drawer')).toBeNull();
+
+    // Back button returns to HomeView cleanly
+    fireEvent.click(screen.getByTestId('focus-back-btn'));
+    expect(screen.getByTestId('home-view')).toBeTruthy();
+  });
+
+  it('renders 3-column Landscape Focus Mode on phone and tablet horizontal with left D-pad, full board, and right stats/actions', () => {
+    // Tablet horizontal (1180x820) triggers automatic landscape Focus Mode
+    mockViewport(1180, 820, false);
+    openFreePlay();
+
+    expect(screen.queryByTestId('nav-home')).toBeNull();
+    const landscapeRoot = document.querySelector('[data-focus-layout="landscape"]');
+    expect(landscapeRoot).toBeTruthy();
+
+    // Left rail: back, drawer button, D-pad; Right rail: stats, actions, sound toggle
+    expect(screen.getByTestId('focus-back-btn')).toBeDefined();
+    expect(screen.getByTestId('mobile-drawer-btn')).toBeDefined();
+    expect(screen.getByTestId('touch-controls')).toBeDefined();
+    expect(screen.getByTestId('touch-actions-panel')).toBeDefined();
+    expect(screen.getByTestId('audio-mute-btn')).toBeDefined();
+    expect(screen.getByTestId('hud-moves').textContent).toBe('0');
+    expect(screen.getByTestId('hud-undos').textContent).toBe('0');
+
+    // Move right into nested container -> Peek button appears in right rail actions
+    fireEvent.click(screen.getByTestId('touch-right'));
+    expect(screen.getByTestId('hud-moves').textContent).toBe('1');
+    expect(screen.getByTestId('hud-depth').textContent).toBe('1');
+    fireEvent.click(screen.getByTestId('peek-out-btn'));
+    expect(screen.getByTestId('game-board-stage').getAttribute('data-peek-out')).toBe('true');
+
+    // Undo in right rail updates undo counter
+    fireEvent.click(screen.getByTestId('touch-undo'));
+    expect(screen.getByTestId('hud-undos').textContent).toBe('1');
   });
 
   it('enforces GR-08 rules differently in normal vs competitive mode', () => {
-    render(<App />);
+    openFreePlay();
 
     expect(screen.getByTestId('hud-remaining-undos').textContent).toBe('∞');
     fireEvent.click(screen.getByTestId('touch-up'));
@@ -157,7 +212,7 @@ describe('PlayView v3 — recursive gameplay, PV-01 controls, Focus Mode, Mobile
   });
 
   it('solves Recursive Threshold, displays scoped Victory Overlay without auto-advance, and opens verified Replay View', () => {
-    render(<App />);
+    openFreePlay();
 
     fireEvent.click(screen.getByTestId('touch-right'));
     fireEvent.click(screen.getByTestId('touch-right'));
@@ -188,7 +243,7 @@ describe('PlayView v3 — recursive gameplay, PV-01 controls, Focus Mode, Mobile
   });
 
   it('solves Multi-Gate Swallow, Ouroboros Paradox, and Infinity Mirror Lab (v3 Option B)', () => {
-    render(<App />);
+    openFreePlay();
 
     const levelSelect = screen.getByTestId('level-select');
     fireEvent.change(levelSelect, { target: { value: 'multi-gate-swallow' } });
@@ -232,12 +287,13 @@ describe('PlayView v3 — recursive gameplay, PV-01 controls, Focus Mode, Mobile
     expect(stage.getAttribute('data-active-space')).toContain('__inf:');
   });
 
-  it('MultiplayerLiveStrip renders hidden when empty and displays Phase 5 opponent progress chips when populated', () => {
+  it('MultiplayerLiveStrip supports both horizontal and vertical layouts when populated and stays hidden when empty', () => {
     const { rerender } = render(<MultiplayerLiveStrip opponents={[]} />);
     expect(screen.queryByTestId('multiplayer-live-strip')).toBeNull();
 
     rerender(
       <MultiplayerLiveStrip
+        layout="vertical"
         opponents={[
           {
             sessionId: 'sess-1',
@@ -263,8 +319,9 @@ describe('PlayView v3 — recursive gameplay, PV-01 controls, Focus Mode, Mobile
       />,
     );
     const strip = screen.getByTestId('multiplayer-live-strip');
+    expect(strip.getAttribute('data-layout')).toBe('vertical');
     expect(strip.textContent).toContain('Nova');
     expect(strip.textContent).toContain('9m');
-    expect(strip.textContent).toContain('D2');
+    expect(screen.getByTestId('mp-miniboard-svg-sess-1')).toBeDefined();
   });
 });

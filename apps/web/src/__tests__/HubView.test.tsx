@@ -365,7 +365,7 @@ describe('HubView & Async API Integration', () => {
     render(<App />);
     expect(fetchSpy).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByTestId('nav-hub'));
+    fireEvent.click(screen.getByTestId('home-card-hub'));
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(screen.getByTestId('hub-connection-status').textContent).toContain('Offline');
   });
@@ -375,7 +375,7 @@ describe('HubView & Async API Integration', () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(fetchMock);
 
     render(<App />);
-    fireEvent.click(screen.getByTestId('nav-hub'));
+    fireEvent.click(screen.getByTestId('home-card-hub'));
 
     fireEvent.change(screen.getByTestId('hub-jwt-input'), { target: { value: 'mock-jwt-alice' } });
     fireEvent.click(screen.getByTestId('hub-connect-btn'));
@@ -432,7 +432,7 @@ describe('HubView & Async API Integration', () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(fetchMock);
 
     render(<App />);
-    fireEvent.click(screen.getByTestId('nav-hub'));
+    fireEvent.click(screen.getByTestId('home-card-hub'));
     fireEvent.change(screen.getByTestId('hub-jwt-input'), { target: { value: 'mock-jwt-alice' } });
     fireEvent.click(screen.getByTestId('hub-connect-btn'));
 
@@ -469,7 +469,7 @@ describe('HubView & Async API Integration', () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(fetchMock);
 
     render(<App />);
-    fireEvent.click(screen.getByTestId('nav-hub'));
+    fireEvent.click(screen.getByTestId('home-card-hub'));
     fireEvent.change(screen.getByTestId('hub-jwt-input'), { target: { value: 'mock-jwt-alice' } });
     fireEvent.click(screen.getByTestId('hub-connect-btn'));
 

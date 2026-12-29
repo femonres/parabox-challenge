@@ -5,7 +5,7 @@ import { App } from '../App';
 describe('EditorView v3 — swap/infinity/epsilon tools, flipH/flipV, SpecialTile presets, v1→v3 upcast, and Playtest', () => {
   it('supports painting cells, undo/redo, canonical v3 JSON export/import, and chained v1→v2→v3 upcaster', () => {
     render(<App />);
-    fireEvent.click(screen.getByTestId('nav-editor'));
+    fireEvent.click(screen.getByTestId('home-open-editor'));
 
     const titleInput = screen.getByTestId('editor-title-input') as HTMLInputElement;
     expect(titleInput.value).toBe('Basic Push');
@@ -77,7 +77,7 @@ describe('EditorView v3 — swap/infinity/epsilon tools, flipH/flipV, SpecialTil
 
   it('supports v3 tools (swap_box, infinity_box, epsilon_box), flipH/flipV flags, and SpecialTile presets', () => {
     render(<App />);
-    fireEvent.click(screen.getByTestId('nav-editor'));
+    fireEvent.click(screen.getByTestId('home-open-editor'));
 
     // Paint swap_box at (1, 1)
     fireEvent.click(screen.getByTestId('editor-tool-swap_box'));
@@ -138,7 +138,7 @@ describe('EditorView v3 — swap/infinity/epsilon tools, flipH/flipV, SpecialTil
 
   it('inspects derived perimeter openings, supports themeColor/immovable, and enforces Rules #4 and #5', () => {
     render(<App />);
-    fireEvent.click(screen.getByTestId('nav-editor'));
+    fireEvent.click(screen.getByTestId('home-open-editor'));
 
     fireEvent.change(screen.getByTestId('editor-template-select'), {
       target: { value: 'multi_opening_swallow' },
@@ -192,7 +192,7 @@ describe('EditorView v3 — swap/infinity/epsilon tools, flipH/flipV, SpecialTil
 
   it('generates a certified procedural base and supports adding spaces cleanly', () => {
     render(<App />);
-    fireEvent.click(screen.getByTestId('nav-editor'));
+    fireEvent.click(screen.getByTestId('home-open-editor'));
 
     fireEvent.click(screen.getByTestId('editor-generate-procedural-btn'));
     expect((screen.getByTestId('editor-title-input') as HTMLInputElement).value).toContain(
@@ -211,7 +211,7 @@ describe('EditorView v3 — swap/infinity/epsilon tools, flipH/flipV, SpecialTil
 
   it('runs Playtest flow and attaches solved replay to satisfy competitive publication', () => {
     render(<App />);
-    fireEvent.click(screen.getByTestId('nav-editor'));
+    fireEvent.click(screen.getByTestId('home-open-editor'));
 
     fireEvent.change(screen.getByTestId('editor-category-select'), {
       target: { value: 'competitive' },

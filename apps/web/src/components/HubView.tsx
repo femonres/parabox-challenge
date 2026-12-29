@@ -38,6 +38,7 @@ export interface HubViewProps {
   ) => void;
   readonly onLaunchAsyncLevel: (launch: AsyncAttemptLaunch) => void;
   readonly onOpenReplay: (level: LevelDefinition, replay: ReplayPayload, label: string) => void;
+  readonly onOpenSettings?: () => void;
 }
 
 type LeaderboardTarget =
@@ -67,6 +68,7 @@ export function HubView({
   onConnectionUpdated,
   onLaunchAsyncLevel,
   onOpenReplay,
+  onOpenSettings,
 }: HubViewProps) {
   const [isConnecting, setIsConnecting] = useState(false);
   const [connectionError, setConnectionError] = useState<string | null>(null);
@@ -509,14 +511,26 @@ export function HubView({
         <section className="panel">
           <div className="panel-header">
             <h2>API Connection &amp; Profile</h2>
-            <span
-              className={`status-badge ${connectionStatusTone}`}
-              data-testid="hub-connection-status"
-              role="status"
-              aria-live="polite"
-            >
-              {connectionStatusText}
-            </span>
+            <div className="inline-actions">
+              {onOpenSettings ? (
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  data-testid="hub-open-settings-btn"
+                  onClick={onOpenSettings}
+                >
+                  ⚙ Settings
+                </button>
+              ) : null}
+              <span
+                className={`status-badge ${connectionStatusTone}`}
+                data-testid="hub-connection-status"
+                role="status"
+                aria-live="polite"
+              >
+                {connectionStatusText}
+              </span>
+            </div>
           </div>
 
           <div className="hub-connect-grid">
