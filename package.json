@@ -16,7 +16,7 @@
     "test:watch": "vitest",
     "test:packages": "pnpm -r --if-present test",
     "test:e2e": "playwright test",
-    "clean": "pnpm -r --if-present clean"
+    "clean": "pnpm -r --if-present run clean"
   },
   "devDependencies": {
     "@colyseus/sdk": "^0.18.10",

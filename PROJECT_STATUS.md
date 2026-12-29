@@ -1,7 +1,7 @@
 # PROJECT_STATUS.md — Estado del Proyecto Parabox Challenge
 
-**Última actualización:** 2026-12-28
-**Fase actual:** **Fase 5.5 — Completada y Verificada** (**Optimización de Prompts/Tokens `-61%` + Menú de Inicio 4 Tarjetas + Multijugador Sin Fricción con Quick Guest Auth `ALLOW_QUICK_GUEST_AUTH` y Enlaces `?join=` + Modo Focus Automático Celular/Tablet Vertical y Horizontal** — **`54` archivos / `337` pruebas Vitest** + **`26/26` integración real Docker PG16** + **`110/110` E2E Playwright en 5 navegadores/dispositivos**); **Fase 6 (`/release-check` y pulido final) lista para iniciar**
+**Última actualización:** 2026-12-29
+**Fase actual:** **Fase 6 (`/release-check`) — Completada · Dictamen GO (`v1.0.0-mvp` listo en `develop`)** (**`54` archivos / `337` pruebas Vitest** + **`26/26` integración real Docker PG16 + doble `seed.sql` + `rls_verification.sql` Tests 1–6** + **`110/110` E2E Playwright en 5 navegadores/dispositivos** + **`0` vulnerabilidades altas en `pnpm audit --prod`**) — pendiente autorización del usuario para promover `develop` → `main` / etiquetar release o abordar mejoras Post-MVP
 **Rama activa:** `develop`
 
 ---
@@ -26,7 +26,22 @@
 
 ---
 
-## 2. Fase Recién Completada: Fase 5.5 — Optimización de Tokens y UX/UI Multiplataforma (`ADR-0010`)
+## 2. Fase Recién Completada: Fase 6 — `/release-check` y Preparación de Release (`v1.0.0-mvp`)
+
+- **Informe formal Go / No-Go:** [docs/RELEASE_CHECK_v1.0.0-mvp.md](./docs/RELEASE_CHECK_v1.0.0-mvp.md) (**Dictamen: GO**).
+- **Correcciones detectadas durante la auditoría:**
+  - `package.json`: `"clean"` corregido a `"pnpm -r --if-present run clean"` (compatibilidad con `pnpm 11`) y validado con reconstrucción limpia desde cero.
+  - `tests/e2e/README.md`: actualizado a `7` archivos / `110` tests y 4 viewports táctiles.
+- **Evidencia real verificada tras la última edición:**
+  - Seguridad: `.env` nunca rastreado ni commiteado, `0` secretos, `0` `any`, `0` `.skip`/`.only`/`waitForTimeout`, `pnpm audit --prod --audit-level=high` (`No known vulnerabilities found`), hook `guard-workspace.mjs` validado, y smoke test *fail-closed* (`ALLOW_QUICK_GUEST_AUTH=false` → `403` en API/MP; `=true` → `200`).
+  - **Build & Typecheck limpios:** `pnpm run clean && pnpm run build && pnpm run typecheck && pnpm run typecheck:tests` → `exit 0`.
+  - **Vitest completo:** **`54` archivos / `337` pruebas en verde** (`41` raíz / `280` + `13` web / `57`).
+  - **Docker PostgreSQL 16 real:** 3 migraciones + doble `seed.sql` idempotente + `rls_verification.sql` (Tests 1–6 PASS) + **`26/26` integración API + Multiplayer (`7.14s`)**.
+  - **Playwright E2E:** **`110/110` en verde (`2.1m`)** en `chromium`, `firefox`, `webkit`, `mobile-chrome` y `mobile-safari`.
+
+---
+
+## 2b. Fase Anterior: Fase 5.5 — Optimización de Tokens y UX/UI Multiplataforma (`ADR-0010`)
 
 - **Optimización de gobernanza y tokens (`77667ba`):** `AGENTS.md` + `.agents/**` reducidos de `1,040 líneas / 58.8 KB` a `487 líneas / 27.8 KB` (**-53%** total; **-61.2%** en overhead fijo por turno: `~17 KB → 6.6 KB`), lectura quirúrgica bajo demanda, sesiones frescas por fase, reportes ≤ 20 líneas y salidas compactas (`CI=1 NO_COLOR=1`).
 - **Quick Guest Auth opt-in fail-closed (`38e2cb0`, `39ada9e`):** `POST /api/v1/auth/guest` (`apps/api`, `26/26` tests) y `POST /guest-token` + claim `username` en JWT (`apps/multiplayer`, `29/29` tests), desactivados por defecto (`403` si `ALLOW_QUICK_GUEST_AUTH !== 'true'`), *rate-limited* `15 req/min` por IP y anunciados en `HealthResponse.guestAuthEnabled`.
@@ -63,5 +78,5 @@
 
 ## 4. Próximos pasos recomendados
 
-1. Validación interactiva por el usuario en local y en red local (LAN) siguiendo la guía actualizada en [README.md](./README.md).
-2. Al recibir autorización, ejecutar **Fase 6**: auditoría integral (`/release-check`), pulido visual/estilístico y refinamiento adicional de dificultad de niveles según feedback del usuario.
+1. Con tu autorización explícita: promover `develop` → `main` en local y crear el tag `v1.0.0-mvp` (y solo hacer `git push` si nos lo indicas).
+2. Post-MVP (opcional): definir estrategia de hosting/despliegue (`AR-04`), pulido visual/artístico adicional, más packs de niveles de dificultad avanzada, modo espectador (`MP-05`) o escalado Redis.
